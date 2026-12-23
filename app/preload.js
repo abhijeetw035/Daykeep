@@ -6,5 +6,8 @@ contextBridge.exposeInMainWorld('daykeepApp', {
   notify: (o) => ipcRenderer.send('daykeep:notify', o),
   onAction: (cb) => ipcRenderer.on('daykeep:action', (_e, m) => cb(m)),
   info: () => ipcRenderer.invoke('daykeep:info'),
+  setNtfy: (on) => ipcRenderer.invoke('daykeep:set-ntfy', !!on),
+  setPhone: (on) => ipcRenderer.invoke('daykeep:set-phone', !!on),
+  ntfyTest: () => ipcRenderer.invoke('daykeep:ntfy-test'),
   setShortcut: (acc) => ipcRenderer.invoke('daykeep:set-shortcut', acc),
 });

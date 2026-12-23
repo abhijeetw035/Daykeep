@@ -5,5 +5,8 @@
   "description": "Keep-style daily task board with reminders",
   "main": "main.js",
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
 }

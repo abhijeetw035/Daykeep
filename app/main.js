@@ -2,7 +2,10 @@ const { app, BrowserWindow, ipcMain, shell, Menu, Tray, nativeImage, Notificatio
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+const https = require('https');
+const os = require('os');
 const crypto = require('crypto');
+const QRCode = require('qrcode');
 
 const PORT_BASE = 47821; // rarely used by dev servers
 let port = PORT_BASE;
@@ -16,6 +19,9 @@ function saveCfg() { try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg, null,
 function loadCfg() {
   try { cfg = JSON.parse(fs.readFileSync(cfgFile(), 'utf8')) || {}; } catch (e) { cfg = {}; }
   if (!cfg.key) cfg.key = crypto.randomBytes(18).toString('base64url');
+  if (!cfg.ntfyTopic) cfg.ntfyTopic = 'daykeep-' + crypto.randomBytes(10).toString('hex');
+  if (cfg.ntfyOn === undefined) cfg.ntfyOn = true;
+  if (cfg.phoneOn === undefined) cfg.phoneOn = true;
   if (!cfg.shortcut) cfg.shortcut = 'Alt+Shift+Space';
   saveCfg();
 }
@@ -31,7 +37,7 @@ function saveData() {
   }, 300);
 }
 
-/* ---------------- local server ---------------- */
+/* ---------------- local server (Mac window + phone) ---------------- */
 const clients = new Set();
 let bT = null;
 function broadcast() {
@@ -41,13 +47,21 @@ function broadcast() {
     for (const r of clients) { try { r.write(msg); } catch (e) {} }
   }, 50);
 }
+function lanIPs() {
+  const out = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces()))
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) out.push({ name, ip: a.address });
+  return out.sort((a, b) => (/^en/.test(b.name) ? 1 : 0) - (/^en/.test(a.name) ? 1 : 0));
+}
+const lanBase = () => { const l = lanIPs()[0]; return l ? `http://${l.ip}:${port}` : ''; };
+const lanUrl = () => { const b = lanBase(); return b ? `${b}/?k=${cfg.key}` : ''; };
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 function send(res, code, body, type = 'text/plain; charset=utf-8') {
   res.writeHead(code, {
     'Content-Type': type, 'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, X-Daykeep-Key',
-    'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, PUT, DELETE, POST, OPTIONS',
   });
   res.end(body);
 }
@@ -58,14 +72,20 @@ function readBody(req) {
     req.on('end', () => ok(s)); req.on('error', bad);
   });
 }
+let pageCache = null;
+const page = () => pageCache || (pageCache = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace('<head>', '<head><script>window.DAYKEEP_SERVER=1</script>'));
+
+const isLoop = (a) => /^(::1|127\.|::ffff:127\.)/.test(String(a || ''));
 function handler() {
   return async (req, res) => {
+    if (!cfg.phoneOn && !isLoop(req.socket.remoteAddress)) { req.socket.destroy(); return; }
     try {
       const u = new URL(req.url, 'http://x');
       if (req.method === 'OPTIONS') return send(res, 204, '');
+      if (u.pathname === '/' && req.method === 'GET') return send(res, 200, page(), 'text/html; charset=utf-8');
       if (!u.pathname.startsWith('/api/')) return send(res, 404, 'Not found');
       const key = req.headers['x-daykeep-key'] || u.searchParams.get('k');
-      if (!key || !safeEq(key, cfg.key)) return send(res, 401, 'Wrong or missing key.');
+      if (!key || !safeEq(key, cfg.key)) return send(res, 401, 'Wrong or missing key. Scan the QR code in Daykeep settings on your Mac.');
       if (u.pathname === '/api/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' });
         res.write('retry: 3000\n\n');
@@ -78,15 +98,30 @@ function handler() {
       const m = u.pathname.match(/^\/api\/doc\/([\w-]{1,80})$/);
       if (m && req.method === 'PUT') { docs[m[1]] = JSON.parse(await readBody(req)); saveData(); broadcast(); return send(res, 200, 'ok'); }
       if (m && req.method === 'DELETE') { delete docs[m[1]]; saveData(); broadcast(); return send(res, 200, 'ok'); }
+      if (u.pathname === '/api/action') {
+        const act = u.searchParams.get('do');
+        if (!['done', 'snooze', 'moveall'].includes(act)) return send(res, 400, 'bad action');
+        toRenderer({ act, n: u.searchParams.get('n'), t: u.searchParams.get('t') });
+        return send(res, 200, 'ok');
+      }
       send(res, 404, 'Not found');
     } catch (e) { send(res, 500, 'error'); }
   };
 }
-// Listens inside this Mac only; the app's own window is the client.
+// Phone access on: listen on the network. Off: listen only inside this Mac (the app's own window needs it).
 function startServer(tries = 0) {
   server = http.createServer(handler());
   server.on('error', (e) => { if (e.code === 'EADDRINUSE' && tries < 8) { port++; startServer(tries + 1); } });
-  server.listen(port, '127.0.0.1');
+  server.listen(port, cfg.phoneOn ? '0.0.0.0' : '127.0.0.1');
+}
+function setPhone(on) {
+  cfg.phoneOn = !!on; saveCfg();
+  for (const r of [...clients]) if (!isLoop(r.socket && r.socket.remoteAddress)) { try { r.end(); } catch (e) {} clients.delete(r); }
+  const old = server;
+  return new Promise((done) => {
+    old.close(() => { startServer(); server.once('listening', () => done(cfg.phoneOn)); });
+    try { old.closeAllConnections(); } catch (e) {}
+  }).then((v) => { refreshTray(); toRenderer({ act: 'cfg' }); return v; });
 }
 
 /* ---------------- windows ---------------- */
@@ -178,11 +213,17 @@ function createTray() {
   tray.setToolTip('Daykeep');
   setTrayMenu([]);
 }
+let trayItems = [];
+function refreshTray() { setTrayMenu(trayItems); }
 function setTrayMenu(items) {
   if (!tray) return;
+  trayItems = items;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Show Daykeep', click: showWindow },
     { label: 'Quick add…', click: openQuick },
+    { type: 'separator' },
+    { label: 'Phone access (Wi-Fi)', type: 'checkbox', checked: !!cfg.phoneOn, click: (it) => setPhone(it.checked) },
+    { label: 'Phone notifications (ntfy)', type: 'checkbox', checked: !!cfg.ntfyOn, click: (it) => { cfg.ntfyOn = !!it.checked; saveCfg(); refreshTray(); toRenderer({ act: 'cfg' }); } },
     { type: 'separator' },
     ...(items.length ? items.map((label) => ({ label, enabled: false })) : [{ label: 'No upcoming reminders', enabled: false }]),
     { type: 'separator' },
@@ -190,7 +231,7 @@ function setTrayMenu(items) {
   ]));
 }
 
-/* ---------------- notifications ---------------- */
+/* ---------------- notifications: Mac + ntfy ---------------- */
 const live = new Set();
 function notifyAll(o) {
   try {
@@ -206,7 +247,25 @@ function notifyAll(o) {
       nt.show();
     }
   } catch (e) {}
+  ntfy(o, false);
 }
+function ntfy(o, force) {
+  if (!cfg.ntfyOn && !force) return;
+  const base = cfg.phoneOn ? lanBase() : '', k = encodeURIComponent(cfg.key), actions = [];
+  if (o.kind === 'reminder' && base && o.n && o.t) {
+    actions.push({ action: 'http', label: 'Done', url: `${base}/api/action?k=${k}&do=done&n=${o.n}&t=${o.t}`, method: 'POST', clear: true });
+    actions.push({ action: 'http', label: 'Snooze 10 min', url: `${base}/api/action?k=${k}&do=snooze&n=${o.n}&t=${o.t}`, method: 'POST', clear: true });
+  }
+  if (o.kind === 'evening' && base) actions.push({ action: 'http', label: 'Move to tomorrow', url: `${base}/api/action?k=${k}&do=moveall`, method: 'POST', clear: true });
+  if (base) actions.push({ action: 'view', label: 'Open board', url: `${base}/?k=${k}` });
+  const tag = { reminder: 'bell', morning: 'sunrise', evening: 'city_sunset' }[o.kind] || 'memo';
+  const body = JSON.stringify({ topic: cfg.ntfyTopic, title: o.title || 'Daykeep', message: String(o.body || '').slice(0, 1000), tags: [tag], priority: o.kind === 'reminder' ? 4 : 3, actions });
+  try {
+    const r = https.request({ hostname: 'ntfy.sh', path: '/', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } }, (res) => res.resume());
+    r.on('error', () => {}); r.setTimeout(15000, () => r.destroy()); r.end(body);
+  } catch (e) {}
+}
+
 /* ---------------- IPC ---------------- */
 ipcMain.on('daykeep:show', showWindow);
 ipcMain.on('daykeep:status', (_e, { open, next }) => {
@@ -216,12 +275,19 @@ ipcMain.on('daykeep:status', (_e, { open, next }) => {
   setTrayMenu(Array.isArray(next) ? next.slice(0, 3).map(String) : []);
 });
 ipcMain.on('daykeep:notify', (_e, o) => notifyAll(o || {}));
-ipcMain.handle('daykeep:info', () => {
+ipcMain.handle('daykeep:info', async () => {
+  const lan = lanUrl();
   return {
-    port, key: cfg.key, local: `http://127.0.0.1:${port}`,
+    port, key: cfg.key, local: `http://127.0.0.1:${port}`, lan: cfg.phoneOn ? lan : '', phoneOn: !!cfg.phoneOn,
+    boardQr: lan && cfg.phoneOn ? await QRCode.toDataURL(lan, { margin: 1, width: 300 }) : '',
+    ntfyTopic: cfg.ntfyTopic, ntfyOn: !!cfg.ntfyOn,
+    ntfyQr: await QRCode.toDataURL('https://ntfy.sh/' + cfg.ntfyTopic, { margin: 1, width: 220 }),
     shortcut: cfg.shortcut,
   };
 });
+ipcMain.handle('daykeep:set-ntfy', (_e, on) => { cfg.ntfyOn = !!on; saveCfg(); refreshTray(); return cfg.ntfyOn; });
+ipcMain.handle('daykeep:set-phone', (_e, on) => setPhone(on));
+ipcMain.handle('daykeep:ntfy-test', () => { ntfy({ kind: 'test', title: 'Daykeep', body: 'Test: phone notifications work' }, true); return true; });
 ipcMain.handle('daykeep:set-shortcut', (_e, acc) => regShortcut(String(acc || '')));
 ipcMain.on('quick:add', (_e, text) => { if (text) toRenderer({ act: 'quickadd', text: String(text).slice(0, 500) }); hideQuick(); });
 ipcMain.on('quick:close', hideQuick);

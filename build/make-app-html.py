@@ -9,6 +9,6 @@ def rep(a,b):
 rep("new Notification('Daykeep reminder',{body:k.text})","{const nn=new Notification('Daykeep',{body:k.text});nn.onclick=()=>window.daykeepApp&&window.daykeepApp.show()}")
 rep("function renderAll(){renderSide();renderMain();updateOS()}",
  "function renderAll(){renderSide();renderMain();updateOS();if(window.daykeepApp){const c=dayCard(dk(),false);window.daykeepApp.status(c?c.tasks.filter(k=>!k.done).length:0,upcoming(3).map(r=>fmtRem(r.k.remindAt)+' · '+r.k.text.slice(0,40)))}}")
-rep("const notifStatus=()=>desktopPerm===",
- "const notifStatus=()=>window.daykeepApp?'Daykeep sends Mac notifications for reminders, even with its window closed. It keeps running in the menu bar until you quit it with ⌘Q. If no notification appears, allow Daykeep in System Settings → Notifications.':desktopPerm===")
+rep("const notifStatus=()=>SERVER?",
+ "const notifStatus=()=>window.daykeepApp?'Daykeep sends Mac notifications for reminders, even with its window closed. It keeps running in the menu bar until you quit it with ⌘Q. If no notification appears, allow Daykeep in System Settings → Notifications.':SERVER?")
 open(os.path.join(ROOT,'app','index.html'),'w',encoding='utf-8').write(s); print('app/index.html updated from web/index.html')
