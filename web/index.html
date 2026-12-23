@@ -21,7 +21,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;ba
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 svg{width:24px;height:24px;fill:currentColor;flex:none}[hidden]{display:none!important}
 .ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--mut)}.ib:hover{background:var(--hov);color:var(--ink)}.ib.sm{width:36px;height:36px}.ib.sm svg{width:20px;height:20px}
-.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:12px;background:var(--chip);font-size:13px;font-weight:500;white-space:nowrap;color:inherit;text-decoration:none}.chip svg{width:14px;height:14px}.chip.blk svg{color:var(--d-high)}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:12px;background:var(--chip);font-size:13px;font-weight:500;white-space:nowrap;color:inherit;text-decoration:none}.chip svg{width:14px;height:14px}.chip.late{color:var(--d-high)}.chip.blk svg{color:var(--d-high)}
 .pdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--d-mid);flex:none}.p-high{--pc:var(--d-high)}.p-mid{--pc:var(--d-mid)}.p-low{--pc:var(--d-low)}.pdot.p-high,.pdot.p-low,.pdot.p-mid{background:var(--pc)}
 .btn{display:inline-flex;flex:none;white-space:nowrap;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:6px;font-weight:600;font-size:15px}.btn:hover{background:var(--hov)}.btn.pri{background:var(--ink);color:var(--bg)}.btn.pri:hover{opacity:.9}.btn[disabled]{opacity:.5;cursor:default}.btn svg{width:18px;height:18px}
 .mut{color:var(--mut);font-size:14px;margin:4px 0 12px}.grow{flex:1}
@@ -45,6 +45,7 @@ svg{width:24px;height:24px;fill:currentColor;flex:none}[hidden]{display:none!imp
 .nav{display:flex;align-items:center;gap:20px;min-height:48px;padding:0 16px 0 24px;border-radius:0 24px 24px 0;width:calc(100% - 8px);text-align:left;font-weight:600;font-size:15px;text-transform:capitalize}.nav:hover{background:var(--hov)}.nav.on{background:var(--act)}.nav svg{color:var(--mut)}.nav em{margin-left:auto;font-style:normal;font-size:13px;color:var(--mut)}
 .dot{width:12px;height:12px;border-radius:50%;margin:0 6px;flex:none;background:var(--pc,#fff);border:1px solid var(--line)}
 .dot.p-done{background:var(--bg);border:2px solid var(--mut)}
+.sidefoot{margin-top:auto;padding:16px 20px;font-size:13px;color:var(--mut);display:grid;gap:4px;justify-items:start}.sidefoot .btn{font-size:14px;padding:0 10px;color:var(--ink)}
 @media(max-width:760px){.shell{display:block}#side{position:static;width:auto;height:auto}}
 main{flex:1;padding:20px max(2vw,12px) 96px}
 .comp{max-width:620px;margin:8px auto 20px;border-radius:10px;box-shadow:var(--sh);background:var(--bg)}.comp .row{display:flex;align-items:center;padding:2px 6px 2px 18px}.comp input{flex:1;border:0;background:none;height:48px;font-size:16px;outline:0}
@@ -82,6 +83,9 @@ main{flex:1;padding:20px max(2vw,12px) 96px}
 .tools{display:flex;justify-content:flex-end;gap:0;opacity:0;transition:opacity .15s;margin:2px -10px 0}.card:hover .tools,.card:focus-within .tools{opacity:1}
 .pinb{position:absolute;top:4px;right:4px;opacity:0}.pinb.on,.card:hover .pinb,.card:focus-within .pinb{opacity:1}.pinb.on{color:var(--ink)}
 @media (hover:none){.tools,.pinb{opacity:1}}
+.list{max-width:720px;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rrow{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-top:1px solid var(--line)}.rrow:first-child{border-top:0}.rrow .rt{flex:1;overflow-wrap:anywhere}.rrow small{display:block;color:var(--mut);font-size:13px}
+.list .sec{padding:10px 16px 4px}
 </style>
 <style>
 #scrim{position:fixed;inset:0;z-index:40;background:rgba(32,33,36,.55);display:grid;place-items:start center;padding:9vh 16px 24px;overflow:auto}
@@ -105,8 +109,10 @@ main{flex:1;padding:20px max(2vw,12px) 96px}
 .brow{display:flex;flex-wrap:wrap;gap:8px}
 #pop{position:fixed;z-index:60;width:260px;background:var(--bg);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.3);padding:6px 0;border:1px solid var(--line)}
 .mi{display:flex;width:100%;text-align:left;padding:10px 16px;gap:12px;align-items:center;font-size:15px}.mi:hover{background:var(--hov)}.mi svg{width:20px;height:20px;color:var(--mut)}
+.poph{padding:8px 16px 4px;font-weight:600;font-size:15px}.popf{display:grid;gap:8px;padding:8px 16px 10px;border-top:1px solid var(--line);margin-top:4px;font-size:13px;color:var(--mut)}.popf input{height:40px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);font-size:15px;color:var(--ink)}
 #toasts{position:fixed;left:16px;bottom:16px;z-index:70;display:grid;gap:8px;width:min(440px,calc(100vw - 32px))}
 .toast{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:6px;background:#323232;color:#f1f1f1;box-shadow:var(--sh);font-size:15px;animation:up .2s ease-out}.toast button{color:var(--acc);font-weight:700;padding:8px;border-radius:4px}.toast button:hover{background:rgba(255,255,255,.1)}.toast .msg{flex:1}
+.toast.rem{background:var(--bg);color:var(--ink);border:2px solid var(--acc)}.toast.rem>svg{color:var(--d-mid)}.toast.rem button{color:var(--ink)}.toast.rem button:hover{background:var(--hov)}
 @keyframes up{from{transform:translateY(12px);opacity:0}}
 </style>
 <div id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -136,11 +142,15 @@ const pd=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(k,n)=>{const d=pd(k);d.setDate(d.getDate()+n);return dk(d)};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAYS=['sun','mon','tue','wed','thu','fri','sat'];
 const fmtDay=k=>{const d=pd(k);return d.getDate()+' '+MON[d.getMonth()]};
+const fmtHM=s=>{let [h,m]=s.split(':').map(Number);const ap=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+pad(m):'')+ap};
+const fmtTime=ts=>{const d=new Date(ts);return fmtHM(d.getHours()+':'+d.getMinutes())};
 const relDay=k=>{const t=dk();if(k===t)return'Today';if(k===addDays(t,1))return'Tomorrow';if(k===addDays(t,-1))return'Yesterday';return DOW[pd(k).getDay()]+' '+fmtDay(k)};
+const fmtRem=ts=>relDay(dk(new Date(ts)))+', '+fmtTime(ts);
+const at=(k,hm)=>{const d=pd(k);const [h,m]=hm.split(':').map(Number);d.setHours(h,m,0,0);return d.getTime()};
 const RANK={low:1,mid:2,high:3},DAYMS=864e5;
 
 /* ---------- state + storage ---------- */
-const DEF={id:'meta',settings:{archiveDays:3,escalate:true,autoPri:true}};
+const DEF={id:'meta',settings:{archiveDays:3,escalate:true,autoPri:true,notify:true}};
 const fixMeta=m=>({...DEF,...m,id:'meta',settings:{...DEF.settings,...(m.settings||{})}});
 let notes=new Map(),meta=fixMeta({}),view='notes',query='',panel=null,popCtx=null,ready=false,lastDay='';
 const fixNote=n=>({title:'',body:'',tasks:[],pinned:false,archived:false,trashed:false,day:null,order:n.created||Date.now(),doneAt:null,...n});
@@ -157,23 +167,26 @@ const ANY='(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|w
 const FULL='(monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
 const dIdx=s=>DAYS.indexOf(s.slice(0,3).toLowerCase());
 function parse(raw){
-  let s=' '+raw+' ';const o={pri:null,priManual:false,due:null,blocker:false};
+  let s=' '+raw+' ';const o={pri:null,priManual:false,due:null,time:null,rel:null,blocker:false};
   const cut=re=>{const m=s.match(re);if(m)s=s.replace(m[0],' ');return m};let m;
   if(m=cut(/\s!(high|mid|low|h|m|l)\b/i)){o.pri={h:'high',m:'mid',l:'low'}[m[1][0].toLowerCase()];o.priManual=true}
-  if(cut(/\s(tonight)\b/i))o.due=dk();
+  if(cut(/\s(tonight)\b/i)){o.due=dk();o.time='20:00'}
   else if(cut(/\s(today)\b/i))o.due=dk();
   else if(cut(/\s(tomorrow|tmrw|tmr)\b/i))o.due=addDays(dk(),1);
   else if((m=cut(new RegExp('\\s(on|by|next|this)\\s+'+ANY+'\\b','i')))||(m=cut(new RegExp('\\s()'+FULL+'\\b','i')))){let diff=(dIdx(m[2])-new Date().getDay()+7)%7;if(/next/i.test(m[1])&&diff===0)diff=7;o.due=addDays(dk(),diff)}
   else if(m=cut(/\s(?:on |by )?(\d{1,2})(?:st|nd|rd|th)?\s?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i)){const now=new Date();let d=new Date(now.getFullYear(),MON.findIndex(x=>x.toLowerCase()===m[2].toLowerCase()),+m[1]);if(dk(d)<addDays(dk(),-30))d.setFullYear(d.getFullYear()+1);o.due=dk(d)}
-  if(m=cut(/\sin\s(\d+)\s?(days?|d)\b/i))o.due=addDays(dk(),+m[1]);
+  if((m=cut(/\s(?:at|@)\s?(\d{1,2})(?::(\d{2}))?\s?(am|pm)?\b/i))||(m=cut(/\s(\d{1,2})(?::(\d{2}))?\s?(am|pm)\b/i))||(m=cut(/\s(\d{1,2}):(\d{2})()\b/))){let h=+m[1],mi=+(m[2]||0);const ap=(m[3]||'').toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;if(!ap&&!m[2]&&h>=1&&h<=7)h+=12;if(h<24&&mi<60)o.time=pad(h)+':'+pad(mi)}
+  if(m=cut(/\sin\s(\d+)\s?(minutes?|mins?|m|hours?|hrs?|h|days?|d)\b/i)){const n=+m[1],u=m[2][0].toLowerCase();if(u==='d')o.due=addDays(dk(),n);else o.rel=n*(u==='h'?36e5:6e4)}
   o.blocker=/(waiting (on|for)|blocked (by|on)|pending (from|on)|depends on)/i.test(s);
   o.text=s.replace(/\s+/g,' ').trim();return o}
 function newNote(o={}){const n=fixNote({id:uid('n_'),created:Date.now(),...o});notes.set(n.id,n);touch(n.id);return n}
 function dayCard(k,create){for(const n of notes.values())if(n.day===k&&!n.trashed)return n;return create?newNote({title:fmtDay(k),day:k}):null}
 function addTask(n,raw){
-  const p=parse(raw);if(!p.text)return null;const now=Date.now();
-  const k={id:uid('t_'),text:p.text,done:false,pri:p.pri||autoPri(p.text),priManual:p.priManual,blocker:p.blocker,created:now,touched:now,due:null};
+  const p=parse(raw);if(!p.text)return null;const now=Date.now(),t=dk();
+  const k={id:uid('t_'),text:p.text,done:false,pri:p.pri||autoPri(p.text),priManual:p.priManual,blocker:p.blocker,created:now,touched:now,due:null,remindAt:null,notified:false};
   let target=n;if(p.due){if(n.day){if(p.due!==n.day)target=dayCard(p.due,true)}else k.due=p.due}
+  const base=p.due||target.day||t;
+  if(p.rel)k.remindAt=now+p.rel;else if(p.time){let ts=at(base,p.time);if(ts<now&&!p.due)ts+=DAYMS;k.remindAt=ts}
   target.archived=false;target.tasks.push(k);touch(target.id);
   if(target!==n)toast('Added to '+relDay(target.day));return k}
 
@@ -191,17 +204,41 @@ function daily(){
     if(ad>0&&!n.archived&&!n.trashed&&!n.pinned&&n.doneAt&&n.day!==t&&now-n.doneAt>ad*DAYMS){n.archived=true;touch(n.id)}
     if(n.trashed&&now-(n.trashedAt||now)>7*DAYMS){notes.delete(n.id);touch(n.id)}}}
 
-function tick(){if(dk()!==lastDay){daily();renderAll()}}
+/* ---------- reminders + notifications ---------- */
+let AC=null;
+const unlockAudio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
+function chime(){if(!AC)return;try{const t0=AC.currentTime;[880,1318].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=t0+i*.18;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.65)})}catch(e){}}
+let titleT=null;const flashTitle=msg=>{if(document.hasFocus())return;clearInterval(titleT);let on=true;titleT=setInterval(()=>{document.title=on?'Reminder: '+msg:'Daykeep';on=!on},1200)};
+window.addEventListener('focus',()=>{clearInterval(titleT);document.title='Daykeep'});
+const webPerm=()=>{try{return'Notification'in window?Notification.permission:'unavailable'}catch(e){return'unavailable'}};
+const notifOn=()=>webPerm()==='granted';
+function notify(k,n){if(!meta.settings.notify)return;
+  chime();flashTitle(k.text);remToast(k,n);
+  try{if(webPerm()==='granted')new Notification('Daykeep reminder',{body:k.text})}catch(e){}}
+function tick(){
+  if(dk()!==lastDay){daily();renderAll()}const now=Date.now();let fired=0;
+  for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks){if(k.done||!k.remindAt||k.notified||k.remindAt>now)continue;k.notified=true;touch(n.id);if(now-k.remindAt<12*36e5){notify(k,n);fired++}}}
+  if(fired)refresh()}
+function upcoming(lim){const r=[];for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks)if(!k.done&&k.remindAt&&k.remindAt>Date.now())r.push({n,k})}return r.sort((a,b)=>a.k.remindAt-b.k.remindAt).slice(0,lim)}
+async function enableNotifs(){unlockAudio();
+  try{if(webPerm()==='default'){const r=await Notification.requestPermission();if(r==='granted'){toast('Browser notifications are on');refresh();return}}}catch(e){}
+  if(webPerm()==='granted'){toast('Browser notifications are already on');return}
+  toast('Notifications on. Reminders ring inside Daykeep while it’s open.');refresh()}
+const nState=()=>!meta.settings.notify?'off':notifOn()?'on':'inapp';
+async function toggleNotif(){if(meta.settings.notify){meta.settings.notify=false;touch('meta');toast('Notifications off. Reminders won’t ring until you turn them back on.');refresh();return}
+  meta.settings.notify=true;touch('meta');if(!notifOn()&&webPerm()==='default')return enableNotifs();toast('Notifications on');refresh()}
 
 /* ---------- rendering ---------- */
 const side=$('#side'),board=$('#board'),scrim=$('#scrim'),sheet=$('#sheet'),pop=$('#pop'),toasts=$('#toasts'),compbox=$('#compbox');
 const linkify=t=>esc(t).replace(/#(\d+)/g,'<b class="iss">#$1</b>');
 function chips(k,n){let h='';
+  if(k.remindAt&&!k.done)h+=`<span class="chip${k.remindAt<Date.now()?' late':''}">${ic('bell')}${fmtRem(k.remindAt)}</span>`;
   if(k.due&&!n.day&&!k.done)h+=`<span class="chip">${relDay(k.due)}</span>`;
   if(k.carriedFrom&&!k.done&&n.day!==k.carriedFrom)h+=`<span class="chip">from ${fmtDay(k.carriedFrom)}</span>`;
   if(k.blocker&&!k.done)h+=`<span class="chip blk">${ic('flag')}Blocker</span>`;
   return h}
 function cardHTML(n){const tn=tone(n),open=n.tasks.filter(k=>!k.done),done=n.tasks.filter(k=>k.done),isT=n.day===dk(),tr=view==='trash';
+  const nr=upcoming(99).find(r=>r.n===n);
   return `<article class="card t-${tn}" data-id="${n.id}" draggable="${tr?'false':'true'}" tabindex="0" aria-label="${esc(n.title||'Card')}">
 ${tr?'':`<button class="ib sm pinb${n.pinned?' on':''}" data-act="pin" title="${n.pinned?'Unpin':'Pin'}">${ic(n.pinned?'pinon':'pin')}</button>`}
 ${n.title||isT?`<h3>${esc(n.title)}${isT?'<span class="today">Today</span>':''}</h3>`:''}
@@ -219,30 +256,40 @@ function visible(){let l=[...notes.values()];const q=query.trim().toLowerCase();
   else{l=l.filter(n=>!n.trashed&&!n.archived);if(view.startsWith('l:'))l=l.filter(n=>tone(n)===view.slice(2));}
   if(q)l=l.filter(n=>(n.title+' '+n.body+' '+n.tasks.map(k=>k.text).join(' ')).toLowerCase().includes(q));
   return l.sort((a,b)=>(b.pinned-a.pinned)||(b.order-a.order))}
+function remindersHTML(){const rows=[];for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks)if(!k.done&&k.remindAt)rows.push({n,k})}
+  if(!rows.length)return empty('No reminders yet. Add a time to any task, like “Call vendor at 4pm”, or use the bell on a task.','bell');
+  rows.sort((a,b)=>a.k.remindAt-b.k.remindAt);const now=Date.now();
+  const row=({n,k})=>`<div class="rrow"><button class="cb" data-act="tog" data-n="${n.id}" data-t="${k.id}" aria-label="Mark done">${ic('box')}</button><div class="rt"><div>${linkify(k.text)}</div><small>${fmtRem(k.remindAt)} · ${esc(n.title||'Untitled')}</small></div><button class="ib sm" data-act="rem" data-n="${n.id}" data-t="${k.id}" data-pop title="Change reminder">${ic('bell')}</button></div>`;
+  const past=rows.filter(r=>r.k.remindAt<=now),up=rows.filter(r=>r.k.remindAt>now);
+  return(past.length?`<div class="list"><div class="sec">Earlier</div>${past.map(row).join('')}</div>`:'')+(up.length?`<div class="list"><div class="sec">Upcoming</div>${up.map(row).join('')}</div>`:'')}
 function renderSide(){const cnt={high:0,mid:0,low:0,done:0};for(const n of notes.values())if(!n.trashed&&!n.archived){const t=tone(n);if(t in cnt)cnt[t]++}
   const it=(v,i,l,em)=>`<button class="nav${view===v?' on':''}" data-act="view" data-v="${v}" title="${esc(l)}">${i}<span>${l}</span>${em?`<em>${em}</em>`:''}</button>`;
-  side.innerHTML=it('notes',ic('bulb'),'Notes')+['high','mid','low','done'].map(l=>it('l:'+l,`<span class="dot p-${l}"></span>`,l,cnt[l])).join('')+it('archive',ic('archive'),'Archive')+it('trash',ic('trash'),'Trash')}
+  side.innerHTML=it('notes',ic('bulb'),'Notes')+it('reminders',ic('bell'),'Reminders',upcoming(99).length)+['high','mid','low','done'].map(l=>it('l:'+l,`<span class="dot p-${l}"></span>`,l,cnt[l])).join('')+it('archive',ic('archive'),'Archive')+it('trash',ic('trash'),'Trash')+
+  `<div class="sidefoot"><button class="btn" data-act="notif" title="Click to turn ${nState()==='off'?'on':'off'}">${ic(nState()==='off'?'bellOff':'bell')}${nState()==='off'?'Notifications off':nState()==='on'?'Notifications on':'In-app alerts on'}</button></div>`}
 function searchHTML(){const q=query.trim().toLowerCase();
   const all=[...notes.values()].filter(n=>!n.trashed&&(n.title+' '+n.body+' '+n.tasks.map(k=>k.text).join(' ')).toLowerCase().includes(q)).sort((a,b)=>b.order-a.order);
-  const act=all.filter(n=>!n.archived),arc=all.filter(n=>n.archived);
+  const act=all.filter(n=>!n.archived),arc=all.filter(n=>n.archived),rem=[];
+  for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks)if(!k.done&&k.remindAt&&k.text.toLowerCase().includes(q))rem.push({n,k})}
   let h=`<h1 class="vt" style="text-transform:none">Results for “${esc(query.trim())}”</h1>`;
   if(act.length)h+='<div class="sec">Cards</div>'+grid(act);
+  if(rem.length)h+='<div class="sec">Reminders</div><div class="list">'+rem.sort((a,b)=>a.k.remindAt-b.k.remindAt).map(({n,k})=>`<div class="rrow"><button class="cb" data-act="tog" data-n="${n.id}" data-t="${k.id}" aria-label="Mark done">${ic('box')}</button><div class="rt"><div>${linkify(k.text)}</div><small>${fmtRem(k.remindAt)} · ${esc(n.title||'Untitled')}</small></div></div>`).join('')+'</div>';
   if(arc.length)h+='<div class="sec">Archived</div>'+grid(arc);
-  if(!act.length&&!arc.length)h+=empty('Nothing matches. Try another word.','search');return h}
+  if(!act.length&&!arc.length&&!rem.length)h+=empty('Nothing matches. Try another word.','search');return h}
 function renderMain(){const t=dk();if(query.trim()){compbox.hidden=true;board.innerHTML=searchHTML();return}compbox.hidden=!(view==='notes'||view.startsWith('l:'));let h='';
-  const l=visible();
-  if(view==='trash')h=`<div class="vbar"><span>Cards in Trash are deleted after 7 days.</span>${l.length?'<button class="btn" data-act="emptytrash">Empty Trash</button>':''}</div>`;
-  else if(view==='archive')h='<h1 class="vt">Archive</h1>';else if(view.startsWith('l:'))h=`<h1 class="vt">${view.slice(2)}</h1>`;
-  if(!l.length)h+=empty(query?'No cards match your search.':view==='trash'?'No cards in Trash.':view==='archive'?'Finished cards move here on their own.':'No cards with this label right now.',view==='trash'?'trash':view==='archive'?'archive':'bulb');
-  else if(view==='notes'&&!query){const pin=l.filter(n=>n.pinned),up=l.filter(n=>!n.pinned&&n.day&&n.day>t).sort((a,b)=>a.day<b.day?-1:1),rest=l.filter(n=>!n.pinned&&!(n.day&&n.day>t));
-    h+=(pin.length?'<div class="sec">Pinned</div>'+grid(pin):'')+(pin.length&&rest.length?'<div class="sec">Others</div>':'')+grid(rest)+(up.length?'<div class="sec">Upcoming</div>'+grid(up):'')}
-  else h+=grid(l);
+  if(view==='reminders')h='<h1 class="vt">Reminders</h1>'+remindersHTML();
+  else{const l=visible();
+    if(view==='trash')h=`<div class="vbar"><span>Cards in Trash are deleted after 7 days.</span>${l.length?'<button class="btn" data-act="emptytrash">Empty Trash</button>':''}</div>`;
+    else if(view==='archive')h='<h1 class="vt">Archive</h1>';else if(view.startsWith('l:'))h=`<h1 class="vt">${view.slice(2)}</h1>`;
+    if(!l.length)h+=empty(query?'No cards match your search.':view==='trash'?'No cards in Trash.':view==='archive'?'Finished cards move here on their own.':'No cards with this label right now.',view==='trash'?'trash':view==='archive'?'archive':'bulb');
+    else if(view==='notes'&&!query){const pin=l.filter(n=>n.pinned),up=l.filter(n=>!n.pinned&&n.day&&n.day>t).sort((a,b)=>a.day<b.day?-1:1),rest=l.filter(n=>!n.pinned&&!(n.day&&n.day>t));
+      h+=(pin.length?'<div class="sec">Pinned</div>'+grid(pin):'')+(pin.length&&rest.length?'<div class="sec">Others</div>':'')+grid(rest)+(up.length?'<div class="sec">Upcoming</div>'+grid(up):'')}
+    else h+=grid(l)}
   board.innerHTML=h}
 function renderAll(){renderSide();renderMain()}
 function refresh(){renderAll();if(panel)renderPanel()}
 
 /* ---------- panels ---------- */
-const rowHTML=(n,k)=>{const c=chips(k,n);return`<li class="tr" data-t="${k.id}"><span class="grip" draggable="true" title="Drag to reorder">${ic('drag')}</span><button class="cb" data-act="tog" aria-label="${k.done?'Mark not done':'Mark done'}">${ic(k.done?'boxc':'box')}</button><div class="tx"><input id="f-t-${k.id}" data-ti="${k.id}" value="${esc(k.text)}" class="${k.done?'struck':''}" autocomplete="off" aria-label="Task">${c?`<div class="meta">${c}</div>`:''}</div>${k.done?`<button class="ib sm" data-act="tdel" title="Delete">${ic('close')}</button>`:`<button class="prio p-${k.pri||'mid'}" data-act="pri" title="Priority: ${k.pri||'mid'}${k.priManual?'':' (auto)'}. Click to change"></button><button class="ib sm" data-act="tmore" data-pop title="More">${ic('more')}</button>`}</li>`};
+const rowHTML=(n,k)=>{const c=chips(k,n);return`<li class="tr" data-t="${k.id}"><span class="grip" draggable="true" title="Drag to reorder">${ic('drag')}</span><button class="cb" data-act="tog" aria-label="${k.done?'Mark not done':'Mark done'}">${ic(k.done?'boxc':'box')}</button><div class="tx"><input id="f-t-${k.id}" data-ti="${k.id}" value="${esc(k.text)}" class="${k.done?'struck':''}" autocomplete="off" aria-label="Task">${c?`<div class="meta">${c}</div>`:''}</div>${k.done?`<button class="ib sm" data-act="tdel" title="Delete">${ic('close')}</button>`:`<button class="prio p-${k.pri||'mid'}" data-act="pri" title="Priority: ${k.pri||'mid'}${k.priManual?'':' (auto)'}. Click to change"></button><button class="ib sm" data-act="rem" data-pop title="Reminder">${ic('bell')}</button><button class="ib sm" data-act="tmore" data-pop title="More">${ic('more')}</button>`}</li>`};
 function noteHTML(n){const open=n.tasks.filter(k=>!k.done),done=n.tasks.filter(k=>k.done),tn=tone(n);
   return`<div class="mhead"><input id="f-title" data-f="title" class="ttl" placeholder="Title" value="${esc(n.title)}" autocomplete="off" aria-label="Title"><button class="ib" data-act="pin" title="${n.pinned?'Unpin':'Pin'}">${ic(n.pinned?'pinon':'pin')}</button></div>
 ${n.day?`<div class="sub">${relDay(n.day)}${n.day<dk()?' · unfinished tasks have moved to today':''}</div>`:''}
@@ -262,7 +309,7 @@ function openPanel(p){closePop();panel=p;renderPanel();if(p.kind==='note'){const
 function closePanel(){if(panel&&panel.kind==='note'){const n=notes.get(panel.id);if(n&&!n.title.trim()&&!n.body.trim()&&!n.tasks.length&&!n.day){notes.delete(n.id);touch(n.id)}}panel=null;closePop();scrim.hidden=true;renderAll()}
 const grow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 function hintHTML(p){if(!p.text)return'';const pri=p.pri||autoPri(p.text),c=[`<span class="chip"><span class="pdot p-${pri}"></span>${pri}${p.priManual?'':' (auto)'}</span>`];
-  if(p.due)c.push(`<span class="chip">${relDay(p.due)}</span>`);
+  if(p.due)c.push(`<span class="chip">${relDay(p.due)}</span>`);if(p.time)c.push(`<span class="chip">${ic('bell')}${fmtHM(p.time)}</span>`);if(p.rel){const m=Math.round(p.rel/6e4);c.push(`<span class="chip">${ic('bell')}in ${m<60?m+' min':m/60+' h'}</span>`)}
   if(p.blocker)c.push(`<span class="chip blk">${ic('flag')}Blocker</span>`);
   return c.join('')+'<span class="hintx">Enter to add</span>'}
 
@@ -272,11 +319,13 @@ function closePop(){pop.hidden=true;popCtx=null}
 function toast(msg,action){const el=document.createElement('div');el.className='toast';const s=document.createElement('span');s.className='msg';s.textContent=msg;el.append(s);
   if(action){const b=document.createElement('button');b.textContent=action.label;b.onclick=()=>{action.fn();el.remove()};el.append(b)}
   toasts.append(el);while(toasts.children.length>4)toasts.firstChild.remove();setTimeout(()=>el.remove(),action?7000:4000)}
+function remToast(k,n){const el=document.createElement('div');el.className='toast rem';el.innerHTML=`${ic('bell')}<div class="msg"><b>Reminder</b><div>${linkify(k.text)}</div></div>${n?`<button data-act="rdone" data-n="${n.id}" data-t="${k.id}">Done</button><button data-act="rsnz" data-n="${n.id}" data-t="${k.id}">Snooze 10m</button>`:''}<button data-act="tclose" aria-label="Dismiss">${ic('close')}</button>`;toasts.append(el)}
 
 /* ---------- actions ---------- */
 const getT=(nid,tid)=>{const n=notes.get(nid);return[n,n&&n.tasks.find(k=>k.id===tid)]};
 function toggle(nid,tid){const[n,k]=getT(nid,tid);if(!k)return;const before=tone(n);k.done=!k.done;k.doneAt=k.done?Date.now():null;k.touched=Date.now();touch(n.id);if(k.done&&before!=='done'&&tone(n)==='done')toast(`All done in ${n.title||'this card'}. It’s white now.`);refresh()}
 function delTask(nid,tid){const n=notes.get(nid);if(!n)return;const i=n.tasks.findIndex(k=>k.id===tid);if(i<0)return;const[k]=n.tasks.splice(i,1);touch(n.id);toast('Task deleted',{label:'Undo',fn:()=>{const m=notes.get(nid);if(m){m.tasks.splice(i,0,k);touch(nid);refresh()}}})}
+function setRem(ts){const[n,k]=getT(popCtx.n,popCtx.t);if(!k)return;k.remindAt=ts;k.notified=false;k.touched=Date.now();touch(n.id);closePop();if(ts)toast('Reminder set for '+fmtRem(ts));unlockAudio();refresh()}
 const H={
   view:a=>{view=a.dataset.v;renderAll();scrollTo(0,0)},
   pin:(a,nid)=>{const n=notes.get(nid);n.pinned=!n.pinned;touch(nid);refresh()},
@@ -287,14 +336,24 @@ const H={
   emptytrash:()=>{const gone=[...notes.values()].filter(n=>n.trashed);gone.forEach(n=>{notes.delete(n.id);touch(n.id)});renderAll();toast(`Deleted ${gone.length} card${gone.length>1?'s':''} forever`,{label:'Undo',fn:()=>{gone.forEach(n=>{notes.set(n.id,n);touch(n.id)});renderAll()}})},
   tog:(a,nid,tid)=>toggle(nid,tid),
   pri:(a,nid,tid)=>{const[n,k]=getT(nid,tid);k.pri={high:'low',mid:'high',low:'mid'}[k.pri||'mid'];k.priManual=true;k.touched=Date.now();touch(nid);refresh()},
+  rem:(a,nid,tid)=>{const[,k]=getT(nid,tid);if(!k)return;const now=new Date(),h=now.getHours(),t=dk(),def=k.remindAt||Date.now()+36e5,dv=new Date(def);
+    const v=dk(dv)+'T'+pad(dv.getHours())+':'+pad(dv.getMinutes()),mon=addDays(t,((8-now.getDay())%7)||7);
+    openPop(a,`<div class="poph">Remind me</div><button class="mi" data-act="remset" data-w="${Date.now()+36e5}">${ic('bell')}In 1 hour</button>${h<17?`<button class="mi" data-act="remset" data-w="${at(t,'18:00')}">${ic('bell')}This evening, 6pm</button>`:''}<button class="mi" data-act="remset" data-w="${at(addDays(t,1),'09:00')}">${ic('bell')}Tomorrow, 9am</button><button class="mi" data-act="remset" data-w="${at(mon,'09:00')}">${ic('bell')}Monday, 9am</button><div class="popf"><label for="remdt">Pick a date and time</label><input type="datetime-local" id="remdt" value="${v}"><button class="btn pri" data-act="remcustom">Save</button>${k.remindAt?'<button class="btn" data-act="remclear">Remove reminder</button>':''}</div>`,{n:nid,t:tid})},
+  remset:a=>setRem(+a.dataset.w),
+  remcustom:()=>{const v=$('#remdt').value;if(!v)return;const[d,tm]=v.split('T');setRem(at(d,tm))},
+  remclear:()=>setRem(null),
   tmore:(a,nid,tid)=>{const[,k]=getT(nid,tid);openPop(a,`<button class="mi" data-act="tblock">${ic('flag')}${k.blocker?'Not a blocker':'Mark as blocker'}</button><button class="mi" data-act="tdel">${ic('trash')}Delete</button>`,{n:nid,t:tid})},
   tblock:(a,nid,tid)=>{const[n,k]=getT(nid,tid);k.blocker=!k.blocker;touch(n.id);closePop();refresh()},
   tdel:(a,nid,tid)=>{closePop();delTask(nid,tid);refresh()},
   newnote:()=>{const n=newNote({order:Date.now()});openPanel({kind:'note',id:n.id})},
   closepanel:()=>closePanel(),
-};
+  notif:()=>toggleNotif(),
+  rdone:(a,nid,tid)=>{a.closest('.toast').remove();const[,k]=getT(nid,tid);if(k&&!k.done)toggle(nid,tid)},
+  rsnz:(a,nid,tid)=>{a.closest('.toast').remove();const[n,k]=getT(nid,tid);if(!k)return;k.remindAt=Date.now()+6e5;k.notified=false;touch(n.id);refresh()},
+  tclose:a=>a.closest('.toast').remove()};
 
 /* ---------- events ---------- */
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');
   if(!a){if(!pop.hidden&&!e.target.closest('#pop'))closePop();const c=e.target.closest('.card');if(c&&!e.target.closest('a')&&view!=='trash')openPanel({kind:'note',id:c.dataset.id});return}
   let nid=a.dataset.n||a.closest('.card')?.dataset.id||(panel&&panel.id),tid=a.dataset.t||a.closest('[data-t]')?.dataset.t;
