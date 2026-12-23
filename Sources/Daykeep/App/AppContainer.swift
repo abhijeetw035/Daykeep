@@ -14,8 +14,6 @@ import UniformTypeIdentifiers
     private(set) var lastBackup: Date?
     let navigator = Navigator()
     @ObservationIgnored private static let log = Logger(subsystem: "com.daykeep.app", category: "launch")
-    /// When macOS started this process.
-    @ObservationIgnored private static let launched = NSRunningApplication.current.launchDate ?? Date()
     /// Brings the main window forward, opening it if it was closed.
     @ObservationIgnored var showWindow: () -> Void = {}
     @ObservationIgnored private(set) var reminders: ReminderService?
@@ -38,11 +36,19 @@ import UniformTypeIdentifiers
             store.start(); await store.settled()
             await reminders.catchUp()
             self.store = store
-            Self.log.notice("Ready \(Int(Date().timeIntervalSince(Self.launched) * 1000), privacy: .public) ms after launch")
+            Self.log.notice("Ready \(Self.sinceLaunch, privacy: .public) ms after launch")
             statusItem = StatusItemController(container: self)
             applySettings()
             if let e = events.last { store.notice = Notice(text: Self.describe(e), canUndo: false) }
         } catch { failure = DaykeepStore.explain(error) }
+    }
+
+    /// Milliseconds since macOS started this process.
+    private static var sinceLaunch: Int {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, mib = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return -1 }
+        let t = info.kp_proc.p_starttime
+        return Int((Date().timeIntervalSince1970 - Double(t.tv_sec) - Double(t.tv_usec) / 1e6) * 1000)
     }
 
     private func connectNotifications() {

@@ -45,7 +45,7 @@ struct CardView: View {
             HStack(alignment: .top) {
                 CardTitle(card: item.card, today: store.today)
                 Spacer(minLength: 4)
-                if item.card.trashedAt == nil { IconButton(title: item.card.pinned ? "Unpin" : "Pin", icon: item.card.pinned ? "pin.fill" : "pin", active: item.card.pinned) { store.setPinned(item.id, !item.card.pinned) }.opacity(hovering || item.card.pinned ? 1 : 0) }
+                if item.card.trashedAt == nil, hovering || item.card.pinned { IconButton(title: item.card.pinned ? "Unpin" : "Pin", icon: item.card.pinned ? "pin.fill" : "pin", active: item.card.pinned) { store.setPinned(item.id, !item.card.pinned) } }
             }
             if !item.card.body.isEmpty { Text(item.card.body).lineLimit(10).font(.callout) }
             ForEach(item.open.prefix(Self.shown)) { task in
@@ -70,6 +70,22 @@ struct CardView: View {
         .onTapGesture(perform: open)
         .accessibilityElement(children: .contain).accessibilityLabel(CardTitle.text(item.card, today: store.today))
         .accessibilityAction(named: "Open", open)
+        .accessibilityActions { actions }
+        .contextMenu {
+            if item.card.trashedAt == nil { Button("Open", action: open); Button(item.card.pinned ? "Unpin" : "Pin") { store.setPinned(item.id, !item.card.pinned) } }
+            actions
+        }
+    }
+
+    /// The same actions on hover, on right-click and for VoiceOver.
+    @ViewBuilder private var actions: some View {
+        if item.card.trashedAt != nil {
+            Button("Restore", systemImage: "arrow.uturn.backward") { store.restore(item.id) }.help("Restore")
+            Button("Delete Forever", systemImage: "trash.slash") { store.purge([item.id]) }.help("Delete forever")
+        } else {
+            Button(item.card.archived ? "Unarchive" : "Archive", systemImage: "archivebox") { store.setArchived(item.id, !item.card.archived) }.help(item.card.archived ? "Unarchive" : "Archive")
+            Button("Delete", systemImage: "trash") { store.trash(item.id) }.help("Delete")
+        }
     }
 
     @ViewBuilder private var completed: some View {
@@ -87,15 +103,7 @@ struct CardView: View {
         HStack {
             ForEach(item.card.labelIDs.compactMap(store.label)) { Chip(text: $0.name, fill: Palette.fill($0.color)) }
             Spacer()
-            Group {
-                if item.card.trashedAt != nil {
-                    IconButton(title: "Restore", icon: "arrow.uturn.backward") { store.restore(item.id) }
-                    IconButton(title: "Delete forever", icon: "trash.slash") { store.purge([item.id]) }
-                } else {
-                    IconButton(title: item.card.archived ? "Unarchive" : "Archive", icon: "archivebox") { store.setArchived(item.id, !item.card.archived) }
-                    IconButton(title: "Delete", icon: "trash") { store.trash(item.id) }
-                }
-            }.opacity(hovering ? 1 : 0)
+            if hovering { actions.labelStyle(.iconOnly).buttonStyle(.borderless) } // made only when needed: each control costs memory
         }.frame(height: 18)
     }
 }
@@ -105,7 +113,16 @@ struct BacklogView: View {
     let groups: [BacklogGroup]
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
-    @State private var moving: UUID?
+    @State private var showsAll = false
+    private static let limit = 15
+
+    /// The most recent days, up to about fifteen tasks.
+    private var shown: [BacklogGroup] {
+        if showsAll { return groups }
+        var count = 0
+        return Array(groups.prefix { g in defer { count += g.tasks.count }; return count < Self.limit })
+    }
+    private var hidden: Int { groups.dropFirst(shown.count).reduce(0) { $0 + $1.tasks.count } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -114,31 +131,47 @@ struct BacklogView: View {
                 Spacer()
                 Button("Move all to today") { store.move(groups.flatMap(\.tasks).map(\.id), to: store.today) }.buttonStyle(.borderless)
             }
-            ForEach(groups) { group in
+            ForEach(shown) { group in
                 Text(DayFormat.relative(group.day, today: store.today)).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 2)
-                ForEach(group.tasks) { row($0) }
+                ForEach(group.tasks) { t in BacklogRow(task: t) { open(t.cardID) } }
             }
+            if hidden > 0 || showsAll { Button(showsAll ? "Show less" : "Show \(hidden) more") { showsAll.toggle() }.buttonStyle(.borderless) }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.raised, in: .rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line.opacity(0.7)) }
     }
+}
 
-    private func row(_ task: TaskItem) -> some View {
+struct BacklogRow: View {
+    let task: TaskItem
+    let open: () -> Void
+    @Environment(DaykeepStore.self) private var store
+    @State private var hovering = false
+    @State private var moving = false
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Checkbox(task: task) { store.toggle(task.id) }
             Circle().fill(Palette.dot(task.priority)).frame(width: 7, height: 7).accessibilityLabel("\(task.priority.name) priority")
-            TaskText(text: task.text, issueBase: store.settings.issueBase).onTapGesture { open(task.cardID) }
+            TaskText(text: task.text, issueBase: store.settings.issueBase).onTapGesture(perform: open)
             Text(DayFormat.age(days: task.originDay.days(until: store.today))).font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            Menu("Move", systemImage: "ellipsis") {
-                Button("Move to Today") { store.move([task.id], to: store.today) }
-                Button("Move to Tomorrow") { store.move([task.id], to: store.today.adding(days: 1)) }
-                Button("Move to Next Week") { store.move([task.id], to: store.today.startOfWeek(firstDay: store.settings.weekStart).adding(days: 7)) }
-                Button("Move to…") { moving = task.id }
-                Divider()
-                Button("Delete", role: .destructive) { store.deleteTask(task.id) }
-            }.menuStyle(.borderlessButton).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
-                .popover(isPresented: Binding { moving == task.id } set: { if !$0 { moving = nil } }) { MovePicker(id: task.id) { moving = nil } }
+            if hovering {
+                Button("Today") { store.move([task.id], to: store.today) }.help("Move to today")
+                Menu("Move", systemImage: "ellipsis") { choices }.menuStyle(.borderlessButton).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
+            }
         }
+        .buttonStyle(.borderless).frame(minHeight: 20).contentShape(.rect).onHover { hovering = $0 }
+        .contextMenu { choices }.accessibilityElement(children: .contain).accessibilityActions { choices }
+        .popover(isPresented: $moving) { MovePicker(id: task.id) { moving = false } }
+    }
+
+    @ViewBuilder private var choices: some View {
+        Button("Move to Today") { store.move([task.id], to: store.today) }
+        Button("Move to Tomorrow") { store.move([task.id], to: store.today.adding(days: 1)) }
+        Button("Move to Next Week") { store.move([task.id], to: store.today.startOfWeek(firstDay: store.settings.weekStart).adding(days: 7)) }
+        Button("Move to…") { moving = true }
+        Divider()
+        Button("Delete", role: .destructive) { store.deleteTask(task.id) }
     }
 }

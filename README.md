@@ -1,63 +1,62 @@
 # Daykeep
 
-A Keep-style daily task board: one card per day, coloured by priority, white when everything is done.
-Tasks carry over, routines repeat, reminders ring on the Mac and on an Android phone (via ntfy),
-and the board opens in Chrome on your phone over the same Wi-Fi.
+A daily task board for the Mac. One card per day, coloured by priority, white when everything is done.
 
-## What's in here
+- Type tasks the way you'd say them: `Review PR #1771 !h tomorrow at 4pm @work`
+- Unfinished tasks wait in a Backlog instead of piling onto today
+- Reminders that ring even when Daykeep is closed, with Done and Snooze
+- Repeating tasks, labels, a week page, standup notes, focus and weekly summaries
+- Menu bar item and quick add from any app with ⌥⇧Space
+- ⌘Z undoes anything
 
-```
-web/index.html            The whole app UI in one file (HTML, CSS, JS). Runs in a browser or as a Claude artifact.
-app/                      The Mac app (Electron)
-  main.js                 Window, menu bar, tray, local server (port 47821), ntfy, quick add, backups
-  preload.js              Safe bridge between the page and main.js (window.daykeepApp)
-  quick.html, quickPreload.js   The floating quick-add bar (default shortcut ⌥⇧Space)
-  index.html              Generated from web/index.html by build/make-app-html.py. Don't edit by hand.
-  icon.png, trayTemplate*.png   App and menu bar icons
-build/
-  make-app-html.py        Copies web/index.html into app/ with the Mac-only tweaks
-  icon.icns, icon-1024.png, icon.svg   App icon
-  extend.plist            Extra Info.plist keys (notification style, Documents access text)
-```
+Native Swift, about 2 MB, with no third-party code. Your data stays on your Mac and Daykeep doesn't use the network.
 
-## Run it
+## Install
 
-Needs Node.js 18+ and Python 3.
+Needs macOS 14 or later on Apple Silicon.
 
-```
-npm install          # installs Electron and the app's one dependency (qrcode)
-npm start            # opens the Mac app in development mode
-```
+1. Download the zip from [Releases](https://github.com/abhijeetw035/Daykeep/releases), unzip it and move Daykeep to Applications.
+2. Open it. The app isn't notarized, so the first time macOS stops it: go to System Settings → Privacy & Security and choose Open Anyway.
+3. Allow notifications when asked, so reminders can ring.
 
-The browser version needs no build: open `web/index.html` in a browser. It saves to that browser's local storage.
-
-## Build the Mac app (Apple Silicon)
-
-```
-npm run build        # creates dist/Daykeep-darwin-arm64/Daykeep.app
-npm run sign         # ad-hoc signature so it runs on Apple Silicon (macOS only)
-```
-
-For an Intel Mac, change `--arch=arm64` to `--arch=x64` in the build script.
-The app is not notarized, so the first launch needs System Settings → Privacy & Security → Open Anyway.
-
-## How the pieces fit
-
-- **Data.** In the Mac app, `main.js` keeps every card as a JSON document in
-  `~/Library/Application Support/Daykeep/data.json` and serves it on `http://127.0.0.1:47821`.
-  The window and the phone both talk to it (`PUT/DELETE /api/doc/:id`, live updates over `/api/events`).
-  Settings (key, ntfy channel, shortcut, switches) live in `config.json` next to it.
-- **Phone access** is off until you turn it on in Settings. When on, the server listens on your network (port 47821, or the next free one).
-  Every API call needs the private key that's in the QR link. When off, it listens on 127.0.0.1 only.
-- **Phone notifications** are also off until you turn them on. `main.js` then posts to `https://ntfy.sh` with your private channel name.
-  Done/Snooze buttons call back to the Mac over your network.
-- **Reminders and routines** run in the Mac window's page (`tick()` and `daily()` in index.html), which keeps
-  running while the window is hidden.
-- **Backups.** One JSON file per week in `~/Documents/Daykeep Backups`, last 8 weeks kept.
-  The format is the same one Settings → Import backup reads.
+**Coming from version 1?** Quit it first, then replace the app. Your cards, labels, repeats and settings are imported at the first launch, and the old file is kept as `data.v1.json`. The phone board and ntfy are not in version 2; version 1 stays on the [`v1.x`](https://github.com/abhijeetw035/Daykeep/tree/v1.x) branch.
 
 ## Typing shortcuts
 
-`!h !m !l` priority · `tomorrow`, `friday`, `15 dec` date · `at 5pm`, `in 30 min` reminder ·
-`every day`, `every weekday`, `every monday` repeat · `@label` · `#1771` issue link ·
-`waiting on …` marks a blocker
+| Type | Get |
+|---|---|
+| `!h` `!m` `!l` | High, mid or low priority |
+| `tomorrow`, `friday`, `next monday`, `15 dec` | A day |
+| `at 5pm`, `11.30 am`, `half past 3`, `noon`, `in 30 min` | A reminder |
+| `2pm-3pm` | A reminder at the start, with the range kept in the text |
+| `every weekday at 10:25am`, `every mon and wed` | A repeating task |
+| `@work` | A label, created if it's new |
+| `waiting on Priya` | A blocker |
+| `#1771` | A link, once you set the address in Settings |
+
+What Daykeep understood appears under the field as you type.
+
+## Where things are
+
+| | |
+|---|---|
+| Data | `~/Library/Application Support/Daykeep/daykeep.sqlite` |
+| Backups | `~/Documents/Daykeep Backups`: one per week, the last 8 kept, as a database and as readable JSON |
+
+## Build it
+
+Needs Swift 6. The Command Line Tools are enough; Xcode can open `Package.swift` too.
+
+```
+scripts/test.sh        # layer check and all tests
+scripts/build-app.sh   # dist/Daykeep.app and a zip
+scripts/measure.sh     # memory, CPU and launch time on three years of data
+```
+
+To try a build without touching your own data, set a separate folder:
+
+```
+DAYKEEP_HOME=/tmp/daykeep dist/Daykeep.app/Contents/MacOS/Daykeep
+```
+
+[How it's built](docs/ARCHITECTURE.md) · [Changes](CHANGELOG.md)

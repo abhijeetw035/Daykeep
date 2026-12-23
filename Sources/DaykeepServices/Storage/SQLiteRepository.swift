@@ -8,7 +8,7 @@ public actor SQLiteRepository: TaskRepository {
     /// Pass `nil` for a database in memory, which tests use.
     public init(url: URL?) throws {
         db = try Database(path: url?.path ?? ":memory:")
-        try db.execute("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA cache_size = -4000;")
+        try db.execute("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA cache_size = -1000;")
         guard try db.query("PRAGMA quick_check(1)", row: { $0.text(0) }) == ["ok"] else { throw StorageError.damaged }
         try Schema.migrate(db)
     }
