@@ -132,9 +132,10 @@ const addDays=(k,n)=>{const d=pd(k);d.setDate(d.getDate()+n);return dk(d)};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAYS=['sun','mon','tue','wed','thu','fri','sat'];
 const fmtDay=k=>{const d=pd(k);return d.getDate()+' '+MON[d.getMonth()]};
 const relDay=k=>{const t=dk();if(k===t)return'Today';if(k===addDays(t,1))return'Tomorrow';if(k===addDays(t,-1))return'Yesterday';return DOW[pd(k).getDay()]+' '+fmtDay(k)};
+const RANK={low:1,mid:2,high:3},DAYMS=864e5;
 
 /* ---------- state + storage ---------- */
-const DEF={id:'meta',settings:{autoPri:true}};
+const DEF={id:'meta',settings:{escalate:true,autoPri:true}};
 const fixMeta=m=>({...DEF,...m,id:'meta',settings:{...DEF.settings,...(m.settings||{})}});
 let notes=new Map(),meta=fixMeta({}),view='notes',panel=null,popCtx=null,ready=false,lastDay='';
 const fixNote=n=>({title:'',body:'',tasks:[],day:null,order:n.created||Date.now(),...n});
@@ -145,6 +146,7 @@ function touch(id){const n=notes.get(id);if(n)n.updated=Date.now();saveLocal()}
 /* ---------- rules of the board ---------- */
 function tone(n){if(!n.tasks.length)return'plain';const open=n.tasks.filter(k=>!k.done);if(!open.length)return'done';if(open.some(k=>k.pri==='high'))return'high';if(open.some(k=>(k.pri||'mid')==='mid'))return'mid';return'low'}
 function autoPri(t){if(!meta.settings.autoPri)return'mid';if(/\b(prod|production|urgent|asap|bug|blocker|hotfix|outage|incident|critical|p0|p1|crash|broken|down|deadline|today)\b/i.test(t))return'high';if(/\b(refactor|docs?|documentation|clean ?up|tidy|someday|later|nice to have|explore|read|learn|research)\b/i.test(t))return'low';return'mid'}
+function escalate(k){if(k.priManual||!meta.settings.escalate||!k.carriedFrom||k.done)return;const age=Math.round((pd(dk())-pd(k.carriedFrom))/DAYMS);const want=age>=4?'high':age>=2?'mid':null;if(want&&RANK[want]>RANK[k.pri||'mid'])k.pri=want}
 const ANY='(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)';
 const FULL='(monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
 const dIdx=s=>DAYS.indexOf(s.slice(0,3).toLowerCase());
@@ -170,7 +172,14 @@ function addTask(n,raw){
   if(target!==n)toast('Added to '+relDay(target.day));return k}
 
 /* ---------- daily automation ---------- */
-function daily(){lastDay=dk();dayCard(lastDay,true)}
+function daily(){
+  const t=dk();lastDay=t;const today=dayCard(t,true);
+  for(const n of [...notes.values()]){if(!n.day||n.day>=t)continue;
+    const keep=[],move=[];for(const k of n.tasks){if(k.done)keep.push(k);else move.push(k)}
+    if(move.length){move.forEach(k=>{k.carriedFrom=k.carriedFrom||n.day;today.tasks.push(k)})}
+    if(keep.length!==n.tasks.length){n.tasks=keep;touch(n.id)}
+    if(!n.tasks.length&&!(n.body||'').trim()){notes.delete(n.id);touch(n.id)}}
+  today.tasks.forEach(escalate);touch(today.id);}
 
 function tick(){if(dk()!==lastDay){daily();renderAll()}}
 
@@ -179,6 +188,7 @@ const side=$('#side'),board=$('#board'),scrim=$('#scrim'),sheet=$('#sheet'),pop=
 const linkify=t=>esc(t).replace(/#(\d+)/g,'<b class="iss">#$1</b>');
 function chips(k,n){let h='';
   if(k.due&&!n.day&&!k.done)h+=`<span class="chip">${relDay(k.due)}</span>`;
+  if(k.carriedFrom&&!k.done&&n.day!==k.carriedFrom)h+=`<span class="chip">from ${fmtDay(k.carriedFrom)}</span>`;
   if(k.blocker&&!k.done)h+=`<span class="chip blk">${ic('flag')}Blocker</span>`;
   return h}
 function cardHTML(n){const tn=tone(n),open=n.tasks.filter(k=>!k.done),done=n.tasks.filter(k=>k.done),isT=n.day===dk();
@@ -210,7 +220,7 @@ function refresh(){renderAll();if(panel)renderPanel()}
 const rowHTML=(n,k)=>{const c=chips(k,n);return`<li class="tr" data-t="${k.id}"><button class="cb" data-act="tog" aria-label="${k.done?'Mark not done':'Mark done'}">${ic(k.done?'boxc':'box')}</button><div class="tx"><input id="f-t-${k.id}" data-ti="${k.id}" value="${esc(k.text)}" class="${k.done?'struck':''}" autocomplete="off" aria-label="Task">${c?`<div class="meta">${c}</div>`:''}</div>${k.done?`<button class="ib sm" data-act="tdel" title="Delete">${ic('close')}</button>`:`<button class="prio p-${k.pri||'mid'}" data-act="pri" title="Priority: ${k.pri||'mid'}${k.priManual?'':' (auto)'}. Click to change"></button><button class="ib sm" data-act="tmore" data-pop title="More">${ic('more')}</button>`}</li>`};
 function noteHTML(n){const open=n.tasks.filter(k=>!k.done),done=n.tasks.filter(k=>k.done),tn=tone(n);
   return`<div class="mhead"><input id="f-title" data-f="title" class="ttl" placeholder="Title" value="${esc(n.title)}" autocomplete="off" aria-label="Title"></div>
-${n.day?`<div class="sub">${relDay(n.day)}</div>`:''}
+${n.day?`<div class="sub">${relDay(n.day)}${n.day<dk()?' · unfinished tasks have moved to today':''}</div>`:''}
 <ul class="tl">${open.map(k=>rowHTML(n,k)).join('')}</ul>
 <div class="addrow">${ic('add')}<input id="addin" placeholder="List item" autocomplete="off" aria-label="Add list item"></div><div class="hint" id="addhint"></div>
 <textarea id="f-body" data-f="body" placeholder="Note" rows="${n.body?Math.min(12,n.body.split('\n').length+1):1}" aria-label="Note">${esc(n.body)}</textarea>
@@ -268,7 +278,7 @@ document.addEventListener('input',e=>{const t=e.target;
   else if(t.dataset.f&&panel){const n=notes.get(panel.id);if(!n)return;n[t.dataset.f]=t.value;touch(n.id);if(t.tagName==='TEXTAREA')grow(t)}
   else if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;k.text=t.value;k.touched=Date.now();touch(n.id)}});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;if(!k.text.trim()){delTask(n.id,k.id);return}if(!k.priManual){k.pri=autoPri(k.text);touch(n.id);const b=t.closest('.tr')?.querySelector('.prio');if(b)b.className='prio p-'+k.pri;sheet.className='sheet t-'+tone(n)}}});
+  if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;if(!k.text.trim()){delTask(n.id,k.id);return}if(!k.priManual){k.pri=autoPri(k.text);escalate(k);touch(n.id);const b=t.closest('.tr')?.querySelector('.prio');if(b)b.className='prio p-'+k.pri;sheet.className='sheet t-'+tone(n)}}});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.matches&&t.matches('input,textarea,select');
   if(e.key==='Escape'){if(!pop.hidden)closePop();else if(panel)closePanel();else if(typing)t.blur();return}
   if(t.id==='comp'&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;addTask(dayCard(dk(),true),v);t.value='';$('#comphint').innerHTML='';if(view!=='notes'&&!view.startsWith('l:'))view='notes';renderAll();return}
