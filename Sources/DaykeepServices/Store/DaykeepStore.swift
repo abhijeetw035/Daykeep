@@ -46,6 +46,9 @@ public struct Notice: Equatable, Sendable {
     @ObservationIgnored let repository: any TaskRepository
     @ObservationIgnored public let clock: any Clock
     @ObservationIgnored private var queue: Task<Void, Never>?
+    /// Set by the app when AI is available. Everything works without it.
+    public var ai: AIController?
+    @ObservationIgnored var aiTask: Task<Void, Never>?
     @ObservationIgnored var didReload: (@MainActor () -> Void)?
     @ObservationIgnored let parser = QuickParser()
 
@@ -68,8 +71,8 @@ public struct Notice: Equatable, Sendable {
         }
     }
 
-    /// Waits until everything queued so far is saved.
-    public func settled() async { await queue?.value }
+    /// Waits until nothing is left to save, including work that queued actions add themselves.
+    public func settled() async { while let last = queue { await last.value; if last == queue { return } } }
 
     /// A user action that can be undone. Returning no changes does nothing.
     func act(_ name: String, notice text: String? = nil, tidies: Bool = true, _ make: @escaping @MainActor () async throws -> [Change]) {

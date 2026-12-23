@@ -2,6 +2,18 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 2.2.0 - 2026-12-24
+
+Optional AI, using your own Groq key. It is off until you add one in Settings → AI, and Daykeep works fully without it.
+
+- When you add a task, AI can find a day or time the parser missed, and choose a label. It only fills gaps, tells you what it set, and undo takes it back.
+- **Brain Dump** turns messy notes into tasks. You choose which to add.
+- **Break Into Steps** adds the steps under a task. Steps move with their task.
+- **Make It Natural** rewrites your standup the way you'd say it.
+- The key is kept in your keychain, never in backups or exports. The text being worked on, your labels with their words, and today's date are sent to Groq, and nothing else.
+- If Groq is slow, busy or answers nonsense, nothing changes.
+- The parser understands `day after tomorrow`.
+
 ## 2.1.0 - 2026-12-24
 
 A day can have more than one card.

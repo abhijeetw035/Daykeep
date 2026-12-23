@@ -12,7 +12,7 @@ extension DaykeepStore {
         guard !input.text.isEmpty else { return }
         act("Add Task") { [self] in
             let changes = try await adding(input, on: day, to: card, labelIDs: labelIDs)
-            if case .saveTask(let t)? = changes.last { enqueue { [self] in try await suggestRepeat(for: t) } }
+            if case .saveTask(let t)? = changes.last { enqueue { [self] in try await suggestRepeat(for: t); fillGaps(t, input) } }
             return changes
         }
     }
@@ -80,7 +80,10 @@ extension DaykeepStore {
     }
 
     public func deleteTask(_ id: UUID) {
-        act("Delete Task", notice: "Task deleted") { [self] in try await repository.task(id) == nil ? [] : [.deleteTask(id)] }
+        act("Delete Task", notice: "Task deleted") { [self] in
+            guard let t = try await repository.task(id) else { return [] }
+            return [.deleteTask(id)] + (try await openSteps(of: t)).map { .deleteTask($0) }
+        }
     }
 
     public func move(_ ids: [UUID], to day: LocalDate) {
@@ -89,7 +92,9 @@ extension DaykeepStore {
         act("Move Task", notice: text) { [self] in
             var targets: [UUID?: Card] = [:], changes: [Change] = []
             let labels = try await repository.labels()
-            for id in ids {
+            var all: [UUID] = []
+            for id in ids { if let t = try await repository.task(id) { for i in [id] + (try await openSteps(of: t)) where !all.contains(i) { all.append(i) } } }
+            for id in all {
                 guard var t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day != day else { continue }
                 // Between days a task keeps its lane. From a note it is sorted like a new one.
                 let lane = from.day == nil ? Router().lane(for: t.text, labelIDs: t.labelIDs, labels: labels) : from.laneLabelID
@@ -105,12 +110,17 @@ extension DaykeepStore {
     /// Moves a task to another card of the same day. Its label changes with it.
     public func moveToLane(_ id: UUID, _ lane: UUID?) {
         act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in
-            guard var t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day == nil || from.laneLabelID != lane else { return [] }
+            guard let t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day == nil || from.laneLabelID != lane else { return [] }
             var target = try await dayCard(from.day ?? today, lane: lane)
             target.archived = false
-            t.setLabels(t.labelIDs.filter { $0 != from.laneLabelID && $0 != lane } + [lane].compactMap { $0 })
-            t.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar)
-            return [.saveCard(target), .saveTask(t)]
+            var changes: [Change] = [.saveCard(target)]
+            for i in try await [id] + openSteps(of: t) {
+                guard var s = try await repository.task(i) else { continue }
+                s.setLabels(s.labelIDs.filter { $0 != from.laneLabelID && $0 != lane } + [lane].compactMap { $0 })
+                s.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar)
+                changes.append(.saveTask(s))
+            }
+            return changes
         }
     }
 

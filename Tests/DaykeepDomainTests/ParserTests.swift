@@ -41,7 +41,7 @@ struct Case: CustomTestStringConvertible, Sendable {
         Case("bump to 2.10", "bump to 2.10"), Case("upgrade node 22", "upgrade node 22"), Case("arrive at 3 gates", "arrive at 3 gates"), Case("Review PR #1771", "Review PR #1771"),
         Case("pay 13pm", "pay"), Case("ratio 4:3 image", "ratio 4:3 image"), Case("at 99", "", time: nil), Case("look at 25 things", "look at 25 things"), Case("spent 3h on it", "spent 3h on it"),
         // Days
-        Case("ship today", "ship", due: "2026-12-17"), Case("ship tomorrow", "ship", due: "2026-12-18"), Case("ship tmrw", "ship", due: "2026-12-18"),
+        Case("ship today", "ship", due: "2026-12-17"), Case("ship tomorrow", "ship", due: "2026-12-18"), Case("ship tmrw", "ship", due: "2026-12-18"), Case("ship the day after tomorrow at 5pm", "ship", due: "2026-12-19", time: "17:00"),
         Case("ship monday", "ship", due: "2026-12-21"), Case("ship on mon", "ship", due: "2026-12-21"), Case("ship by fri", "ship", due: "2026-12-18"),
         Case("ship thursday", "ship", due: "2026-12-17"), Case("ship next thursday", "ship", due: "2026-12-24"), Case("ship this sunday", "ship", due: "2026-12-20"),
         Case("ship next week", "ship", due: "2026-12-24"), Case("ship in 3 days", "ship", due: "2026-12-20"), Case("ship in 2 weeks", "ship", due: "2026-12-31"),

@@ -69,6 +69,7 @@ struct DateRule: ParseRule {
         let today = s.today
         if s.cut(#"\stonight\b"#) != nil { s.found.due = today; s.found.time = TimeOfDay(20) }
         else if s.cut(#"\stoday\b"#) != nil { s.found.due = today }
+        else if s.cut(#"\s(?:the )?day after (?:tomorrow|tmrw|tmr)\b"#) != nil { s.found.due = today.adding(days: 2) }
         else if s.cut(#"\s(tomorrow|tmrw|tmr)\b"#) != nil { s.found.due = today.adding(days: 1) }
         else if s.cut(#"\snext week\b"#) != nil { s.found.due = today.adding(days: 7) }
         else if let g = s.cut("\\s(on|by|next|this)\\s+\(anyDay)(?=[\\s,])") { s.found.due = next(weekday(g[2]!)!, after: today, skipToday: g[1]!.lowercased() == "next") }

@@ -70,6 +70,16 @@ import Testing
         }
     }
 
+    @Test func aiScreens() async throws {
+        struct Fake: AIProvider { func models() async throws -> [String] { ["example-model"] }; func answer(system: String, user: String) async throws -> Data { Data() } }
+        final class Secrets: SecretStoring, @unchecked Sendable { func read() -> String? { nil }; func save(_: String?) throws {} }
+        let store = try await sampleStore(), ai = AIController(store: store, secrets: Secrets()) { _, _ in Fake() }; store.ai = ai
+        try await render("settings-ai-off", size: CGSize(width: 520, height: 400), AISettings().environment(store))
+        try await ai.connect("k"); await store.settled()
+        try await render("settings-ai-on", size: CGSize(width: 520, height: 400), AISettings().environment(store))
+        try await render("braindump", size: CGSize(width: 520, height: 400), BrainDumpView {}.environment(store))
+    }
+
     @Test func words() { #expect(WordsField.split("Prod, urgent,, prod\n p0 ") == ["prod", "urgent", "p0"]) }
 
     @Test func lanes() async throws {
