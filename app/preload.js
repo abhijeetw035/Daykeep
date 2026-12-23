@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('daykeepApp', {
   setPhone: (on) => ipcRenderer.invoke('daykeep:set-phone', !!on),
   ntfyTest: () => ipcRenderer.invoke('daykeep:ntfy-test'),
   setShortcut: (acc) => ipcRenderer.invoke('daykeep:set-shortcut', acc),
+  saveNow: (changes) => ipcRenderer.sendSync('daykeep:save-now', changes),
+  restoreBackup: () => ipcRenderer.invoke('daykeep:restore-backup'),
   backupNow: () => ipcRenderer.invoke('daykeep:backup-now'),
   showBackups: () => ipcRenderer.send('daykeep:show-backups'),
   loginGet: () => ipcRenderer.invoke('daykeep:login-get'),

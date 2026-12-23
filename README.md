@@ -47,9 +47,9 @@ The app is not notarized, so the first launch needs System Settings → Privacy 
   `~/Library/Application Support/Daykeep/data.json` and serves it on `http://127.0.0.1:47821`.
   The window and the phone both talk to it (`PUT/DELETE /api/doc/:id`, live updates over `/api/events`).
   Settings (key, ntfy channel, shortcut, switches) live in `config.json` next to it.
-- **Phone access.** When on, the server listens on your network (port 47821, or the next free one).
+- **Phone access** is off until you turn it on in Settings. When on, the server listens on your network (port 47821, or the next free one).
   Every API call needs the private key that's in the QR link. When off, it listens on 127.0.0.1 only.
-- **Phone notifications.** `main.js` posts to `https://ntfy.sh` with your private channel name.
+- **Phone notifications** are also off until you turn them on. `main.js` then posts to `https://ntfy.sh` with your private channel name.
   Done/Snooze buttons call back to the Mac over your network.
 - **Reminders and routines** run in the Mac window's page (`tick()` and `daily()` in index.html), which keeps
   running while the window is hidden.
