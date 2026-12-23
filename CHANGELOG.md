@@ -2,6 +2,10 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 2.3.1 - 2026-12-24
+
+- The downloaded app keeps a valid signature when you unpack it with `unzip` in Terminal. Unpacking in Finder already worked.
+
 ## 2.3.0 - 2026-12-24
 
 A new look, and help inside the app.
