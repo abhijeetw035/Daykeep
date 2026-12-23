@@ -150,6 +150,9 @@ kbd{font:600 13px Figtree,sans-serif;border:1px solid var(--line);border-radius:
 .swb.auto{background:conic-gradient(var(--d-high) 0 33%,var(--d-mid) 0 66%,var(--d-low) 0);border:0}.pnote{margin:0;padding:4px 16px 10px;font-size:13px;color:var(--mut)}
 .sw.sm{grid-template-columns:repeat(12,22px);gap:6px;padding:0}.sw.sm .swb{width:22px;height:22px}
 .lrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}.lrow input{flex:1 1 140px;height:40px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:none;font-size:16px}.lrow.add{border-top:0}
+.qrrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0}.qrrow img{border-radius:8px;background:#fff;padding:6px;border:1px solid var(--line)}.url{display:block;font:500 14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere;margin-bottom:8px}.url.big{font-size:17px}
+.tog small{font-size:13px;font-weight:500}.st-on{color:#188038}.st-off{color:var(--mut)}.sub2{margin:0 0 8px 30px}
+.steps{margin:4px 0;padding-left:20px;font-size:15px}.kbdrec{text-align:center;font-weight:700;cursor:pointer}.kbdrec:focus{outline:2px solid var(--acc)}
 .tog input[type=time]{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:none;font-size:15px}
 .wkh{max-width:1400px;margin:0 auto 14px;display:flex;align-items:center;gap:6px}.wkh .vt{margin:0 8px 0 0}
 .week{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start}
@@ -202,7 +205,7 @@ const norm=s=>s.toLowerCase().replace(/[^a-z0-9#\s]/g,' ').replace(/\s+/g,' ').t
 /* ---------- state + storage ---------- */
 const DEF={id:'meta',rules:[],history:{},dismissed:[],labels:[],lastWeekly:'',lastMorning:'',lastEvening:'',settings:{issueBase:'',archiveDays:3,escalate:true,autoPri:true,notify:true,morningOn:true,morningAt:'09:30',eveningOn:true,eveningAt:'18:30'}};
 const fixMeta=m=>({...DEF,...m,id:'meta',settings:{...DEF.settings,...(m.settings||{})},rules:m.rules||[],labels:m.labels||[],history:m.history||{},dismissed:m.dismissed||[]});
-let weekOff=0;
+const SERVER=!!window.DAYKEEP_SERVER,isHost=!SERVER;let MACINFO=null,weekOff=0;
 let notes=new Map(),meta=fixMeta({}),view='notes',query='',panel=null,popCtx=null,ready=false,lastDay='',suggest=null,syncText='Loading…',col=null,D=null,S=null,installState='unavailable',desktopPerm='unavailable',trayPerm='unavailable',flushT=null,flushing=false;
 const dirty=new Set();
 const fixNote=n=>({title:'',body:'',tasks:[],pinned:false,archived:false,trashed:false,day:null,order:n.created||Date.now(),doneAt:null,...n});
@@ -297,18 +300,20 @@ window.addEventListener('focus',()=>{clearInterval(titleT);document.title='Dayke
 const webPerm=()=>{try{return'Notification'in window?Notification.permission:'unavailable'}catch(e){return'unavailable'}};
 const notifOn=()=>desktopPerm==='granted'||webPerm()==='granted';
 async function notify(k,n,force){if(!force&&!meta.settings.notify)return;
+  if(window.daykeepApp&&window.daykeepApp.notify){remToast(k,n);window.daykeepApp.notify({kind:'reminder',title:'Reminder',body:k.text,n:n&&n.id,t:k.id});return}
   chime();flashTitle(k.text);remToast(k,n);
   try{if(D&&D.notification&&desktopPerm==='granted'){await D.notification.show({body:('Reminder: '+k.text).slice(0,300)});return}}catch(e){}
   try{if(webPerm()==='granted')new Notification('Daykeep reminder',{body:k.text})}catch(e){}}
+const shown=new Set();
 function moveAllTomorrow(){const c=dayCard(dk(),false);if(!c)return 0;const ids=c.tasks.filter(k=>!k.done&&!k.ruleId).map(k=>k.id);ids.forEach(id=>moveTo(c.id,id,addDays(dk(),1)));if(ids.length)toast(`Moved ${ids.length} task${ids.length>1?'s':''} to tomorrow`);refresh();return ids.length}
-function sendDigest(kind,title,body){if(!meta.settings.notify)return;
+function sendDigest(kind,title,body){if(!meta.settings.notify)return;if(window.daykeepApp&&window.daykeepApp.notify){window.daykeepApp.notify({kind,title,body});return}
   chime();flashTitle(body);toast(title+': '+body,kind==='evening'?{label:'Move to tomorrow',fn:moveAllTomorrow}:null);try{if(webPerm()==='granted')new Notification(title,{body})}catch(e){}}
 function digest(){const s=meta.settings,now=new Date(),t=dk(),dw=now.getDay();if(dw===0||dw===6)return;const mins=now.getHours()*60+now.getMinutes(),toM=x=>{const[h,m]=(x||'0:0').split(':').map(Number);return h*60+m};
   if(s.morningOn&&meta.lastMorning!==t&&mins>=toM(s.morningAt)&&mins<toM(s.morningAt)+180){meta.lastMorning=t;touch('meta');const c=dayCard(t,false),open=c?c.tasks.filter(k=>!k.done):[],hi=open.filter(k=>k.pri==='high').length,top=focusList()[0];
     sendDigest('morning','Good morning',open.length?`Today: ${open.length} task${open.length>1?'s':''}${hi?`, ${hi} high`:''}.${top?' Top: '+top.k.text:''}`:'Nothing planned yet. Add your first task for today.')}
   if(s.eveningOn&&meta.lastEvening!==t&&mins>=toM(s.eveningAt)&&mins<toM(s.eveningAt)+240){meta.lastEvening=t;touch('meta');const c=dayCard(t,false),left=c?c.tasks.filter(k=>!k.done&&!k.ruleId):[];
     if(left.length)sendDigest('evening','End of day',`${left.length} task${left.length>1?'s':''} left today. Move ${left.length>1?'them':'it'} to tomorrow?`)}}
-function tick(){
+function tick(){if(!isHost){const now=Date.now();for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks)if(!k.done&&k.remindAt&&!k.notified&&k.remindAt<=now&&now-k.remindAt<36e5&&!shown.has(k.id)){shown.add(k.id);if(meta.settings.notify){chime();remToast(k,n)}}}return}
   if(dk()!==lastDay){daily();renderAll()}digest();const now=Date.now();let fired=0;
   for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks){if(k.done||!k.remindAt||k.notified||k.remindAt>now)continue;k.notified=true;touch(n.id);if(now-k.remindAt<12*36e5){notify(k,n);fired++}}}
   if(fired)refresh()}
@@ -325,9 +330,9 @@ async function enableNotifs(){unlockAudio();
   try{if(webPerm()==='default'){const r=await Notification.requestPermission();if(r==='granted'){toast('Browser notifications are on');refresh();return}}}catch(e){}
   if(webPerm()==='granted'){toast('Browser notifications are already on');return}
   toast('Notifications on. Reminders ring inside Daykeep while it’s open.');refresh()}
-const nState=()=>!meta.settings.notify?'off':notifOn()?'on':'inapp';
+const nState=()=>!meta.settings.notify?'off':(notifOn()||window.daykeepApp)?'on':'inapp';
 async function toggleNotif(){if(meta.settings.notify){meta.settings.notify=false;touch('meta');toast('Notifications off. Reminders won’t ring until you turn them back on.');refresh();return}
-  meta.settings.notify=true;touch('meta');if(!notifOn()&&((D&&D.permissions)||webPerm()==='default'))return enableNotifs();toast('Notifications on');refresh()}
+  meta.settings.notify=true;touch('meta');if(!notifOn()&&!window.daykeepApp&&((D&&D.permissions)||webPerm()==='default'))return enableNotifs();toast('Notifications on');refresh()}
 
 /* ---------- rendering ---------- */
 const side=$('#side'),board=$('#board'),bann=$('#banners'),scrim=$('#scrim'),sheet=$('#sheet'),pop=$('#pop'),toasts=$('#toasts'),compbox=$('#compbox');
@@ -421,11 +426,22 @@ function standupText(){const t=dk();let prev=addDays(t,-1);for(let i=1;i<=5;i++)
   const sec=(h,a,e)=>h+'\n'+(a.length?a.map(x=>'• '+x).join('\n'):'• '+e);
   return[sec('Yesterday',y,'Nothing ticked off'),sec('Today',td,'Planning the day'),sec('Blockers',b,'None')].join('\n\n')}
 function focusList(){const t=dk(),now=Date.now(),o=[];for(const n of notes.values()){if(n.trashed||n.archived||n.kind==='summary'||(n.day&&n.day>t))continue;for(const k of n.tasks){if(k.done)continue;let s=RANK[k.pri||'mid']*10+Math.min((now-k.created)/DAYMS,10)*1.5;if(k.remindAt&&k.remindAt-now<2*36e5)s+=8;if(k.blocker)s-=15;if(n.day===t)s+=3;o.push({n,k,s})}}return o.sort((a,b)=>b.s-a.s).slice(0,3)}
-const notifStatus=()=>desktopPerm==='granted'?'System notifications are on. Reminders pop up even when this window is in the background.':webPerm()==='granted'?'Browser notifications are on while Daykeep is open.':D&&D.permissions?'Turn on system notifications to get reminders as pop-ups.':'Reminders ring inside Daykeep with a chime and a card while it is open. For system pop-ups that work in the background, install Daykeep as an app from the Claude desktop app and turn notifications on there.';
+const pretty=a=>String(a||'').replace(/CommandOrControl|CmdOrCtrl|Command/g,'⌘').replace(/Control/g,'⌃').replace(/Alt|Option/g,'⌥').replace(/Shift/g,'⇧').replace(/\+/g,'').trim();
+function macHTML(i){return`<h3 class="sh">${ic('phone')} Phone</h3>
+<label class="tog"><input type="checkbox" id="phoneon"${i.phoneOn?' checked':''}><span><b>Phone access over Wi-Fi</b><br><small class="st-${i.phoneOn?'on':'off'}">${i.phoneOn?'On · your board is reachable on this network at port '+i.port:'Off · the server is stopped, nothing on your network can reach Daykeep'}</small></span></label>
+${i.phoneOn?(i.lan?`<div class="qrrow sub2"><img src="${i.boardQr}" width="150" height="150" alt="QR code for the phone board"><div><p class="mut" style="margin-top:0">Phone and Mac on the same Wi-Fi or hotspot. Scan with your phone camera and open in Chrome.</p><code class="url">${esc(i.lan)}</code><button class="btn out" data-act="copytxt" data-v="${esc(i.lan)}">Copy link</button></div></div>`:'<p class="mut sub2">Connect your Mac to Wi-Fi or a hotspot to get a phone link.</p>'):''}
+<label class="tog"><input type="checkbox" id="ntfyon"${i.ntfyOn?' checked':''}><span><b>Phone notifications (ntfy)</b><br><small class="st-${i.ntfyOn?'on':'off'}">${i.ntfyOn?'On · reminders and daily summaries go to your phone':'Off · nothing is sent to ntfy'}</small></span></label>
+${i.ntfyOn?`<div class="sub2"><ol class="steps"><li>Install <b>ntfy</b> from the Play Store.</li><li>Tap <b>+</b>, keep the server as <b>ntfy.sh</b>, and subscribe to this channel:</li></ol><div class="qrrow"><img src="${i.ntfyQr}" width="110" height="110" alt="QR code for the ntfy channel"><div><code class="url big">${esc(i.ntfyTopic)}</code><div class="brow"><button class="btn out" data-act="copytxt" data-v="${esc(i.ntfyTopic)}">Copy channel name</button><button class="btn out" data-act="ntfytest">Send a test</button></div></div></div><p class="mut">Set ntfy’s battery usage to <b>Unrestricted</b> in Android settings. Messages pass through ntfy.sh under this private channel name.${i.phoneOn?' The Done and Snooze buttons on your phone work when it’s on the same network as your Mac.':' Turn on phone access to get Done and Snooze buttons on your phone.'}</p></div>`:''}
+<p class="mut">You can also switch both from the Daykeep icon in the menu bar.</p>
+<h3 class="sh">Quick add</h3><p class="mut">Press this from any app to add a task to today. Click the box and press a new combination to change it.</p><input class="field kbdrec" id="qkey" readonly value="${esc(pretty(i.shortcut))}" aria-label="Quick add shortcut">
+<h3 class="sh">Weekly backup</h3><p class="mut">Saved to <b>${esc(i.backupDir)}</b> as one file per week (kept up to date during the week), keeping the last 8 weeks.${i.lastBackup?' Last saved '+esc(i.lastBackup)+'.':''}</p><div class="brow"><button class="btn out" data-act="backupnow">Back up now</button><button class="btn out" data-act="showbackups">Show in Finder</button></div>
+<label class="tog"><input type="checkbox" id="loginitem"${i.login?' checked':''}>Open Daykeep when I log in, so reminders always ring</label>`}
+const notifStatus=()=>SERVER?'On your phone, reminders ring in this tab while it’s open. For reliable alerts, use the ntfy app (set it up in Daykeep on your Mac).':desktopPerm==='granted'?'System notifications are on. Reminders pop up even when this window is in the background.':webPerm()==='granted'?'Browser notifications are on while Daykeep is open.':D&&D.permissions?'Turn on system notifications to get reminders as pop-ups.':'Reminders ring inside Daykeep with a chime and a card while it is open. For system pop-ups that work in the background, install Daykeep as an app from the Claude desktop app and turn notifications on there.';
 const PANELS={
   note:()=>noteHTML(notes.get(panel.id)),
-  settings:()=>{const s=meta.settings;return`<h2 class="ph">Settings</h2><h3 class="sh">Notifications</h3><label class="tog"><input type="checkbox" data-s="notify"${s.notify?' checked':''}>Ring and notify me when a reminder is due</label><p class="mut">${esc(s.notify?notifStatus():'Notifications are off. Reminders still show on your cards, but nothing rings.')}</p><div class="brow">${s.notify&&!notifOn()&&((D&&D.permissions)||webPerm()==='default')?`<button class="btn pri" data-act="allowpop">${ic('bell')}Allow system pop-ups</button>`:''}${installState==='available'?`<button class="btn out" data-act="install">Install as app</button>`:''}<button class="btn out" data-act="testnotif">Send a test</button></div>
+  settings:()=>{const s=meta.settings;return`<h2 class="ph">Settings</h2><h3 class="sh">Notifications</h3><label class="tog"><input type="checkbox" data-s="notify"${s.notify?' checked':''}>Ring and notify me when a reminder is due</label><p class="mut">${esc(s.notify?notifStatus():'Notifications are off. Reminders still show on your cards, but nothing rings.')}</p><div class="brow">${s.notify&&!notifOn()&&!window.daykeepApp&&((D&&D.permissions)||webPerm()==='default')?`<button class="btn pri" data-act="allowpop">${ic('bell')}Allow system pop-ups</button>`:''}${installState==='available'?`<button class="btn out" data-act="install">Install as app</button>`:''}<button class="btn out" data-act="testnotif">Send a test</button></div>
 <h3 class="sh">Daily summaries</h3><label class="tog"><input type="checkbox" data-s="morningOn"${s.morningOn?' checked':''}>Morning plan at <input type="time" data-s="morningAt" value="${esc(s.morningAt)}" aria-label="Morning plan time"></label><label class="tog"><input type="checkbox" data-s="eveningOn"${s.eveningOn?' checked':''}>End-of-day check at <input type="time" data-s="eveningAt" value="${esc(s.eveningAt)}" aria-label="End-of-day time"></label><p class="mut">Weekdays only. The evening one offers to move what’s left to tomorrow.</p>
+${window.daykeepApp?`<div id="macset">${MACINFO?macHTML(MACINFO):'<p class="mut">Loading…</p>'}</div>`:SERVER?'<h3 class="sh">Phone</h3><p class="mut">This board is connected to Daykeep on your Mac. Reminders, backups and phone notifications run there, so keep the Mac awake with Daykeep open.</p>':''}
 <h3 class="sh">Automation</h3><label class="tog"><input type="checkbox" data-s="autoPri"${s.autoPri?' checked':''}>Set priority from words like “prod”, “bug”, “docs”</label><label class="tog"><input type="checkbox" data-s="escalate"${s.escalate?' checked':''}>Raise priority of tasks carried over 2+ days</label><label class="tog">Archive finished cards after <select data-s="archiveDays">${[0,1,3,7].map(d=>`<option value="${d}"${+s.archiveDays===d?' selected':''}>${d?d+' day'+(d>1?'s':''):'never'}</option>`).join('')}</select></label>
 <h3 class="sh">Issue links</h3><p class="mut">Turns #1771 into a link. Paste your issues address, up to the number.</p><input class="field" data-s="issueBase" value="${esc(s.issueBase)}" placeholder="https://github.com/your-org/your-repo/issues/" aria-label="Issue link address">
 <h3 class="sh">Backup</h3><div class="brow"><button class="btn out" data-act="backup">Copy backup</button><label class="btn out" style="cursor:pointer">Import backup<input type="file" accept=".json,application/json,text/plain" id="impf" hidden></label></div>
@@ -439,7 +455,7 @@ const PANELS={
 function renderPanel(){if(!panel){scrim.hidden=true;return}if(panel.kind==='note'&&!notes.get(panel.id)){panel=null;scrim.hidden=true;return}
   const ae=document.activeElement,fid=ae&&ae.id,sel=ae&&ae.selectionStart;
   scrim.hidden=false;sheet.className='sheet'+(panel.kind==='note'?(n=>' t-'+tone(n)+(n.color?' cc c-'+n.color:''))(notes.get(panel.id)):'');sheet.innerHTML=PANELS[panel.kind]();
-  const b=$('#f-body');if(b)grow(b);
+  const b=$('#f-body');if(b)grow(b);if(panel.kind==='settings'&&window.daykeepApp&&window.daykeepApp.info)window.daykeepApp.info().then(i=>{MACINFO=i;const el=$('#macset');if(el)el.innerHTML=macHTML(i)}).catch(()=>{});
   if(fid){const el=document.getElementById(fid);if(el&&sheet.contains(el)){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}}
 function openPanel(p){closePop();panel=p;renderPanel();if(p.kind==='note'){const n=notes.get(p.id);setTimeout(()=>(n&&!n.title&&!n.tasks.length?$('#f-title'):$('#addin'))?.focus(),30)}}
 function closePanel(){if(panel&&panel.kind==='note'){const n=notes.get(panel.id);if(n&&!n.title.trim()&&!n.body.trim()&&!n.tasks.length&&!n.day){notes.delete(n.id);touch(n.id)}}panel=null;closePop();scrim.hidden=true;renderAll()}
@@ -528,6 +544,10 @@ Notes:
   lcreate:()=>{const v=$('#lnew').value;if(ensureLabel(v)){renderPanel();renderAll();$('#lnew')?.focus()}},
   lcolor:a=>{const l=labelById(a.dataset.l);if(!l)return;l.color=a.dataset.c;touch('meta');renderPanel();renderAll()},
   ldel:a=>{const i=meta.labels.findIndex(l=>l.id===a.dataset.l);if(i<0)return;const[l]=meta.labels.splice(i,1);touch('meta');if(view==='lb:'+l.id)view='notes';renderPanel();renderAll();toast(`Label “${l.name}” deleted`,{label:'Undo',fn:()=>{meta.labels.splice(i,0,l);touch('meta');refresh()}})},
+  copytxt:async a=>{try{await navigator.clipboard.writeText(a.dataset.v);toast('Copied')}catch(e){toast('Copy blocked. Select the text instead')}},
+  ntfytest:()=>{window.daykeepApp&&window.daykeepApp.ntfyTest();toast('Test sent to your phone')},
+  backupnow:async()=>{if(!window.daykeepApp)return;const r=await window.daykeepApp.backupNow();toast(r&&r.ok?'Backup saved':'Backup failed'+(r&&r.reason?': '+r.reason:''));renderPanel()},
+  showbackups:()=>window.daykeepApp&&window.daykeepApp.showBackups(),
   allowpop:()=>enableNotifs(),
   hidetip:()=>{UI.tip=false;saveUI();document.body.classList.add('notip')},
   install:async()=>{if(!D||!D.install)return;try{const r=await D.install.request();if(r==='installed')toast('Installing Daykeep as an app');}catch(e){toast('Install isn’t available here')}},
@@ -569,8 +589,15 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.s){const s=meta.settings,key=t.dataset.s;s[key]=t.type==='checkbox'?t.checked:key==='archiveDays'?+t.value:t.value.trim();if(key==='morningAt')meta.lastMorning='';if(key==='eveningAt')meta.lastEvening='';touch('meta');renderAll()}
   else if(t.dataset.rt){const r=meta.rules.find(x=>x.id===t.dataset.rt);if(!r)return;r.time=t.value||null;const c=dayCard(dk(),false);if(c)c.tasks.forEach(k=>{if(k.ruleId===r.id&&!k.done){k.remindAt=r.time?at(dk(),r.time):null;k.notified=false;touch(c.id)}});touch('meta');renderAll()}
   else if(t.dataset.lname){const l=labelById(t.dataset.lname),v=t.value.trim().toLowerCase().replace(/^@/,'').slice(0,30);if(!l)return;if(!v||meta.labels.some(x=>x.name===v&&x!==l)){t.value=l.name;toast('That name is empty or taken');return}l.name=v;touch('meta');renderAll()}
+  else if(t.id==='ntfyon'&&window.daykeepApp){window.daykeepApp.setNtfy(t.checked).then(()=>{toast(t.checked?'Phone notifications on':'Phone notifications off');renderPanel()})}
+  else if(t.id==='phoneon'&&window.daykeepApp){t.disabled=true;window.daykeepApp.setPhone(t.checked).then(on=>{toast(on?'Phone access on':'Phone access off. Server stopped');renderPanel()}).catch(()=>{toast('Couldn’t change phone access');renderPanel()})}
+  else if(t.id==='loginitem'&&window.daykeepApp){window.daykeepApp.loginSet(t.checked);toast(t.checked?'Daykeep will open when you log in':'Daykeep won’t open at login')}
   else if(t.id==='impf'&&t.files[0]){t.files[0].text().then(txt=>{const o=JSON.parse(txt);if(!o||!Array.isArray(o.notes))throw 0;o.notes.forEach(n=>{if(n&&n.id&&Array.isArray(n.tasks)){notes.set(n.id,fixNote(n));touch(n.id)}});if(o.meta){const m=fixMeta(o.meta);m.rules.forEach(r=>{if(!meta.rules.some(x=>x.id===r.id))meta.rules.push(r)});touch('meta')}toast(`Imported ${o.notes.length} cards`);refresh()}).catch(()=>toast('That file isn’t a Daykeep backup'))}});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.matches&&t.matches('input,textarea,select');
+  if(t.id==='qkey'){e.preventDefault();if(e.key==='Escape'){t.blur();return}if(['Shift','Control','Alt','Meta'].includes(e.key))return;
+    const mods=[e.metaKey&&'Command',e.ctrlKey&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift'].filter(Boolean);if(!mods.length||(mods.length===1&&mods[0]==='Shift')){toast('Use at least ⌘, ⌃ or ⌥ in the shortcut');return}
+    const c=e.code,key=c==='Space'?'Space':/^Key[A-Z]$/.test(c)?c.slice(3):/^Digit\d$/.test(c)?c.slice(5):/^F\d{1,2}$/.test(c)?c:({Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',Enter:'Return',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right'})[c];
+    if(!key)return;const acc=[...mods,key].join('+');window.daykeepApp.setShortcut(acc).then(ok=>{if(ok){t.value=pretty(acc);if(MACINFO)MACINFO.shortcut=acc;toast('Quick add is now '+pretty(acc))}else toast('That shortcut is used by another app. Try another')});return}
   if(t.id==='lnew'&&e.key==='Enter'){e.preventDefault();H.lcreate();return}
   if(t.id==='newlabel'&&e.key==='Enter'){e.preventDefault();H.addlabel();return}
   if(t.classList&&t.classList.contains('wadd')&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;const day=t.dataset.day;addTask(dayCard(day,true),v);renderMain();renderSide();document.querySelector(`.wadd[data-day="${day}"]`)?.focus();return}
@@ -594,21 +621,40 @@ document.addEventListener('dragend',()=>{dragN=dragT=dragW=null;document.querySe
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)tick()});
 
 /* ---------- start ---------- */
-function start(){if(ready)return;ready=true;daily();renderAll();tick();setInterval(tick,15000)}
+function start(){if(ready)return;ready=true;if(isHost)daily();renderAll();tick();setInterval(tick,15000)}
 renderAll();
+function httpCol(base,key){const H={'Content-Type':'application/json','X-Daykeep-Key':key},chk=r=>{if(!r.ok)throw new Error('HTTP '+r.status)},u=id=>base+'/api/doc/'+encodeURIComponent(id);
+  return{doc:id=>({set:o=>fetch(u(id),{method:'PUT',headers:H,body:JSON.stringify(o)}).then(chk),delete:()=>fetch(u(id),{method:'DELETE',headers:H}).then(chk)}),
+  onSnapshot(cb,err){let opened=false,fails=0,es;const open=()=>{es=new EventSource(base+'/api/events?k='+encodeURIComponent(key));
+    es.onopen=()=>{opened=true;fails=0;setSync(SERVER?'Connected to your Mac':'Saved on this Mac')};
+    es.onmessage=e=>{let st;try{st=JSON.parse(e.data)}catch(_){return}cb({metadata:{fromCache:false},docs:Object.entries(st).map(([id,v])=>({id,data:()=>v}))})};
+    es.onerror=()=>{if(opened){setSync(SERVER?'Reconnecting to your Mac…':'Reconnecting…');return}if(++fails>=2){es.close();err&&err(new Error('unreachable'));err=null;setTimeout(open,15000)}}};open()}}}
 function onSnap(snap){const cached=!!(snap.metadata&&snap.metadata.fromCache);if(cached&&!ready&&!snap.docs.length)return;
   const remote=new Map();let rm=null;snap.docs.forEach(d=>{const v=d.data();const k=(v&&v.id)||d.id;if(k==='meta')rm=v;else if(v)remote.set(k,fixNote(structuredClone(v)))});
-  if(!ready&&!cached&&!remote.size&&!rm&&notes.size){notes.forEach((n,k)=>dirty.add(k));dirty.add('meta')}
+  if(!ready&&!cached&&!remote.size&&!rm&&notes.size&&isHost){notes.forEach((n,k)=>dirty.add(k));dirty.add('meta')}
   else{for(const k of dirty)if(k!=='meta'){const n=notes.get(k);if(n)remote.set(k,n);else remote.delete(k)}notes=remote;if(rm&&!dirty.has('meta'))meta=fixMeta(structuredClone(rm))}
   saveLocal();if(!ready&&!cached){start()}else{renderAll();if(panel&&!sheet.contains(document.activeElement))renderPanel()}flush()}
 renderAll();
 (async()=>{let to=setTimeout(()=>{if(!ready){setSync('Offline. Saved on this device');start()}},10000);
   const offline=msg=>e=>{console.error(e);clearTimeout(to);setSync(msg);start()};
   try{
+    if(window.daykeepApp||SERVER){let base='',key='';
+      if(SERVER){const q=new URLSearchParams(location.search).get('k');if(q){try{localStorage.setItem('daykeep.key',q)}catch(e){}history.replaceState(null,'',location.pathname)}try{key=q||localStorage.getItem('daykeep.key')||''}catch(e){key=q||''}}
+      else{MACINFO=await window.daykeepApp.info();base=MACINFO.local;key=MACINFO.key}
+      if(!key){clearTimeout(to);setSync('Scan the QR code in Daykeep on your Mac');start();return}
+      col=httpCol(base,key);col.onSnapshot(s=>{clearTimeout(to);onSnap(s)},offline(SERVER?'Can’t reach your Mac. Showing saved copy':'Offline. Saved on this device'));return}
     if(!window.claude)throw 0;const db=await claude.use('db');if(!db){clearTimeout(to);setSync('Saved on this device');start();return}
     const user=await claude.use('user');const id=await user.id();col=db.collection('data/users/'+id);
     col.onSnapshot(s=>{if(!(s.metadata&&s.metadata.fromCache))clearTimeout(to);onSnap(s)},offline('Offline. Saved on this device'))}
   catch(e){clearTimeout(to);setSync('Saved on this device');start()}})();
+if(window.daykeepApp&&window.daykeepApp.onAction)window.daykeepApp.onAction(m=>{if(!m)return;
+  if(m.act==='quickadd'&&m.text){const k=addTask(dayCard(dk(),true),m.text);renderAll();if(k)toast('Added: '+(k.text||m.text))}
+  else if(m.act==='done'){const[,k]=getT(m.n,m.t);if(k&&!k.done)toggle(m.n,m.t)}
+  else if(m.act==='snooze'){const[n,k]=getT(m.n,m.t);if(k){k.remindAt=Date.now()+6e5;k.notified=false;touch(n.id);refresh()}}
+  else if(m.act==='moveall')moveAllTomorrow();
+  else if(m.act==='cfg'&&panel&&panel.kind==='settings')renderPanel();
+  else if(m.act==='settings'||m.act==='focus'||m.act==='standup')openPanel({kind:m.act});
+  else if(m.act==='newtask'){if(panel)closePanel();if(view!=='notes'){view='notes';renderAll()}$('#comp').focus()}});
 (async()=>{if(!window.claude)return;try{S=await claude.use('sample')}catch(e){}if(S){document.body.classList.add('has-ai');if(panel)renderPanel()}})();
 (async()=>{if(!window.claude)return;try{D=await claude.use('desktop')}catch(e){}if(!D)return;
   if(D.app){D.app.dock.setIcon(drawIcon(256,false)).catch(()=>{});refreshPerms()}

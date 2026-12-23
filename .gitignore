@@ -1,3 +1,5 @@
 node_modules/
 dist/
 .DS_Store
+# generated from web/index.html by build/make-app-html.py
+app/index.html
