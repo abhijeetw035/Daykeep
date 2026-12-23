@@ -22,6 +22,12 @@ public enum StandupBuilder {
         ].joined(separator: "\n\n")
     }
 
+    /// Work tasks, and tasks without a label. One work label is enough.
+    public static func isWork(_ task: TaskItem, labels: [TaskLabel]) -> Bool {
+        let own = labels.filter { task.labelIDs.contains($0.id) }
+        return own.isEmpty || own.contains(where: \.countsAsWork)
+    }
+
     private static func section(_ title: String, _ lines: [String], empty: String) -> String {
         title + "\n" + (lines.isEmpty ? [empty] : lines).map { "• \($0)" }.joined(separator: "\n")
     }

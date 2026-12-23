@@ -8,7 +8,7 @@ import Testing
     init() async throws { repo = try SQLiteRepository(url: nil); store = DaykeepStore(repository: repo, clock: FixedClock()); store.start(); await store.settled() }
 
     @Test func importAddsOnlyWhatIsMissing() async throws {
-        store.add("mine"); store.add("other @work"); await store.settled()
+        store.add("mine"); store.add("other"); await store.settled()
         let file = try await store.exportData(), mine = try #require(store.board[0].tasks.first)
         store.rename(mine.id, "mine, edited"); store.deleteTask(store.board[0].tasks[1].id); await store.settled()
         store.importData(file); await store.settled()

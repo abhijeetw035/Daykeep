@@ -32,28 +32,30 @@ extension DaykeepStore {
     func repeatChanges() async throws -> [Change] {
         let due = try await repository.rules().filter { RuleEngine.isDue($0, on: today) }
         guard !due.isEmpty else { return [] }
-        var card = try await dayCard(today)
-        card.archived = false
-        return [.saveCard(card)] + due.enumerated().flatMap { i, rule -> [Change] in
-            var rule = rule
+        let labels = try await repository.labels()
+        var cards: [UUID?: Card] = [:], changes: [Change] = []
+        for (i, var rule) in due.enumerated() {
+            let lane = Router().lane(for: rule.text, labelIDs: rule.labelIDs, labels: labels), card: Card
+            if let known = cards[lane] { card = known } else { var c = try await dayCard(today, lane: lane); c.archived = false; cards[lane] = c; card = c }
             rule.lastMade = today
-            return [.saveTask(task(from: rule, on: card, offset: Double(i) / 1000)), .saveRule(rule)]
+            changes += [.saveTask(task(from: rule, on: card, offset: Double(i) / 1000)), .saveRule(rule)]
         }
+        return cards.values.map { .saveCard($0) } + changes
     }
 
     func task(from rule: Rule, on card: Card, offset: Double = 0) -> TaskItem {
         let day = card.day ?? today
-        return TaskItem(cardID: card.id, text: rule.text, priority: rule.priority ?? settings.priorityEngine.priority(for: rule.text), priorityIsManual: rule.priority != nil, blocker: rule.blocker, labelIDs: rule.labelIDs,
+        return TaskItem(cardID: card.id, text: rule.text, priority: rule.priority ?? settings.priorityEngine.priority(for: rule.text), priorityIsManual: rule.priority != nil, blocker: rule.blocker, labelIDs: rule.labelIDs + [card.laneLabelID].compactMap { $0 }.filter { !rule.labelIDs.contains($0) },
                         remindAt: rule.time.map { day.at($0, calendar: clock.calendar) }, ruleID: rule.id, originDay: day, createdAt: now, order: now.timeIntervalSince1970 + offset)
     }
 
     /// "Standup every weekday at 10:25am" typed into an add field.
-    func addingRepeat(_ p: ParsedInput, _ frequency: Rule.Frequency, labelIDs: [UUID]) async throws -> [Change] {
+    func addingRepeat(_ p: ParsedInput, _ frequency: Rule.Frequency, labelIDs: [UUID], labels: [TaskLabel]) async throws -> [Change] {
         var rule = Rule(text: p.text, frequency: frequency, time: p.time, priority: p.priority, blocker: p.blocker, labelIDs: labelIDs, start: p.due ?? today)
         let first = (0...366).lazy.map { rule.start.adding(days: $0) }.first { RuleEngine.occurs(rule, on: $0) } ?? rule.start
         notice = Notice(text: "Repeats \(RuleEngine.describe(frequency, time: p.time))" + (first == today ? "" : ", from \(DayFormat.relative(first, today: today))"), canUndo: true)
         guard first == today else { return [.saveRule(rule)] }
-        let card = try await dayCard(today)
+        let card = try await dayCard(today, lane: Router().lane(for: p.text, labelIDs: labelIDs, labels: labels))
         rule.lastMade = today
         var t = task(from: rule, on: card)
         if let r = t.remindAt, r <= now { t.remind(at: nil, now: now) } // that time has gone for today

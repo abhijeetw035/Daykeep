@@ -101,6 +101,9 @@ public struct TaskItem: Identifiable, Equatable, Codable, Sendable {
     public mutating func keep(at now: Date) { touchedAt = now }
     public mutating func link(rule: UUID?) { ruleID = rule }
 
+    /// Changes the card without touching anything else, when two cards are joined.
+    public mutating func changeCard(_ id: UUID) { cardID = id }
+
     /// Moves the task to another card. A reminder keeps its clock time and shifts by whole calendar
     /// days, so it doesn't drift by an hour when the clocks change.
     public mutating func move(to card: UUID, from old: LocalDate?, to new: LocalDate?, now: Date, calendar: Calendar = .current) {
@@ -120,11 +123,23 @@ public struct TaskLabel: Identifiable, Equatable, Codable, Sendable {
     public var countsAsWork: Bool
     /// Words that send a task to this label's lane.
     public var keywords: [String]
+    /// Its tasks get a card of their own each day.
+    public var hasLane: Bool
     public var order: Double
 
-    public init(id: UUID = UUID(), name: String, color: CardColor, countsAsWork: Bool = true, keywords: [String] = [], order: Double = 0) {
-        self.id = id; self.name = name; self.color = color; self.countsAsWork = countsAsWork; self.keywords = keywords; self.order = order
+    public init(id: UUID = UUID(), name: String, color: CardColor, countsAsWork: Bool = true, keywords: [String] = [], hasLane: Bool = true, order: Double = 0) {
+        self.id = id; self.name = name; self.color = color; self.countsAsWork = countsAsWork; self.keywords = keywords; self.hasLane = hasLane; self.order = order
     }
+
+    // Labels saved before 2.1 have no `hasLane`.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id), name: try c.decode(String.self, forKey: .name), color: try c.decode(CardColor.self, forKey: .color), countsAsWork: try c.decode(Bool.self, forKey: .countsAsWork),
+                  keywords: try c.decode([String].self, forKey: .keywords), hasLane: try c.decodeIfPresent(Bool.self, forKey: .hasLane) ?? true, order: try c.decode(Double.self, forKey: .order))
+    }
+
+    /// Names that are clearly not work, so a new label starts with the right setting.
+    public static func looksPersonal(_ name: String) -> Bool { ["home", "personal", "family", "errands", "shopping", "groceries", "gym", "health", "hobby"].contains(name) }
 
     /// Labels are typed as `@name`, so the stored name is what can be typed.
     public static func clean(_ raw: String) -> String {

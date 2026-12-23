@@ -70,6 +70,17 @@ import Testing
         }
     }
 
+    @Test func words() { #expect(WordsField.split("Prod, urgent,, prod\n p0 ") == ["prod", "urgent", "p0"]) }
+
+    @Test func lanes() async throws {
+        let store = try await sampleStore(); store.add("Demo for the client @work"); store.add("Gym at 9pm @home"); store.add("Groceries @home tomorrow"); await store.settled(); store.notice = nil
+        try await render("lanes", BoardView { _ in }.environment(store))
+        try await render("week-lanes", WeekView { _ in }.environment(store))
+        try await render("label", size: CGSize(width: 420, height: 400), LabelEditor(label: store.labels[0], isNew: false) {}.environment(store))
+        try await render("settings-labels", size: CGSize(width: 520, height: 380), LabelSettings().environment(store))
+        try await render("settings-automation", size: CGSize(width: 520, height: 460), AutomationSettings().environment(store))
+    }
+
     @Test func issueLinks() {
         #expect(TaskText.linked("See #42, don't", base: "https://x.test/").runs.compactMap(\.link) == [URL(string: "https://x.test/42")!])
         #expect(TaskText.linked("See #42", base: "").runs.allSatisfy { $0.link == nil })

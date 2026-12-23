@@ -12,8 +12,9 @@ extension DaykeepStore {
 
     public func standup() async -> String {
         let since = start(of: StandupBuilder.previousWorkday(before: today)), done = (try? await repository.completed(from: since, to: .distantFuture)) ?? []
+        let work = { [labels] (t: TaskItem) in StandupBuilder.isWork(t, labels: labels) }
         let notes = board.filter { $0.card.day == nil }.flatMap(\.open).filter { $0.priority == .high }
-        return StandupBuilder.text(completed: done, planned: board.filter { $0.card.day == today }.flatMap(\.open) + notes, blockers: workable.filter(\.blocker), today: today, calendar: clock.calendar)
+        return StandupBuilder.text(completed: done.filter(work), planned: (board.filter { $0.card.day == today }.flatMap(\.open) + notes).filter(work), blockers: workable.filter(\.blocker).filter(work), today: today, calendar: clock.calendar)
     }
 
     public func keep(_ id: UUID) { edit(id, "Keep Task") { [now] in $0.keep(at: now) } }

@@ -32,6 +32,11 @@ struct LabelEditor: View {
         Form {
             TextField("Name", text: $label.name)
             LabeledContent("Colour") { ColorSwatches(selected: $label.color) }
+            Section {
+                Toggle("Own card each day", isOn: $label.hasLane)
+                if label.hasLane { WordsField(title: "Words", words: $label.keywords, prompt: "gym, run, dentist") }
+            } footer: { if label.hasLane { Text("Tasks with one of these words go to this card on their own.").foregroundStyle(.secondary) } }
+            Toggle("Counts as work", isOn: $label.countsAsWork).help("Tasks with this label appear in your standup")
         }
         .formStyle(.grouped).frame(width: 420)
         .toolbar {
@@ -50,6 +55,22 @@ struct ColorSwatches: View {
                 Button { selected = c } label: {
                     Circle().fill(Palette.fill(c)).strokeBorder(.primary.opacity(c == selected ? 0.9 : 0.2), lineWidth: c == selected ? 2 : 1).frame(width: 19, height: 19)
                 }.buttonStyle(.plain).help(c.rawValue.capitalized).accessibilityLabel(c.rawValue).accessibilityAddTraits(c == selected ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Moves a task between the cards of one day.
+struct LaneMenu: View {
+    let task: TaskItem, lane: UUID?
+    @Environment(DaykeepStore.self) private var store
+
+    var body: some View {
+        let lanes = store.labels.filter { $0.hasLane && $0.id != lane }
+        if lane != nil || !lanes.isEmpty {
+            Menu("Move to Card") {
+                if lane != nil { Button("General") { store.moveToLane(task.id, nil) } }
+                ForEach(lanes) { l in Button(l.name) { store.moveToLane(task.id, l.id) } }
             }
         }
     }
