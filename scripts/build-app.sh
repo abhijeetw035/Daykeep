@@ -16,5 +16,10 @@ sed "s/@VERSION@/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 cp -R Resources/Help "$APP/Contents/Resources/"
 codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
-(cd dist && ditto -c -k --keepParent Daykeep.app "Daykeep-$VERSION.zip")
+# Leave out extended attributes: unzip would turn them into files that break the signature.
+(cd dist && ditto -c -k --norsrc --noextattr --noqtn --keepParent Daykeep.app "Daykeep-$VERSION.zip")
+CHECK="$(mktemp -d)"
+unzip -q "dist/Daykeep-$VERSION.zip" -d "$CHECK"
+codesign --verify --deep --strict "$CHECK/Daykeep.app"
+rm -rf "$CHECK"
 du -sh "$APP" "dist/Daykeep-$VERSION.zip"
