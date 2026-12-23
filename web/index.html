@@ -50,6 +50,7 @@ svg{width:24px;height:24px;fill:currentColor;flex:none}[hidden]{display:none!imp
 main{flex:1;padding:20px max(2vw,12px) 96px}
 .comp{max-width:620px;margin:8px auto 20px;border-radius:10px;box-shadow:var(--sh);background:var(--bg)}.comp .row{display:flex;align-items:center;padding:2px 6px 2px 18px}.comp input{flex:1;border:0;background:none;height:48px;font-size:16px;outline:0}
 .hint{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 18px 12px}.hint:empty{display:none}.hintx{font-size:12px;color:var(--mut);margin-left:auto}
+.banner{max-width:620px;margin:0 auto 12px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;font-size:15px}.banner .brow{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .sec{max-width:1240px;margin:0 auto;font-size:13px;font-weight:600;color:var(--mut);padding:18px 6px 8px}
 .vt{max-width:1240px;margin:4px auto 6px;font-size:24px;font-weight:600;text-transform:capitalize}.vs{max-width:1240px;margin:0 auto 16px;color:var(--mut);font-size:15px}
 .vbar{max-width:1240px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;gap:12px;font-style:italic;color:var(--mut)}
@@ -64,6 +65,7 @@ main{flex:1;padding:20px max(2vw,12px) 96px}
 <button class="ib" data-act="newnote" title="New checklist card"><i data-ic="boxc"></i></button></div>
 <div class="hint" id="comphint"></div>
 </section>
+<div id="banners"></div>
 <div id="board"></div>
 </main>
 </div>
@@ -85,6 +87,8 @@ main{flex:1;padding:20px max(2vw,12px) 96px}
 @media (hover:none){.tools,.pinb{opacity:1}}
 .list{max-width:720px;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .rrow{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-top:1px solid var(--line)}.rrow:first-child{border-top:0}.rrow .rt{flex:1;overflow-wrap:anywhere}.rrow small{display:block;color:var(--mut);font-size:13px}
+.rrow input[type=time]{border:1px solid var(--line);border-radius:6px;padding:6px;background:none;font-size:15px}
+.addrule{display:flex;flex-wrap:wrap;gap:8px;padding:10px;margin-bottom:16px}.addrule input,.addrule select{height:44px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--bg);font-size:16px}.addrule #rtext{flex:1 1 240px}
 .list .sec{padding:10px 16px 4px}
 </style>
 <style>
@@ -147,12 +151,14 @@ const fmtTime=ts=>{const d=new Date(ts);return fmtHM(d.getHours()+':'+d.getMinut
 const relDay=k=>{const t=dk();if(k===t)return'Today';if(k===addDays(t,1))return'Tomorrow';if(k===addDays(t,-1))return'Yesterday';return DOW[pd(k).getDay()]+' '+fmtDay(k)};
 const fmtRem=ts=>relDay(dk(new Date(ts)))+', '+fmtTime(ts);
 const at=(k,hm)=>{const d=pd(k);const [h,m]=hm.split(':').map(Number);d.setHours(h,m,0,0);return d.getTime()};
+const weekKey=k=>{const d=pd(k);d.setDate(d.getDate()-((d.getDay()+6)%7));return dk(d)};
 const RANK={low:1,mid:2,high:3},DAYMS=864e5;
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9#\s]/g,' ').replace(/\s+/g,' ').trim();
 
 /* ---------- state + storage ---------- */
-const DEF={id:'meta',settings:{archiveDays:3,escalate:true,autoPri:true,notify:true}};
-const fixMeta=m=>({...DEF,...m,id:'meta',settings:{...DEF.settings,...(m.settings||{})}});
-let notes=new Map(),meta=fixMeta({}),view='notes',query='',panel=null,popCtx=null,ready=false,lastDay='';
+const DEF={id:'meta',rules:[],history:{},dismissed:[],settings:{archiveDays:3,escalate:true,autoPri:true,notify:true}};
+const fixMeta=m=>({...DEF,...m,id:'meta',settings:{...DEF.settings,...(m.settings||{})},rules:m.rules||[],history:m.history||{},dismissed:m.dismissed||[]});
+let notes=new Map(),meta=fixMeta({}),view='notes',query='',panel=null,popCtx=null,ready=false,lastDay='',suggest=null;
 const fixNote=n=>({title:'',body:'',tasks:[],pinned:false,archived:false,trashed:false,day:null,order:n.created||Date.now(),doneAt:null,...n});
 try{const o=JSON.parse(localStorage.getItem('daykeep.v1')||'null');if(o){(o.notes||[]).forEach(n=>notes.set(n.id,fixNote(n)));if(o.meta)meta=fixMeta(o.meta)}}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem('daykeep.v1',JSON.stringify({notes:[...notes.values()],meta}))}catch(e){}};
@@ -167,9 +173,14 @@ const ANY='(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|w
 const FULL='(monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
 const dIdx=s=>DAYS.indexOf(s.slice(0,3).toLowerCase());
 function parse(raw){
-  let s=' '+raw+' ';const o={pri:null,priManual:false,due:null,time:null,rel:null,blocker:false};
+  let s=' '+raw+' ';const o={pri:null,priManual:false,due:null,time:null,rel:null,repeat:null,blocker:false};
   const cut=re=>{const m=s.match(re);if(m)s=s.replace(m[0],' ');return m};let m;
   if(m=cut(/\s!(high|mid|low|h|m|l)\b/i)){o.pri={h:'high',m:'mid',l:'low'}[m[1][0].toLowerCase()];o.priManual=true}
+  if(cut(/\s(every ?day|daily)\b/i))o.repeat={freq:'daily'};
+  else if(cut(/\s(every ?weekday|weekdays)\b/i))o.repeat={freq:'weekdays'};
+  else if(cut(/\s(weekly|every week)\b/i))o.repeat={freq:'weekly'};
+  else if(cut(/\s(monthly|every month)\b/i))o.repeat={freq:'monthly'};
+  else if(m=cut(new RegExp('\\severy\\s+('+ANY+'(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*&\\s*)'+ANY+')*)\\b','i')))o.repeat={freq:'custom',days:[...new Set([...m[1].matchAll(new RegExp(ANY,'gi'))].map(x=>dIdx(x[1])))]};
   if(cut(/\s(tonight)\b/i)){o.due=dk();o.time='20:00'}
   else if(cut(/\s(today)\b/i))o.due=dk();
   else if(cut(/\s(tomorrow|tmrw|tmr)\b/i))o.due=addDays(dk(),1);
@@ -179,30 +190,41 @@ function parse(raw){
   if(m=cut(/\sin\s(\d+)\s?(minutes?|mins?|m|hours?|hrs?|h|days?|d)\b/i)){const n=+m[1],u=m[2][0].toLowerCase();if(u==='d')o.due=addDays(dk(),n);else o.rel=n*(u==='h'?36e5:6e4)}
   o.blocker=/(waiting (on|for)|blocked (by|on)|pending (from|on)|depends on)/i.test(s);
   o.text=s.replace(/\s+/g,' ').trim();return o}
+const ruleOn=(r,k)=>{if(r.start&&k<r.start)return false;const d=pd(k).getDay();return r.freq==='daily'||(r.freq==='weekdays'&&d>0&&d<6)||((r.freq==='weekly'||r.freq==='custom')&&(r.days||[]).includes(d))||(r.freq==='monthly'&&pd(k).getDate()===r.dom)};
+const ruleText=r=>(r.freq==='daily'?'every day':r.freq==='weekdays'?'every weekday':r.freq==='monthly'?'every month on the '+r.dom+(['th','st','nd','rd'][(r.dom%100>10&&r.dom%100<14)?0:Math.min(r.dom%10,4)%4]||'th'):'every '+(r.days||[]).map(d=>DOW[d]).join(', '))+(r.time?' at '+fmtHM(r.time):'');
+const fromRule=(r,k)=>({id:uid('t_'),text:r.text,done:false,pri:r.pri||autoPri(r.text),priManual:!!r.priManual,created:Date.now(),touched:Date.now(),ruleId:r.id,remindAt:r.time?at(k,r.time):null,notified:false});
 function newNote(o={}){const n=fixNote({id:uid('n_'),created:Date.now(),...o});notes.set(n.id,n);touch(n.id);return n}
 function dayCard(k,create){for(const n of notes.values())if(n.day===k&&!n.trashed)return n;return create?newNote({title:fmtDay(k),day:k}):null}
+function makeRule(o){const r={id:uid('r_'),text:o.text,pri:o.pri||null,priManual:!!o.priManual,freq:o.freq,days:o.days&&o.days.length?o.days:(o.freq==='weekly'?[new Date().getDay()]:[]),dom:new Date().getDate(),time:o.time||null,start:dk(),lastMade:''};meta.rules.push(r);touch('meta');return r}
 function addTask(n,raw){
   const p=parse(raw);if(!p.text)return null;const now=Date.now(),t=dk();
+  if(p.repeat){const r=makeRule({text:p.text,pri:p.pri,priManual:p.priManual,freq:p.repeat.freq,days:p.repeat.days,time:p.time});if(ruleOn(r,t)){r.lastMade=t;const c=dayCard(t,true);c.archived=false;c.tasks.push(fromRule(r,t));touch(c.id)}toast('Repeats '+ruleText(r));return r}
   const k={id:uid('t_'),text:p.text,done:false,pri:p.pri||autoPri(p.text),priManual:p.priManual,blocker:p.blocker,created:now,touched:now,due:null,remindAt:null,notified:false};
   let target=n;if(p.due){if(n.day){if(p.due!==n.day)target=dayCard(p.due,true)}else k.due=p.due}
   const base=p.due||target.day||t;
   if(p.rel)k.remindAt=now+p.rel;else if(p.time){let ts=at(base,p.time);if(ts<now&&!p.due)ts+=DAYMS;k.remindAt=ts}
-  target.archived=false;target.tasks.push(k);touch(target.id);
+  target.archived=false;target.tasks.push(k);touch(target.id);learn(p.text);
   if(target!==n)toast('Added to '+relDay(target.day));return k}
+function learn(text){const key=norm(text);if(key.length<4)return;const t=dk(),arr=(meta.history[key]||[]).filter(x=>x>=addDays(t,-35));if(!arr.includes(t))arr.push(t);meta.history[key]=arr.slice(-10);touch('meta');
+  if(meta.dismissed.includes(key)||meta.rules.some(r=>norm(r.text)===key))return;
+  if(arr.filter(x=>x>=addDays(t,-4)).length>=3)suggest={key,text,freq:'daily'};
+  else if(new Set(arr.map(weekKey)).size>=3){const c={};arr.forEach(x=>{const d=pd(x).getDay();c[d]=(c[d]||0)+1});const top=+Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0];suggest={key,text,freq:'custom',days:[top]}}}
 
 /* ---------- daily automation ---------- */
 function daily(){
   const t=dk();lastDay=t;const today=dayCard(t,true);
   for(const n of [...notes.values()]){if(!n.day||n.day>=t||n.trashed)continue;
-    const keep=[],move=[];for(const k of n.tasks){if(k.done)keep.push(k);else move.push(k)}
+    const keep=[],move=[];for(const k of n.tasks){if(k.done)keep.push(k);else if(k.ruleId&&(r=>r&&ruleOn(r,t))(meta.rules.find(x=>x.id===k.ruleId))){}else move.push(k)}
     if(move.length){move.forEach(k=>{k.carriedFrom=k.carriedFrom||n.day;today.tasks.push(k)});today.archived=false}
     if(keep.length!==n.tasks.length){n.tasks=keep;touch(n.id)}
     if(!n.tasks.length&&!(n.body||'').trim()){notes.delete(n.id);touch(n.id)}}
+  for(const r of meta.rules){if(r.lastMade===t||!ruleOn(r,t))continue;r.lastMade=t;today.tasks.push(fromRule(r,t));today.archived=false;touch('meta')}
   today.tasks.forEach(escalate);touch(today.id);
   const ad=+meta.settings.archiveDays,now=Date.now();
   for(const n of [...notes.values()]){if(syncTone(n))touch(n.id);
     if(ad>0&&!n.archived&&!n.trashed&&!n.pinned&&n.doneAt&&n.day!==t&&now-n.doneAt>ad*DAYMS){n.archived=true;touch(n.id)}
-    if(n.trashed&&now-(n.trashedAt||now)>7*DAYMS){notes.delete(n.id);touch(n.id)}}}
+    if(n.trashed&&now-(n.trashedAt||now)>7*DAYMS){notes.delete(n.id);touch(n.id)}}
+  for(const [key,arr] of Object.entries(meta.history)){const f=arr.filter(x=>x>=addDays(t,-35));if(f.length)meta.history[key]=f;else delete meta.history[key]}}
 
 /* ---------- reminders + notifications ---------- */
 let AC=null;
@@ -229,12 +251,13 @@ async function toggleNotif(){if(meta.settings.notify){meta.settings.notify=false
   meta.settings.notify=true;touch('meta');if(!notifOn()&&webPerm()==='default')return enableNotifs();toast('Notifications on');refresh()}
 
 /* ---------- rendering ---------- */
-const side=$('#side'),board=$('#board'),scrim=$('#scrim'),sheet=$('#sheet'),pop=$('#pop'),toasts=$('#toasts'),compbox=$('#compbox');
+const side=$('#side'),board=$('#board'),bann=$('#banners'),scrim=$('#scrim'),sheet=$('#sheet'),pop=$('#pop'),toasts=$('#toasts'),compbox=$('#compbox');
 const linkify=t=>esc(t).replace(/#(\d+)/g,'<b class="iss">#$1</b>');
 function chips(k,n){let h='';
   if(k.remindAt&&!k.done)h+=`<span class="chip${k.remindAt<Date.now()?' late':''}">${ic('bell')}${fmtRem(k.remindAt)}</span>`;
   if(k.due&&!n.day&&!k.done)h+=`<span class="chip">${relDay(k.due)}</span>`;
   if(k.carriedFrom&&!k.done&&n.day!==k.carriedFrom)h+=`<span class="chip">from ${fmtDay(k.carriedFrom)}</span>`;
+  if(k.ruleId)h+=`<span class="chip" title="Repeating">${ic('repeat')}</span>`;
   if(k.blocker&&!k.done)h+=`<span class="chip blk">${ic('flag')}Blocker</span>`;
   return h}
 function cardHTML(n){const tn=tone(n),open=n.tasks.filter(k=>!k.done),done=n.tasks.filter(k=>k.done),isT=n.day===dk(),tr=view==='trash';
@@ -256,27 +279,34 @@ function visible(){let l=[...notes.values()];const q=query.trim().toLowerCase();
   else{l=l.filter(n=>!n.trashed&&!n.archived);if(view.startsWith('l:'))l=l.filter(n=>tone(n)===view.slice(2));}
   if(q)l=l.filter(n=>(n.title+' '+n.body+' '+n.tasks.map(k=>k.text).join(' ')).toLowerCase().includes(q));
   return l.sort((a,b)=>(b.pinned-a.pinned)||(b.order-a.order))}
+function bannersHTML(){let h='';
+  if(suggest&&!meta.rules.some(r=>norm(r.text)===suggest.key))h+=`<div class="banner">You keep adding <b>${esc(suggest.text)}</b>. Make it repeat ${suggest.freq==='daily'?'every day':'every '+DOW[suggest.days[0]]}?<div class="brow"><button class="btn pri" data-act="sugyes">Make it repeat</button><button class="btn" data-act="sugno">No thanks</button></div></div>`;
+  return h}
 function remindersHTML(){const rows=[];for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks)if(!k.done&&k.remindAt)rows.push({n,k})}
   if(!rows.length)return empty('No reminders yet. Add a time to any task, like “Call vendor at 4pm”, or use the bell on a task.','bell');
   rows.sort((a,b)=>a.k.remindAt-b.k.remindAt);const now=Date.now();
   const row=({n,k})=>`<div class="rrow"><button class="cb" data-act="tog" data-n="${n.id}" data-t="${k.id}" aria-label="Mark done">${ic('box')}</button><div class="rt"><div>${linkify(k.text)}</div><small>${fmtRem(k.remindAt)} · ${esc(n.title||'Untitled')}</small></div><button class="ib sm" data-act="rem" data-n="${n.id}" data-t="${k.id}" data-pop title="Change reminder">${ic('bell')}</button></div>`;
   const past=rows.filter(r=>r.k.remindAt<=now),up=rows.filter(r=>r.k.remindAt>now);
   return(past.length?`<div class="list"><div class="sec">Earlier</div>${past.map(row).join('')}</div>`:'')+(up.length?`<div class="list"><div class="sec">Upcoming</div>${up.map(row).join('')}</div>`:'')}
+function repeatHTML(){return`<div class="list addrule"><input id="rtext" placeholder="Repeating task, e.g. Check PR reviews" aria-label="Repeating task"><select id="rfreq" aria-label="How often"><option value="every day">Every day</option><option value="every weekday" selected>Weekdays</option><option value="weekly">Weekly on ${DOW[new Date().getDay()]}</option><option value="monthly">Monthly</option></select><input id="rtime" type="time" aria-label="Reminder time (optional)"><button class="btn pri" data-act="addrule">Add</button></div>`+
+  (meta.rules.length?`<div class="list">${meta.rules.map(r=>`<div class="rrow"><span class="pdot p-${r.pri||autoPri(r.text)}"></span><div class="rt"><div>${linkify(r.text)}</div><small>${ruleText(r)}</small></div><input type="time" data-rt="${r.id}" value="${r.time||''}" aria-label="Reminder time"><button class="ib sm" data-act="ruledel" data-r="${r.id}" title="Stop repeating">${ic('trash')}</button></div>`).join('')}</div>`:empty('Nothing repeats yet. Type “every weekday at 10am” after any task, or add one above.','repeat'))}
 function renderSide(){const cnt={high:0,mid:0,low:0,done:0};for(const n of notes.values())if(!n.trashed&&!n.archived){const t=tone(n);if(t in cnt)cnt[t]++}
   const it=(v,i,l,em)=>`<button class="nav${view===v?' on':''}" data-act="view" data-v="${v}" title="${esc(l)}">${i}<span>${l}</span>${em?`<em>${em}</em>`:''}</button>`;
-  side.innerHTML=it('notes',ic('bulb'),'Notes')+it('reminders',ic('bell'),'Reminders',upcoming(99).length)+['high','mid','low','done'].map(l=>it('l:'+l,`<span class="dot p-${l}"></span>`,l,cnt[l])).join('')+it('archive',ic('archive'),'Archive')+it('trash',ic('trash'),'Trash')+
+  side.innerHTML=it('notes',ic('bulb'),'Notes')+it('reminders',ic('bell'),'Reminders',upcoming(99).length)+it('repeat',ic('repeat'),'Repeating',meta.rules.length)+['high','mid','low','done'].map(l=>it('l:'+l,`<span class="dot p-${l}"></span>`,l,cnt[l])).join('')+it('archive',ic('archive'),'Archive')+it('trash',ic('trash'),'Trash')+
   `<div class="sidefoot"><button class="btn" data-act="notif" title="Click to turn ${nState()==='off'?'on':'off'}">${ic(nState()==='off'?'bellOff':'bell')}${nState()==='off'?'Notifications off':nState()==='on'?'Notifications on':'In-app alerts on'}</button></div>`}
 function searchHTML(){const q=query.trim().toLowerCase();
   const all=[...notes.values()].filter(n=>!n.trashed&&(n.title+' '+n.body+' '+n.tasks.map(k=>k.text).join(' ')).toLowerCase().includes(q)).sort((a,b)=>b.order-a.order);
-  const act=all.filter(n=>!n.archived),arc=all.filter(n=>n.archived),rem=[];
+  const act=all.filter(n=>!n.archived),arc=all.filter(n=>n.archived),rules=meta.rules.filter(r=>r.text.toLowerCase().includes(q)),rem=[];
   for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks)if(!k.done&&k.remindAt&&k.text.toLowerCase().includes(q))rem.push({n,k})}
   let h=`<h1 class="vt" style="text-transform:none">Results for “${esc(query.trim())}”</h1>`;
   if(act.length)h+='<div class="sec">Cards</div>'+grid(act);
   if(rem.length)h+='<div class="sec">Reminders</div><div class="list">'+rem.sort((a,b)=>a.k.remindAt-b.k.remindAt).map(({n,k})=>`<div class="rrow"><button class="cb" data-act="tog" data-n="${n.id}" data-t="${k.id}" aria-label="Mark done">${ic('box')}</button><div class="rt"><div>${linkify(k.text)}</div><small>${fmtRem(k.remindAt)} · ${esc(n.title||'Untitled')}</small></div></div>`).join('')+'</div>';
+  if(rules.length)h+='<div class="sec">Repeating</div><div class="list">'+rules.map(r=>`<div class="rrow"><span class="pdot p-${r.pri||autoPri(r.text)}"></span><div class="rt"><div>${linkify(r.text)}</div><small>${ruleText(r)}</small></div></div>`).join('')+'</div>';
   if(arc.length)h+='<div class="sec">Archived</div>'+grid(arc);
-  if(!act.length&&!arc.length&&!rem.length)h+=empty('Nothing matches. Try another word.','search');return h}
-function renderMain(){const t=dk();if(query.trim()){compbox.hidden=true;board.innerHTML=searchHTML();return}compbox.hidden=!(view==='notes'||view.startsWith('l:'));let h='';
+  if(!act.length&&!arc.length&&!rules.length&&!rem.length)h+=empty('Nothing matches. Try another word.','search');return h}
+function renderMain(){const t=dk();if(query.trim()){compbox.hidden=true;bann.innerHTML='';board.innerHTML=searchHTML();return}compbox.hidden=!(view==='notes'||view.startsWith('l:'));bann.innerHTML=view==='notes'&&!query?bannersHTML():'';let h='';
   if(view==='reminders')h='<h1 class="vt">Reminders</h1>'+remindersHTML();
+  else if(view==='repeat')h='<h1 class="vt">Repeating tasks</h1><p class="vs">These land on today’s card each morning. Ticking one off only finishes it for that day.</p>'+repeatHTML();
   else{const l=visible();
     if(view==='trash')h=`<div class="vbar"><span>Cards in Trash are deleted after 7 days.</span>${l.length?'<button class="btn" data-act="emptytrash">Empty Trash</button>':''}</div>`;
     else if(view==='archive')h='<h1 class="vt">Archive</h1>';else if(view.startsWith('l:'))h=`<h1 class="vt">${view.slice(2)}</h1>`;
@@ -310,7 +340,7 @@ function closePanel(){if(panel&&panel.kind==='note'){const n=notes.get(panel.id)
 const grow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 function hintHTML(p){if(!p.text)return'';const pri=p.pri||autoPri(p.text),c=[`<span class="chip"><span class="pdot p-${pri}"></span>${pri}${p.priManual?'':' (auto)'}</span>`];
   if(p.due)c.push(`<span class="chip">${relDay(p.due)}</span>`);if(p.time)c.push(`<span class="chip">${ic('bell')}${fmtHM(p.time)}</span>`);if(p.rel){const m=Math.round(p.rel/6e4);c.push(`<span class="chip">${ic('bell')}in ${m<60?m+' min':m/60+' h'}</span>`)}
-  if(p.blocker)c.push(`<span class="chip blk">${ic('flag')}Blocker</span>`);
+  if(p.repeat)c.push(`<span class="chip">${ic('repeat')}${ruleText({freq:p.repeat.freq,days:p.repeat.days||[new Date().getDay()],dom:new Date().getDate()})}</span>`);if(p.blocker)c.push(`<span class="chip blk">${ic('flag')}Blocker</span>`);
   return c.join('')+'<span class="hintx">Enter to add</span>'}
 
 /* ---------- popovers + toasts ---------- */
@@ -342,12 +372,17 @@ const H={
   remset:a=>setRem(+a.dataset.w),
   remcustom:()=>{const v=$('#remdt').value;if(!v)return;const[d,tm]=v.split('T');setRem(at(d,tm))},
   remclear:()=>setRem(null),
-  tmore:(a,nid,tid)=>{const[,k]=getT(nid,tid);openPop(a,`<button class="mi" data-act="tblock">${ic('flag')}${k.blocker?'Not a blocker':'Mark as blocker'}</button><button class="mi" data-act="tdel">${ic('trash')}Delete</button>`,{n:nid,t:tid})},
+  tmore:(a,nid,tid)=>{const[,k]=getT(nid,tid);openPop(a,`<button class="mi" data-act="tblock">${ic('flag')}${k.blocker?'Not a blocker':'Mark as blocker'}</button>${k.ruleId?'':`<button class="mi" data-act="trep" data-f="daily">${ic('repeat')}Repeat every day</button><button class="mi" data-act="trep" data-f="weekdays">${ic('repeat')}Repeat on weekdays</button><button class="mi" data-act="trep" data-f="weekly">${ic('repeat')}Repeat every ${DOW[new Date().getDay()]}</button>`}<button class="mi" data-act="tdel">${ic('trash')}Delete</button>`,{n:nid,t:tid})},
   tblock:(a,nid,tid)=>{const[n,k]=getT(nid,tid);k.blocker=!k.blocker;touch(n.id);closePop();refresh()},
+  trep:(a,nid,tid)=>{const[n,k]=getT(nid,tid);const r=makeRule({text:k.text,pri:k.pri,priManual:k.priManual,freq:a.dataset.f,time:k.remindAt?pad(new Date(k.remindAt).getHours())+':'+pad(new Date(k.remindAt).getMinutes()):null});if(n.day===dk())r.lastMade=dk();k.ruleId=r.id;touch(n.id);touch('meta');closePop();toast('Repeats '+ruleText(r));refresh()},
   tdel:(a,nid,tid)=>{closePop();delTask(nid,tid);refresh()},
   newnote:()=>{const n=newNote({order:Date.now()});openPanel({kind:'note',id:n.id})},
   closepanel:()=>closePanel(),
   notif:()=>toggleNotif(),
+  sugyes:()=>{const s=suggest;suggest=null;const r=makeRule({text:s.text,freq:s.freq,days:s.days});const c=dayCard(dk(),false);if(c&&c.tasks.some(k=>norm(k.text)===s.key&&!k.done))r.lastMade=dk();toast('Repeats '+ruleText(r));renderAll()},
+  sugno:()=>{meta.dismissed.push(suggest.key);suggest=null;touch('meta');renderAll()},
+  addrule:()=>{const tx=$('#rtext').value.trim();if(!tx)return;const tm=$('#rtime').value;addTask(dayCard(dk(),true),tx+' '+$('#rfreq').value+(tm?' at '+tm:''));renderAll()},
+  ruledel:a=>{const i=meta.rules.findIndex(r=>r.id===a.dataset.r);if(i<0)return;const[r]=meta.rules.splice(i,1);touch('meta');renderAll();toast('Stopped repeating',{label:'Undo',fn:()=>{meta.rules.splice(i,0,r);touch('meta');renderAll()}})},
   rdone:(a,nid,tid)=>{a.closest('.toast').remove();const[,k]=getT(nid,tid);if(k&&!k.done)toggle(nid,tid)},
   rsnz:(a,nid,tid)=>{a.closest('.toast').remove();const[n,k]=getT(nid,tid);if(!k)return;k.remindAt=Date.now()+6e5;k.notified=false;touch(n.id);refresh()},
   tclose:a=>a.closest('.toast').remove()};
@@ -368,7 +403,8 @@ document.addEventListener('input',e=>{const t=e.target;
   else if(t.dataset.f&&panel){const n=notes.get(panel.id);if(!n)return;n[t.dataset.f]=t.value;touch(n.id);if(t.tagName==='TEXTAREA')grow(t)}
   else if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;k.text=t.value;k.touched=Date.now();touch(n.id)}});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;if(!k.text.trim()){delTask(n.id,k.id);return}if(!k.priManual){k.pri=autoPri(k.text);escalate(k);touch(n.id);const b=t.closest('.tr')?.querySelector('.prio');if(b)b.className='prio p-'+k.pri;sheet.className='sheet t-'+tone(n)}}});
+  if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;if(!k.text.trim()){delTask(n.id,k.id);return}if(!k.priManual){k.pri=autoPri(k.text);escalate(k);touch(n.id);const b=t.closest('.tr')?.querySelector('.prio');if(b)b.className='prio p-'+k.pri;sheet.className='sheet t-'+tone(n)}}
+  else if(t.dataset.rt){const r=meta.rules.find(x=>x.id===t.dataset.rt);if(!r)return;r.time=t.value||null;const c=dayCard(dk(),false);if(c)c.tasks.forEach(k=>{if(k.ruleId===r.id&&!k.done){k.remindAt=r.time?at(dk(),r.time):null;k.notified=false;touch(c.id)}});touch('meta');renderAll()}});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.matches&&t.matches('input,textarea,select');
   if(e.key==='Escape'){if(!pop.hidden)closePop();else if(panel)closePanel();else if(typing)t.blur();return}
   if(t.id==='comp'&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;addTask(dayCard(dk(),true),v);t.value='';$('#comphint').innerHTML='';if(view!=='notes'&&!view.startsWith('l:'))view='notes';renderAll();return}
