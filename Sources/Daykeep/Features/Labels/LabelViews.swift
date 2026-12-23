@@ -16,7 +16,7 @@ struct LabelsSection: View {
                         Button("Delete", role: .destructive) { store.deleteLabel(l.id) }
                     }
             }
-            Button("New Label…", systemImage: "plus") { editing = TaskLabel(name: "", color: .fog) }.buttonStyle(.plain).foregroundStyle(.secondary)
+            Button("New Label…", systemImage: "plus") { editing = TaskLabel(name: "", color: .fog) }.buttonStyle(.plain).foregroundStyle(Palette.soft)
         }
         .sheet(item: $editing) { LabelEditor(label: $0, isNew: store.label($0.id) == nil) { editing = nil } }
     }
@@ -35,7 +35,7 @@ struct LabelEditor: View {
             Section {
                 Toggle("Own card each day", isOn: $label.hasLane)
                 if label.hasLane { WordsField(title: "Words", words: $label.keywords, prompt: "gym, run, dentist") }
-            } footer: { if label.hasLane { Text("Tasks with one of these words go to this card on their own.").foregroundStyle(.secondary) } }
+            } footer: { if label.hasLane { Text("Tasks with one of these words go to this card on their own.").foregroundStyle(Palette.soft) } }
             Toggle("Counts as work", isOn: $label.countsAsWork).help("Tasks with this label appear in your standup")
         }
         .formStyle(.grouped).frame(width: 420)

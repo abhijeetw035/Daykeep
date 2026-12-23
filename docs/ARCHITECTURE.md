@@ -47,6 +47,12 @@ At launch `DataStore` checks the file. A damaged one is moved aside and the late
 - **A new phrase for the parser:** write a `ParseRule` and add it to `QuickParser.standard`, with cases in `ParserTests`.
 - **A new action:** a method on `DaykeepStore` that calls `act("Name") { … }`. Undo works without more code.
 
+## Colours, motion and help
+
+- `Palette` holds every colour. `PaletteTests` fails if text on any card would drop below WCAG AA.
+- Animate with `.motion(value)`, which does nothing when Reduce Motion is on.
+- Help pages are the Markdown files in `Resources/Help`, in file name order. They support headings, bullets, two-column tables and inline styles. A test tries every example on the typing page in the real parser.
+
 ## Performance budget
 
 `scripts/measure.sh` checks a built app on three years of data (1,100 cards, 11,000 tasks).

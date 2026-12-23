@@ -13,9 +13,9 @@ struct TaskChips: View {
 
     var body: some View {
         FlowLayout {
-            if let r = task.remindAt { Chip(text: DayFormat.moment(r, today: store.today, calendar: store.clock.calendar), icon: "bell", tint: r < store.clock.now ? Palette.high : .primary) }
+            if let r = task.remindAt { Chip(text: DayFormat.moment(r, today: store.today, calendar: store.clock.calendar), icon: r < store.clock.now ? "bell.badge" : "bell") }
             if task.ruleID != nil { Chip(text: "Repeats", icon: "repeat") }
-            if task.blocker { Chip(text: "Blocker", icon: "flag.fill", tint: Palette.high) }
+            if task.blocker { Chip(text: "Blocker", icon: "flag.fill") }
             ForEach(task.labelIDs.filter { $0 != lane }.compactMap(store.label)) { Chip(text: $0.name, fill: Palette.fill($0.color)) }
         }
     }
@@ -31,7 +31,7 @@ struct CardTitle: View {
         HStack(alignment: .firstTextBaseline) {
             Text(Self.text(card, today: today)).font(.title3.weight(.semibold))
             if let l = store.label(card.laneLabelID) { Chip(text: l.name, fill: Palette.fill(l.color)) }
-            else if card.day == today, card.title.isEmpty { Text(DayFormat.day(today, today: today)).font(.callout).foregroundStyle(.secondary) }
+            else if card.day == today, card.title.isEmpty { Text(DayFormat.day(today, today: today)).font(.callout).foregroundStyle(Palette.soft) }
         }
     }
 }
@@ -59,9 +59,9 @@ struct CardView: View {
                         TaskText(text: task.text, issueBase: store.settings.issueBase)
                         if !TaskChips.isEmpty(task, lane: item.card.laneLabelID) { TaskChips(task: task, day: item.card.day, lane: item.card.laneLabelID) }
                     }
-                }.padding(.leading, task.parentID == nil ? 0 : 18)
+                }.padding(.leading, task.parentID == nil ? 0 : 18).transition(.row)
             }
-            if item.open.count > Self.shown { Text("+\(item.open.count - Self.shown) more").font(.caption).foregroundStyle(.secondary) }
+            if item.open.count > Self.shown { Text("+\(item.open.count - Self.shown) more").font(.caption).foregroundStyle(Palette.soft) }
             if !item.done.isEmpty { completed }
             footer
         }
@@ -69,6 +69,7 @@ struct CardView: View {
         .background(Palette.fill(item), in: .rect(cornerRadius: 12))
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line.opacity(0.7)) }
         .shadow(color: .black.opacity(hovering ? 0.18 : 0), radius: 6, y: 2)
+        .motion(hovering)
         .contentShape(.rect(cornerRadius: 12))
         .onHover { hovering = $0 }
         .onTapGesture(perform: open)
@@ -94,11 +95,11 @@ struct CardView: View {
 
     @ViewBuilder private var completed: some View {
         Divider()
-        Text("\(item.done.count) completed").font(.caption).foregroundStyle(.secondary)
+        Text("\(item.done.count) completed").font(.caption).foregroundStyle(Palette.soft)
         ForEach(item.done.prefix(item.open.isEmpty ? 4 : 2)) { task in
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Checkbox(task: task) { store.toggle(task.id) }
-                Text(task.text).strikethrough().foregroundStyle(.secondary).help(DayFormat.completed(task.doneAt!, today: store.today, calendar: store.clock.calendar))
+                Text(task.text).strikethrough().foregroundStyle(Palette.soft).help(DayFormat.completed(task.doneAt!, today: store.today, calendar: store.clock.calendar))
             }
         }
     }
@@ -136,7 +137,7 @@ struct BacklogView: View {
                 Button("Move all to today") { store.move(groups.flatMap(\.tasks).map(\.id), to: store.today) }.buttonStyle(.borderless)
             }
             ForEach(shown) { group in
-                Text(DayFormat.relative(group.day, today: store.today)).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 2)
+                Text(DayFormat.relative(group.day, today: store.today)).font(.caption.weight(.semibold)).foregroundStyle(Palette.soft).padding(.top, 2)
                 ForEach(group.tasks) { t in BacklogRow(task: t) { open(t.cardID) } }
             }
             if hidden > 0 || showsAll { Button(showsAll ? "Show less" : "Show \(hidden) more") { showsAll.toggle() }.buttonStyle(.borderless) }
@@ -158,7 +159,7 @@ struct BacklogRow: View {
             Checkbox(task: task) { store.toggle(task.id) }
             Circle().fill(Palette.dot(task.priority)).frame(width: 7, height: 7).accessibilityLabel("\(task.priority.name) priority")
             TaskText(text: task.text, issueBase: store.settings.issueBase).onTapGesture(perform: open)
-            Text(DayFormat.age(days: task.originDay.days(until: store.today))).font(.caption).foregroundStyle(.secondary)
+            Text(DayFormat.age(days: task.originDay.days(until: store.today))).font(.caption).foregroundStyle(Palette.soft)
             Spacer(minLength: 0)
             if hovering {
                 Button("Today") { store.move([task.id], to: store.today) }.help("Move to today")

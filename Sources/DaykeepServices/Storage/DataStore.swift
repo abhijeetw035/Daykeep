@@ -14,6 +14,8 @@ public struct AppPaths: Sendable {
     }
     public var database: URL { support.appending(path: "daykeep.sqlite") }
     var v1Data: URL { support.appending(path: "data.json") }
+    /// The version 1 file, or the copy kept when it was imported.
+    public var oldData: URL? { [support.appending(path: "data.v1.json"), v1Data].first { FileManager.default.fileExists(atPath: $0.path) } }
 }
 
 /// Opens the data at launch: repairs it from a backup if it is damaged, and brings v1 data over once.

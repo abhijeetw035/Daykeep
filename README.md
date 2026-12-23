@@ -23,6 +23,8 @@ Needs macOS 14 or later on Apple Silicon.
 
 **Coming from version 1?** Quit it first, then replace the app. Your cards, labels, repeats and settings are imported at the first launch, and the old file is kept as `data.v1.json`. The phone board and ntfy are not in version 2; version 1 stays on the [`v1.x`](https://github.com/abhijeetw035/Daykeep/tree/v1.x) branch.
 
+Everything is explained in **Help → Daykeep Help**.
+
 ## Typing shortcuts
 
 | Type | Get |

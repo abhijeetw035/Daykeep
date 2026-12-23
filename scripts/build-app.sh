@@ -13,7 +13,7 @@ cp "$BIN/Daykeep" "$APP/Contents/MacOS/"
 strip -Sx "$APP/Contents/MacOS/Daykeep"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 sed "s/@VERSION@/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
-for bundle in "$BIN"/Daykeep_*.bundle; do [[ -d "$bundle" ]] && cp -R "$bundle" "$APP/Contents/Resources/"; done
+cp -R Resources/Help "$APP/Contents/Resources/"
 codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 (cd dist && ditto -c -k --keepParent Daykeep.app "Daykeep-$VERSION.zip")

@@ -18,7 +18,7 @@ struct FocusPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Focus").font(.title3.weight(.semibold))
-            Text("Picked by priority, age and reminders coming up. Blocked tasks sit this out.").font(.callout).foregroundStyle(.secondary)
+            Text("Picked by priority, age and reminders coming up. Blocked tasks sit this out.").font(.callout).foregroundStyle(Palette.soft)
             if store.focus.isEmpty { Text("Nothing open. Enjoy the quiet.") }
             ForEach(store.focus) { t in
                 HStack(alignment: .firstTextBaseline) {

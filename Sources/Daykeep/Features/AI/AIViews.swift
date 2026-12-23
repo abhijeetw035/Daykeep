@@ -13,7 +13,7 @@ struct AISettings: View {
             Form {
                 Section {
                     if ai.hasKey {
-                        LabeledContent("Groq key") { HStack { Text("Saved in your keychain").foregroundStyle(.secondary); Button("Remove") { do { try ai.disconnect() } catch { problem = error.localizedDescription } } } }
+                        LabeledContent("Groq key") { HStack { Text("Saved in your keychain").foregroundStyle(Palette.soft); Button("Remove") { do { try ai.disconnect() } catch { problem = error.localizedDescription } } } }
                         Picker("Model", selection: store.setting(\.aiModel)) {
                             ForEach(ai.models.contains(store.settings.aiModel) ? ai.models : [store.settings.aiModel] + ai.models, id: \.self) { Text($0).tag($0) }
                         }
@@ -28,7 +28,7 @@ struct AISettings: View {
                     }
                     if let problem { Text(problem).font(.caption).foregroundStyle(Palette.high) }
                 } footer: {
-                    Text("AI is optional and off until you add a key. When it’s on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. Nothing else is sent.").foregroundStyle(.secondary)
+                    Text("AI is optional and off until you add a key. When it’s on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. Nothing else is sent.").foregroundStyle(Palette.soft)
                 }
                 Section("When you add a task") {
                     Toggle("Find a day or time Daykeep missed", isOn: store.setting(\.aiTimes))
@@ -67,14 +67,14 @@ struct BrainDumpView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(found.isEmpty ? "Brain Dump" : "Found \(found.count) task\(found.count == 1 ? "" : "s")").font(.title3.weight(.semibold))
             if found.isEmpty {
-                Text("Write or paste anything: meeting notes, a chat, thoughts. AI picks out the tasks, and you choose which to add.").font(.callout).foregroundStyle(.secondary)
+                Text("Write or paste anything: meeting notes, a chat, thoughts. AI picks out the tasks, and you choose which to add.").font(.callout).foregroundStyle(Palette.soft)
                 TextEditor(text: $text).font(.body).frame(height: 220).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.line) }
-                if nothing { Text("No tasks in there.").foregroundStyle(.secondary) }
+                if nothing { Text("No tasks in there.").foregroundStyle(Palette.soft) }
             } else {
                 ScrollView { VStack(alignment: .leading, spacing: 9) { ForEach($found) { row($0) } }.padding(2) }.frame(height: 260)
             }
             HStack {
-                if store.ai?.busy != nil { ProgressView().controlSize(.small); Text("Reading…").foregroundStyle(.secondary) }
+                if store.ai?.busy != nil { ProgressView().controlSize(.small); Text("Reading…").foregroundStyle(Palette.soft) }
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
                 if found.isEmpty { Button("Find Tasks", action: find).keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.ai?.busy != nil) }

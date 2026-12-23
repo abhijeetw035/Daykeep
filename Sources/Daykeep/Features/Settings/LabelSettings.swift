@@ -9,11 +9,11 @@ struct LabelSettings: View {
     var body: some View {
         Form {
             Section {
-                if store.labels.isEmpty { Text("Type @name in a task to make a label, or add one here.").foregroundStyle(.secondary) }
+                if store.labels.isEmpty { Text("Type @name in a task to make a label, or add one here.").foregroundStyle(Palette.soft) }
                 ForEach(store.labels) { l in
                     HStack {
                         Circle().fill(Palette.fill(l.color)).strokeBorder(.primary.opacity(0.25)).frame(width: 14, height: 14)
-                        VStack(alignment: .leading, spacing: 2) { Text(l.name); Text(Self.describe(l)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                        VStack(alignment: .leading, spacing: 2) { Text(l.name); Text(Self.describe(l)).font(.caption).foregroundStyle(Palette.soft).lineLimit(2) }
                         Spacer()
                         IconButton(title: "Edit", icon: "pencil") { editing = l }
                         IconButton(title: "Delete", icon: "trash") { store.deleteLabel(l.id) }

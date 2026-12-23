@@ -90,7 +90,7 @@ struct RuleEditor: View {
             }
             if case .monthly(let d) = rule.frequency {
                 Stepper("On day \(d)", value: Binding { d } set: { rule.frequency = .monthly(day: $0) }, in: 1...31)
-                if d > 28 { Text("Shorter months use their last day.").font(.caption).foregroundStyle(.secondary) }
+                if d > 28 { Text("Shorter months use their last day.").font(.caption).foregroundStyle(Palette.soft) }
             }
             Toggle("Remind me", isOn: Binding { rule.time != nil } set: { rule.time = $0 ? TimeOfDay(9) : nil })
             if let time = rule.time { TimePicker(title: "At", time: Binding { time } set: { rule.time = $0 }) }

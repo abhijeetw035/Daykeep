@@ -4,6 +4,7 @@ import SwiftUI
 
 struct AppCommands: Commands {
     let container: AppContainer
+    @Environment(\.openWindow) private var openWindow
     private var nav: Navigator { container.navigator }
 
     var body: some Commands {
@@ -29,6 +30,7 @@ struct AppCommands: Commands {
             Divider()
         }
         SidebarCommands()
+        CommandGroup(replacing: .help) { Button("Daykeep Help") { openWindow(id: "help") }.keyboardShortcut("?") }
     }
 
     /// While typing, ⌘Z belongs to the text field.

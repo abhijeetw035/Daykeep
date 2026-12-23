@@ -174,6 +174,7 @@ public struct Notice: Equatable, Sendable {
                 if finished { var card = c.card; card.archived = true; changes.append(.saveCard(card)) }
             }
         }
+        if settings.deleteAfterYears > 0 { changes += try await repository.finishedCards(before: today.adding(days: -365 * settings.deleteAfterYears)).map { .deleteCard($0) } }
         for c in try await repository.trash() where now.timeIntervalSince(c.card.trashedAt!) > 7 * 86_400 { changes.append(.deleteCard(c.id)) }
         return try await changes + repeatChanges() + summaryChanges()
     }
