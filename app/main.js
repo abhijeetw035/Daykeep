@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Menu, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, Tray, nativeImage, Notification, globalShortcut, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const PORT_BASE = 47821; // rarely used by dev servers
 let port = PORT_BASE;
-let win = null, server = null, quitting = false;
+let win = null, quickWin = null, tray = null, server = null, quitting = false;
 
 /* ---------------- config + data ---------------- */
 const ud = () => app.getPath('userData');
@@ -16,6 +16,7 @@ function saveCfg() { try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg, null,
 function loadCfg() {
   try { cfg = JSON.parse(fs.readFileSync(cfgFile(), 'utf8')) || {}; } catch (e) { cfg = {}; }
   if (!cfg.key) cfg.key = crypto.randomBytes(18).toString('base64url');
+  if (!cfg.shortcut) cfg.shortcut = 'Alt+Shift+Space';
   saveCfg();
 }
 
@@ -103,6 +104,39 @@ function createWindow() {
 }
 function showWindow() { if (!win) createWindow(); win.show(); win.focus(); }
 
+function createQuick() {
+  quickWin = new BrowserWindow({
+    width: 680, height: 104, frame: false, transparent: true, resizable: false, alwaysOnTop: true, show: false,
+    skipTaskbar: true, fullscreenable: false, hasShadow: false, minimizable: false, maximizable: false,
+    webPreferences: { preload: path.join(__dirname, 'quickPreload.js'), contextIsolation: true },
+  });
+  quickWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); // keep Daykeep a normal app so its menu (and ⌘H) stays
+  quickWin.loadFile(path.join(__dirname, 'quick.html'));
+  quickWin.on('blur', hideQuick);
+}
+function openQuick() {
+  if (!quickWin || quickWin.isDestroyed()) createQuick();
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  quickWin.setPosition(Math.round(d.x + (d.width - 680) / 2), Math.round(d.y + d.height * 0.26));
+  app.focus({ steal: true });
+  quickWin.show(); quickWin.focus();
+  quickWin.webContents.send('quick:show');
+}
+function hideQuick() {
+  if (!quickWin || quickWin.isDestroyed() || !quickWin.isVisible()) return;
+  quickWin.hide();
+  if (!win || !win.isVisible() || win.isMinimized()) app.hide(); // give focus back to the previous app
+}
+function regShortcut(acc) {
+  const prev = cfg.shortcut;
+  try { if (prev) globalShortcut.unregister(prev); } catch (e) {}
+  let ok = false;
+  try { ok = globalShortcut.register(acc, openQuick); } catch (e) { ok = false; }
+  if (ok) { cfg.shortcut = acc; saveCfg(); }
+  else if (prev) { try { globalShortcut.register(prev, openQuick); } catch (e) {} }
+  return ok;
+}
+
 /* ---------------- Mac menu bar ---------------- */
 function setAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -119,6 +153,7 @@ function setAppMenu() {
     ] },
     { label: 'File', submenu: [
       { label: 'New Task', accelerator: 'CmdOrCtrl+N', click: () => { showWindow(); toRenderer({ act: 'newtask' }); } },
+      { label: 'Quick Add…', click: openQuick },
       { type: 'separator' },
       { role: 'close', label: 'Close Window' },
     ] },
@@ -132,6 +167,26 @@ function setAppMenu() {
       { role: 'togglefullscreen' },
     ] },
     { role: 'windowMenu' },
+  ]));
+}
+
+/* ---------------- tray ---------------- */
+function createTray() {
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'trayTemplate.png'));
+  icon.setTemplateImage(true);
+  tray = new Tray(icon);
+  tray.setToolTip('Daykeep');
+  setTrayMenu([]);
+}
+function setTrayMenu(items) {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Show Daykeep', click: showWindow },
+    { label: 'Quick add…', click: openQuick },
+    { type: 'separator' },
+    ...(items.length ? items.map((label) => ({ label, enabled: false })) : [{ label: 'No upcoming reminders', enabled: false }]),
+    { type: 'separator' },
+    { label: 'Quit Daykeep', click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
@@ -154,16 +209,22 @@ function notifyAll(o) {
 }
 /* ---------------- IPC ---------------- */
 ipcMain.on('daykeep:show', showWindow);
-ipcMain.on('daykeep:status', (_e, { open }) => {
+ipcMain.on('daykeep:status', (_e, { open, next }) => {
   const n = Number(open) || 0;
   if (app.dock) app.dock.setBadge(n ? String(n) : '');
+  if (tray) tray.setTitle(n ? String(n) : '');
+  setTrayMenu(Array.isArray(next) ? next.slice(0, 3).map(String) : []);
 });
 ipcMain.on('daykeep:notify', (_e, o) => notifyAll(o || {}));
 ipcMain.handle('daykeep:info', () => {
   return {
     port, key: cfg.key, local: `http://127.0.0.1:${port}`,
+    shortcut: cfg.shortcut,
   };
 });
+ipcMain.handle('daykeep:set-shortcut', (_e, acc) => regShortcut(String(acc || '')));
+ipcMain.on('quick:add', (_e, text) => { if (text) toRenderer({ act: 'quickadd', text: String(text).slice(0, 500) }); hideQuick(); });
+ipcMain.on('quick:close', hideQuick);
 
 /* ---------------- lifecycle ---------------- */
 if (!app.requestSingleInstanceLock()) {
@@ -174,8 +235,10 @@ if (!app.requestSingleInstanceLock()) {
     app.setName('Daykeep');
     setAppMenu();
     loadCfg(); loadData(); startServer();
-    createWindow();
+    createWindow(); createTray(); createQuick();
+    regShortcut(cfg.shortcut);
     app.on('activate', showWindow);
   });
   app.on('before-quit', () => { quitting = true; });
+  app.on('will-quit', () => globalShortcut.unregisterAll());
 }
