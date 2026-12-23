@@ -2,7 +2,7 @@ import DaykeepDomain
 import DaykeepServices
 import SwiftUI
 
-enum Page: Hashable { case board, reminders, repeating, archive, trash }
+enum Page: Hashable { case board, week, summaries, label(UUID), reminders, repeating, archive, trash }
 
 struct RootView: View {
     @Environment(DaykeepStore.self) private var store
@@ -15,16 +15,21 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: $page) {
                 Label("Board", systemImage: "lightbulb").tag(Page.board)
+                Label("Week", systemImage: "calendar").tag(Page.week)
                 Label("Reminders", systemImage: "bell").tag(Page.reminders)
                 Label("Repeating", systemImage: "repeat").tag(Page.repeating)
+                Label("Summaries", systemImage: "chart.bar.doc.horizontal").tag(Page.summaries)
+                LabelsSection()
                 Section { Label("Archive", systemImage: "archivebox").tag(Page.archive); Label("Trash", systemImage: "trash").tag(Page.trash) }
             }.navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 300)
         } detail: {
             detail.background(Palette.background).overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Search")
+        .toolbar { ToolbarItemGroup { FocusButton(open: open); StandupButton() } }
         .sheet(item: $editing) { e in CardEditor(id: e.id) { editing = nil } }
         .onChange(of: page) { query = "" }
+        .onChange(of: store.labels) { if case .label(let id)? = page, store.label(id) == nil { page = .board } }
         .frame(minWidth: 620, minHeight: 440)
     }
 
@@ -35,6 +40,9 @@ struct RootView: View {
         else {
             switch page ?? .board {
             case .board: BoardView(open: open)
+            case .week: WeekView(open: open)
+            case .summaries: SummariesView()
+            case .label(let id): CardListView(source: .label(id), open: open).id(id)
             case .reminders: RemindersView(open: open)
             case .repeating: RepeatingView()
             case .archive: CardListView(source: .archive, open: open)

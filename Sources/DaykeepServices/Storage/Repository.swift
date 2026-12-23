@@ -15,6 +15,12 @@ public struct DatedTask: Equatable, Sendable {
 }
 
 public protocol TaskReading: Sendable {
+    /// Tasks finished from `from` up to, but not including, `to`.
+    func completed(from: Date, to: Date) async throws -> [TaskItem]
+    /// Weekly summaries, newest first.
+    func summaries() async throws -> [CardWithTasks]
+    /// Cards with this label, or with a task that has it. `hidden` adds archived and trashed ones.
+    func cards(label: UUID, hidden: Bool) async throws -> [CardWithTasks]
     /// Cards on the board: notes, pinned cards, and day cards from `day` on.
     func board(from day: LocalDate) async throws -> [CardWithTasks]
     func cards(in days: ClosedRange<LocalDate>) async throws -> [CardWithTasks]

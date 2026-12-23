@@ -169,7 +169,7 @@ public struct Notice: Equatable, Sendable {
             }
         }
         for c in try await repository.trash() where now.timeIntervalSince(c.card.trashedAt!) > 7 * 86_400 { changes.append(.deleteCard(c.id)) }
-        return changes + (try await repeatChanges())
+        return try await changes + repeatChanges() + summaryChanges()
     }
 
     public static func explain(_ error: any Error) -> String {

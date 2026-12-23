@@ -43,13 +43,21 @@ public actor SQLiteRepository: TaskRepository {
 
     private static let live = "c.archived = 0 AND c.trashed_at IS NULL"
 
-    public func board(from day: LocalDate) throws -> [CardWithTasks] { try load("\(Self.live) AND (c.day IS NULL OR c.pinned = 1 OR c.day >= ?)", [.text(day.description)]) }
+    public func board(from day: LocalDate) throws -> [CardWithTasks] { try load("\(Self.live) AND c.kind != 'summary' AND (c.day IS NULL OR c.pinned = 1 OR c.day >= ?)", [.text(day.description)]) }
     public func cards(in days: ClosedRange<LocalDate>) throws -> [CardWithTasks] {
         try load("c.trashed_at IS NULL AND c.day BETWEEN ? AND ?", [.text(days.lowerBound.description), .text(days.upperBound.description)], order: "c.day, c.sort")
     }
     public func card(_ id: UUID) throws -> CardWithTasks? { try load("c.id = ?", [.uuid(id)]).first }
     public func archive(limit: Int, offset: Int) throws -> [CardWithTasks] {
         try load("c.archived = 1 AND c.trashed_at IS NULL", order: "COALESCE(c.day, '') DESC, c.sort DESC", page: "LIMIT \(limit) OFFSET \(offset)")
+    }
+    public func completed(from: Date, to: Date) throws -> [TaskItem] {
+        try db.query("SELECT \(Self.taskColumns) FROM tasks t JOIN cards c ON c.id = t.card_id WHERE t.done_at >= ? AND t.done_at < ? AND c.trashed_at IS NULL ORDER BY t.done_at", [.date(from), .date(to)], row: task)
+    }
+    public func summaries() throws -> [CardWithTasks] { try load("c.kind = 'summary' AND c.trashed_at IS NULL", order: "c.created_at DESC") }
+    public func cards(label: UUID, hidden: Bool) throws -> [CardWithTasks] {
+        let like = Database.Value.text("%\(label.uuidString)%")
+        return try load("\(hidden ? "1" : Self.live) AND (c.label_ids LIKE ? OR c.lane_label_id = ? OR c.id IN (SELECT card_id FROM tasks WHERE label_ids LIKE ?))", [like, .uuid(label), like])
     }
     public func trash() throws -> [CardWithTasks] { try load("c.trashed_at IS NOT NULL", order: "c.trashed_at DESC") }
 

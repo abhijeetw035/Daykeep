@@ -53,6 +53,13 @@ import Testing
         try await render("rule", size: CGSize(width: 460, height: 380), RuleEditor(rule: store.rules[0]) {}.environment(store))
     }
 
+    @Test func week() async throws {
+        let store = try await sampleStore(); store.add("Standup every weekday at 10:25am @work"); await store.settled(); store.notice = nil
+        try await render("week", WeekView { _ in }.environment(store))
+        try await render("focus", size: CGSize(width: 380, height: 260), FocusPanel { _ in }.environment(store))
+        try await render("standup", size: CGSize(width: 400, height: 380), StandupPanel().environment(store))
+    }
+
     @Test func issueLinks() {
         #expect(TaskText.linked("See #42, don't", base: "https://x.test/").runs.compactMap(\.link) == [URL(string: "https://x.test/42")!])
         #expect(TaskText.linked("See #42", base: "").runs.allSatisfy { $0.link == nil })
