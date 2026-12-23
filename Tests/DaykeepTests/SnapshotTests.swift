@@ -46,6 +46,13 @@ import Testing
         try await render("editor", size: CGSize(width: 560, height: 520), CardEditor(id: id) {}.environment(store))
     }
 
+    @Test func reminders() async throws {
+        let store = try await sampleStore(); store.add("Standup every weekday at 10:25am @work"); store.add("Rent every month on 31"); await store.settled(); store.notice = nil
+        try await render("reminders", size: CGSize(width: 800, height: 420), RemindersView { _ in }.environment(store))
+        try await render("repeating", size: CGSize(width: 800, height: 420), RepeatingView().environment(store))
+        try await render("rule", size: CGSize(width: 460, height: 380), RuleEditor(rule: store.rules[0]) {}.environment(store))
+    }
+
     @Test func issueLinks() {
         #expect(TaskText.linked("See #42, don't", base: "https://x.test/").runs.compactMap(\.link) == [URL(string: "https://x.test/42")!])
         #expect(TaskText.linked("See #42", base: "").runs.allSatisfy { $0.link == nil })

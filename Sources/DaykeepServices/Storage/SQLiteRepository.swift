@@ -59,6 +59,12 @@ public actor SQLiteRepository: TaskRepository {
         }
     }
 
+    public func tasks(rule: UUID) throws -> [TaskItem] { try db.query("SELECT \(Self.taskColumns) FROM tasks t WHERE t.rule_id = ?", [.uuid(rule)], row: task) }
+    public func tasks(label: UUID) throws -> [TaskItem] { try db.query("SELECT \(Self.taskColumns) FROM tasks t WHERE t.label_ids LIKE ?", [.text("%\(label.uuidString)%")], row: task) }
+    public func days(using text: String, since day: LocalDate) throws -> [LocalDate] {
+        try db.query("SELECT DISTINCT origin_day FROM tasks WHERE text = ? COLLATE NOCASE AND rule_id IS NULL AND origin_day >= ?", [.text(text), .text(day.description)]) { LocalDate($0.text(0))! }
+    }
+
     public func withReminders() throws -> [TaskItem] {
         try db.query("SELECT \(Self.taskColumns) FROM tasks t JOIN cards c ON c.id = t.card_id WHERE t.remind_at IS NOT NULL AND t.done_at IS NULL AND c.trashed_at IS NULL ORDER BY t.remind_at", row: task)
     }

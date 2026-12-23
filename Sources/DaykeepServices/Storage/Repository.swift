@@ -23,6 +23,10 @@ public protocol TaskReading: Sendable {
     func archive(limit: Int, offset: Int) async throws -> [CardWithTasks]
     func trash() async throws -> [CardWithTasks]
     func openTasks(before day: LocalDate) async throws -> [DatedTask]
+    func tasks(rule: UUID) async throws -> [TaskItem]
+    func tasks(label: UUID) async throws -> [TaskItem]
+    /// Days a task with this text was added to by hand.
+    func days(using text: String, since day: LocalDate) async throws -> [LocalDate]
     func withReminders() async throws -> [TaskItem]
     func search(_ text: String, limit: Int) async throws -> [CardWithTasks]
     func labels() async throws -> [TaskLabel]

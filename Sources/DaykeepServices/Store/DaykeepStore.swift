@@ -37,12 +37,16 @@ public struct Notice: Equatable, Sendable {
     public internal(set) var revision = 0
 
     struct Step { let name: String, changes: [Change] }
+    /// Set when a task has been added by hand often enough to repeat.
+    public internal(set) var suggestion: RepeatSuggestion?
+
     var undoStack: [Step] = []
     var redoStack: [Step] = []
 
     @ObservationIgnored let repository: any TaskRepository
     @ObservationIgnored public let clock: any Clock
     @ObservationIgnored private var queue: Task<Void, Never>?
+    @ObservationIgnored var didReload: (@MainActor () -> Void)?
     @ObservationIgnored let parser = QuickParser()
 
     public init(repository: any TaskRepository, clock: any Clock = SystemClock()) {
@@ -130,6 +134,7 @@ public struct Notice: Equatable, Sendable {
         let l = try await repository.labels(); if l != labels { labels = l }
         let r = try await repository.rules(); if r != rules { rules = r }
         revision += 1
+        didReload?()
     }
 
     /// Call once at launch, and again whenever the day may have changed.
@@ -150,21 +155,21 @@ public struct Notice: Equatable, Sendable {
         let late = try await repository.openTasks(before: today)
         if settings.escalate {
             let engine = settings.priorityEngine
-            for var t in late.map(\.task) {
+            for var t in late.map(\.task) where t.ruleID == nil {
                 let p = engine.escalated(t, today: today)
                 if p != t.priority { t.suggestPriority(p); changes.append(.saveTask(t)) }
             }
         }
         if settings.archiveAfterDays > 0 {
-            let limit = today.adding(days: -settings.archiveAfterDays), waiting = Set(late.map(\.task.cardID))
-            let old = try await repository.board(from: LocalDate("0001-01-01")!).filter { !$0.card.pinned && !waiting.contains($0.id) && $0.open.isEmpty }
+            let limit = today.adding(days: -settings.archiveAfterDays), waiting = Set(late.map(\.task).filter { $0.ruleID == nil }.map(\.cardID))
+            let old = try await repository.board(from: LocalDate("0001-01-01")!).filter { !$0.card.pinned && !waiting.contains($0.id) && $0.onlyMissedRepeatsOpen }
             for c in old {
-                let finished = c.card.day.map { $0 < limit } ?? (c.tasks.isEmpty ? false : c.tasks.allSatisfy { LocalDate($0.doneAt!, calendar: clock.calendar) < limit })
+                let finished = c.card.day.map { $0 < limit } ?? (c.tasks.isEmpty ? false : c.tasks.allSatisfy { $0.done && LocalDate($0.doneAt!, calendar: clock.calendar) < limit })
                 if finished { var card = c.card; card.archived = true; changes.append(.saveCard(card)) }
             }
         }
         for c in try await repository.trash() where now.timeIntervalSince(c.card.trashedAt!) > 7 * 86_400 { changes.append(.deleteCard(c.id)) }
-        return changes
+        return changes + (try await repeatChanges())
     }
 
     public static func explain(_ error: any Error) -> String {

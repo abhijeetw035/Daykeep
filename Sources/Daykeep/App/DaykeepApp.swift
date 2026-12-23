@@ -41,6 +41,7 @@ struct UndoCommands: Commands {
     let container = AppContainer()
 
     func applicationDidFinishLaunching(_: Notification) {
+        container.showWindow = { NSApp.activate(); NSApp.windows.first { $0.identifier?.rawValue.contains("main") == true }?.makeKeyAndOrderFront(nil) }
         Task { await container.open() }
         // The day can change at midnight, on waking, or when the clock or time zone changes.
         for name in [.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange] as [Notification.Name] {
@@ -49,7 +50,14 @@ struct UndoCommands: Commands {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(timeChanged), name: NSWorkspace.didWakeNotification, object: nil)
     }
 
-    @objc nonisolated private func timeChanged() { Task { @MainActor in container.store?.start(); await container.backUp() } }
+    @objc nonisolated private func timeChanged() {
+        Task { @MainActor in
+            container.store?.start(); await container.store?.settled()
+            await container.backUp()
+            try? await Task.sleep(for: .seconds(5)) // after waking, macOS first shows what it had queued
+            await container.reminders?.catchUp()
+        }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         sender.keyWindow?.makeFirstResponder(nil) // saves a field that is still being edited
