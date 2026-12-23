@@ -7,6 +7,8 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "DaykeepDomain"),
+        .target(name: "DaykeepServices", dependencies: ["DaykeepDomain"], linkerSettings: [.linkedLibrary("sqlite3")]),
         .testTarget(name: "DaykeepDomainTests", dependencies: ["DaykeepDomain"]),
+        .testTarget(name: "DaykeepServicesTests", dependencies: ["DaykeepServices"]),
     ]
 )

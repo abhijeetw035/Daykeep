@@ -1,0 +1,34 @@
+import Foundation
+
+public struct AppSettings: Equatable, Codable, Sendable {
+    public enum Theme: String, Codable, CaseIterable, Sendable { case system, light, dark }
+
+    public var theme = Theme.system
+    public var weekStart = Weekday.monday
+    public var autoPriority = true
+    public var keywords = PriorityKeywords.standard
+    public var escalate = true
+    /// 0 means never.
+    public var archiveAfterDays = 3
+    public var notifications = true
+    public var morningOn = true
+    public var morningAt = TimeOfDay(9, 30)!
+    public var eveningOn = true
+    public var eveningAt = TimeOfDay(18, 30)!
+    public var summaryDays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
+    /// "#1771" becomes a link to this address plus the number.
+    public var issueBase = ""
+
+    public init() {}
+
+    // Settings saved by an older version keep working: anything missing takes its default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let v = try? c.decode(T.self, forKey: key) { value = v } }
+        read(.theme, &theme); read(.weekStart, &weekStart); read(.autoPriority, &autoPriority); read(.keywords, &keywords); read(.escalate, &escalate)
+        read(.archiveAfterDays, &archiveAfterDays); read(.notifications, &notifications); read(.morningOn, &morningOn); read(.morningAt, &morningAt)
+        read(.eveningOn, &eveningOn); read(.eveningAt, &eveningAt); read(.summaryDays, &summaryDays); read(.issueBase, &issueBase)
+    }
+
+    public var priorityEngine: PriorityEngine { PriorityEngine(keywords: keywords, enabled: autoPriority) }
+}
