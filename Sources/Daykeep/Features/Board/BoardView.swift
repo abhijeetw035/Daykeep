@@ -38,6 +38,7 @@ struct BoardView: View {
             VStack(spacing: 14) {
                 composer
                 if let s = store.suggestion { SuggestionBanner(suggestion: s) }
+                if !store.stale.isEmpty { StaleBanner(tasks: store.stale) }
                 if !s.pinned.isEmpty { SectionTitle(text: "Pinned"); CardGrid(cards: s.pinned, open: open) }
                 if !s.today.isEmpty { CardGrid(cards: s.today, open: open) }
                 else if store.isReady { ContentUnavailableView("Nothing planned for today", systemImage: "sun.max", description: Text("Add your first task above.")).frame(height: 170) }
@@ -60,7 +61,7 @@ struct BoardView: View {
 
 /// Archive, Trash and search results: anything that loads its own cards.
 struct CardListView: View {
-    enum Source: Equatable { case archive, trash, search(String) }
+    enum Source: Equatable { case archive, trash, search(String), label(UUID) }
     let source: Source
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
@@ -77,6 +78,7 @@ struct CardListView: View {
                         if !cards.isEmpty { Button("Empty Trash") { store.purge(cards.map(\.id)) } }
                     }
                 }
+                if case .label(let id) = source, let l = store.label(id) { AddField(prompt: "Add a task to \(l.name)") { store.add($0, labelIDs: [id]) }.padding(12).background(Palette.raised, in: .rect(cornerRadius: 10)).frame(maxWidth: 640) }
                 if loaded, cards.isEmpty { empty.padding(.top, 60) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14, alignment: .top)], spacing: 14) {
                     ForEach(cards) { item in
@@ -92,6 +94,7 @@ struct CardListView: View {
             case .archive: await store.archive(offset: 0)
             case .trash: await store.trashed()
             case .search(let q): await store.search(q)
+            case .label(let id): await store.cards(label: id)
             }
             if !Task.isCancelled { cards = result; loaded = true }
         }
@@ -107,6 +110,7 @@ struct CardListView: View {
         case .archive: ContentUnavailableView("No archived cards", systemImage: "archivebox", description: Text("Finished cards move here on their own."))
         case .trash: ContentUnavailableView("Trash is empty", systemImage: "trash")
         case .search(let q): ContentUnavailableView.search(text: q)
+        case .label: ContentUnavailableView("Nothing with this label", systemImage: "tag")
         }
     }
 }

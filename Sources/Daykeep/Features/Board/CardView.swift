@@ -105,6 +105,7 @@ struct BacklogView: View {
     let groups: [BacklogGroup]
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
+    @State private var moving: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -133,9 +134,11 @@ struct BacklogView: View {
                 Button("Move to Today") { store.move([task.id], to: store.today) }
                 Button("Move to Tomorrow") { store.move([task.id], to: store.today.adding(days: 1)) }
                 Button("Move to Next Week") { store.move([task.id], to: store.today.startOfWeek(firstDay: store.settings.weekStart).adding(days: 7)) }
+                Button("Move to…") { moving = task.id }
                 Divider()
                 Button("Delete", role: .destructive) { store.deleteTask(task.id) }
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
+                .popover(isPresented: Binding { moving == task.id } set: { if !$0 { moving = nil } }) { MovePicker(id: task.id) { moving = nil } }
         }
     }
 }

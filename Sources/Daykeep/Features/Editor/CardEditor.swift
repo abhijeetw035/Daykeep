@@ -62,6 +62,7 @@ struct CardEditor: View {
                 Button("Automatic (by priority)") { store.setColor(id, nil) }
                 ForEach(CardColor.allCases, id: \.self) { c in Button(c.rawValue.capitalized) { store.setColor(id, c) } }
             }.menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize()
+            LabelMenu(selected: item.card.labelIDs, toggle: { store.toggleLabel($0, onCard: id) }).menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize()
             IconButton(title: item.card.archived ? "Unarchive" : "Archive", icon: "archivebox") { store.setArchived(id, !item.card.archived); close() }
             IconButton(title: "Delete", icon: "trash") { store.trash(id); close() }
             Spacer()
@@ -76,6 +77,7 @@ struct TaskRow: View {
     @State private var text = ""
     @FocusState private var focused: Bool
     @State private var picking = false
+    @State private var moving = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -99,11 +101,14 @@ struct TaskRow: View {
                     Divider()
                     Button("Move to Today") { store.move([task.id], to: store.today) }.disabled(day == store.today)
                     Button("Move to Tomorrow") { store.move([task.id], to: store.today.adding(days: 1)) }
+                    Button("Move to…") { moving = true }
+                    LabelMenu(selected: task.labelIDs, toggle: { store.toggleLabel($0, on: task.id) }, add: { store.addLabel($0, to: task.id) })
                     Divider()
                 }
                 Button("Delete", role: .destructive) { store.deleteTask(task.id) }
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
                 .popover(isPresented: $picking) { ReminderPicker(task: task, day: day) { picking = false } }
+                .popover(isPresented: $moving) { MovePicker(id: task.id) { moving = false } }
         }
         .padding(.leading, task.parentID == nil ? 0 : 20).padding(.vertical, 3)
         .onChange(of: task.text, initial: true) { if !focused { text = task.text } }
