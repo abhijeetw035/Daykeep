@@ -14,6 +14,7 @@ struct SettingsView: View {
                 NotificationSettings().tabItem { Label("Notifications", systemImage: "bell") }
                 LabelSettings().tabItem { Label("Labels", systemImage: "tag") }
                 AutomationSettings().tabItem { Label("Automation", systemImage: "wand.and.stars") }
+                AISettings().tabItem { Label("AI", systemImage: "sparkles") }
                 ShortcutSettings().tabItem { Label("Shortcuts", systemImage: "keyboard") }
                 DataSettings().tabItem { Label("Data", systemImage: "externaldrive") }
             }.environment(store).frame(width: 520)

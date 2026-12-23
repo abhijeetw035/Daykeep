@@ -48,11 +48,14 @@ struct StandupPanel: View {
             Text("Standup").font(.title3.weight(.semibold))
             TextEditor(text: $text).font(.body).frame(height: 260)
             HStack {
+                if store.ai?.isOn == true { Button("Make It Natural", systemImage: "sparkles") { rewrite() }.disabled(store.ai?.busy != nil) }
                 Spacer()
                 Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string); copied = true }.keyboardShortcut(.defaultAction)
             }
         }.padding(16).frame(width: 400).task { text = await store.standup() }.onChange(of: text) { copied = false }
     }
+
+    private func rewrite() { Task { if let new = await store.ai?.run("Rewriting…", { [text] in try await $0.rewrite(standup: text) }) { text = new } } }
 }
 
 struct StaleBanner: View {

@@ -35,6 +35,7 @@ import UniformTypeIdentifiers
             self.reminders = reminders
             store.start(); await store.settled()
             await reminders.catchUp()
+            store.ai = AIController(store: store)
             self.store = store
             Self.log.notice("Ready \(Self.sinceLaunch, privacy: .public) ms after launch")
             statusItem = StatusItemController(container: self)

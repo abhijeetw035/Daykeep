@@ -24,7 +24,7 @@ struct RootView: View {
             detail.background(Palette.background).overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
         }
         .searchable(text: $nav.query, isPresented: $nav.searching, placement: .toolbar, prompt: "Search")
-        .toolbar { ToolbarItemGroup { FocusButton(open: open); StandupButton() } }
+        .toolbar { ToolbarItemGroup { BrainDumpButton(); FocusButton(open: open); StandupButton() } }
         .sheet(item: Binding { nav.editing.map(Editing.init) } set: { nav.editing = $0?.id }) { e in CardEditor(id: e.id) { nav.editing = nil } }
         .onChange(of: store.labels) { if case .label(let id)? = nav.page, store.label(id) == nil { nav.page = .board } }
         .frame(minWidth: 620, minHeight: 440)

@@ -66,6 +66,7 @@ struct CardEditor: View {
             LabelMenu(selected: item.card.labelIDs, toggle: { store.toggleLabel($0, onCard: id) }).menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize()
             IconButton(title: item.card.archived ? "Unarchive" : "Archive", icon: "archivebox") { store.setArchived(id, !item.card.archived); close() }
             IconButton(title: "Delete", icon: "trash") { store.trash(id); close() }
+            if let busy = store.ai?.busy { ProgressView().controlSize(.small); Text(busy).font(.caption).foregroundStyle(.secondary) }
             Spacer()
             Button("Close", action: close).keyboardShortcut(.cancelAction)
         }
@@ -105,6 +106,7 @@ struct TaskRow: View {
                     Button("Move to Tomorrow") { store.move([task.id], to: store.today.adding(days: 1)) }
                     Button("Move to…") { moving = true }
                     LaneMenu(task: task, lane: lane)
+                    if store.ai?.isOn == true, task.parentID == nil { Button("Break Into Steps") { Task { await store.breakIntoSteps(task.id) } } }
                     LabelMenu(selected: task.labelIDs, toggle: { store.toggleLabel($0, on: task.id) }, add: { store.addLabel($0, to: task.id) })
                     Divider()
                 }

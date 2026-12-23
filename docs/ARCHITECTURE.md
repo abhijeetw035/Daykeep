@@ -30,6 +30,12 @@ DaykeepDomain      Models, typing parser, priority, repeats, backlog, standup, f
 - **Nothing polls.** Reminders are queued with macOS (the next 50). Day, clock and time zone changes and waking come from system notifications.
 - **Days are `LocalDate`**, not `Date`, so they don't move with the time zone.
 
+## AI
+
+`GroqProvider` implements `AIProvider`, which has two methods, so another service can take its place. `AIAssistant` writes the questions and checks every answer: dates must be within a year, times must exist, labels must be ones you have. `AIController` holds the key and is the only thing that knows whether AI is on.
+
+A new task is always saved first. AI then fills gaps as a separate, undoable action, and only if the task hasn't changed in the meantime.
+
 ## Storage
 
 SQLite, using the copy in macOS, in `~/Library/Application Support/Daykeep/daykeep.sqlite`. `Schema.steps` holds numbered steps: to change the schema, add a step and never edit a released one. Settings are stored in the same file, so backups include them.
