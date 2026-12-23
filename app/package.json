@@ -1,7 +1,7 @@
 {
   "name": "daykeep",
   "productName": "Daykeep",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Keep-style daily task board with reminders",
   "main": "main.js",
   "author": "",
