@@ -33,9 +33,33 @@ extension DaykeepStore {
     public func deleteLabel(_ id: UUID) {
         act("Delete Label", notice: "Label deleted") { [self] in
             var changes: [Change] = []
-            for c in try await repository.cards(label: id, hidden: true) where c.card.labelIDs.contains(id) { var c = c.card; c.labelIDs.removeAll { $0 == id }; changes.append(.saveCard(c)) }
+            var moved: [UUID: UUID] = [:]
+            for item in try await repository.cards(label: id, hidden: true) where item.card.labelIDs.contains(id) || item.card.laneLabelID == id {
+                var c = item.card
+                c.labelIDs.removeAll { $0 == id }
+                if c.laneLabelID == id {
+                    // Its cards join that day's General card, or become it.
+                    if c.trashedAt == nil, let day = c.day, var general = try await repository.cards(in: day...day).map(\.card).first(where: { $0.laneLabelID == nil }) {
+                        general.body = [general.body, c.body].filter { !$0.isEmpty }.joined(separator: "\n")
+                        general.archived = general.archived && c.archived
+                        changes.append(.saveCard(general))
+                        for t in item.tasks { moved[t.id] = general.id }
+                        c.body = ""
+                    }
+                    c.laneLabelID = nil
+                }
+                changes.append(.saveCard(c))
+            }
             for var t in try await repository.tasks(label: id) { t.setLabels(t.labelIDs.filter { $0 != id }); changes.append(.saveTask(t)) }
+            for (task, card) in moved {
+                guard var t = try await repository.task(task) else { continue }
+                t.setLabels(t.labelIDs.filter { $0 != id }); t.changeCard(card)
+                changes.append(.saveTask(t))
+            }
             for var r in try await repository.rules() where r.labelIDs.contains(id) { r.labelIDs.removeAll { $0 == id }; changes.append(.saveRule(r)) }
+            // A card left empty by this goes away, titled or not.
+            let left = Set(moved.keys)
+            for item in try await repository.cards(label: id, hidden: true) where !item.tasks.isEmpty && item.tasks.allSatisfy({ left.contains($0.id) }) { changes.append(.deleteCard(item.id)) }
             return changes + [.deleteLabel(id)]
         }
     }

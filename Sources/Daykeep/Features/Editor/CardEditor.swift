@@ -19,6 +19,7 @@ struct CardEditor: View {
                     TextField(item.card.day == nil ? "Title" : CardTitle.text(item.card, today: store.today), text: $title).textFieldStyle(.plain).font(.title2.weight(.semibold)).focused($focus)
                     IconButton(title: item.card.pinned ? "Unpin" : "Pin", icon: item.card.pinned ? "pin.fill" : "pin", active: item.card.pinned) { store.setPinned(id, !item.card.pinned) }
                 }
+                if let l = store.label(item.card.laneLabelID) { Chip(text: l.name, fill: Palette.fill(l.color)) }
                 if let d = item.card.day, !item.card.title.isEmpty { Text(DayFormat.relative(d, today: store.today)).font(.callout).foregroundStyle(.secondary) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
@@ -49,7 +50,7 @@ struct CardEditor: View {
     private func save() { if let c = item?.card, c.title != title || c.body != note { store.setText(id, title: title, body: note) } }
 
     private func row(_ task: TaskItem) -> some View {
-        TaskRow(task: task, day: item?.card.day).id(task.id).draggable(task.id.uuidString).dropDestination(for: String.self) { ids, _ in
+        TaskRow(task: task, day: item?.card.day, lane: item?.card.laneLabelID).id(task.id).draggable(task.id.uuidString).dropDestination(for: String.self) { ids, _ in
             guard let moved = ids.first.flatMap(UUID.init(uuidString:)), moved != task.id else { return false }
             store.reorder(moved, before: task.id)
             return true
@@ -73,6 +74,7 @@ struct CardEditor: View {
 
 struct TaskRow: View {
     let task: TaskItem, day: LocalDate?
+    var lane: UUID?
     @Environment(DaykeepStore.self) private var store
     @State private var text = ""
     @FocusState private var focused: Bool
@@ -86,7 +88,7 @@ struct TaskRow: View {
                 TextField("Task", text: $text, axis: .vertical).textFieldStyle(.plain).strikethrough(task.done).foregroundStyle(task.done ? .secondary : .primary).focused($focused)
                     .onSubmit(save).onChange(of: focused) { if !focused { save() } }.onDisappear(perform: save)
                 if let done = task.doneAt { Text(DayFormat.completed(done, today: store.today, calendar: store.clock.calendar)).font(.caption).foregroundStyle(.secondary) }
-                else if !TaskChips.isEmpty(task) { TaskChips(task: task, day: day) }
+                else if !TaskChips.isEmpty(task, lane: lane) { TaskChips(task: task, day: day, lane: lane) }
             }
             if !task.done {
                 Button { store.setPriority(task.id, task.priority.next) } label: { Circle().fill(Palette.dot(task.priority)).frame(width: 11, height: 11).padding(4) }.buttonStyle(.plain)
@@ -102,6 +104,7 @@ struct TaskRow: View {
                     Button("Move to Today") { store.move([task.id], to: store.today) }.disabled(day == store.today)
                     Button("Move to Tomorrow") { store.move([task.id], to: store.today.adding(days: 1)) }
                     Button("Move to…") { moving = true }
+                    LaneMenu(task: task, lane: lane)
                     LabelMenu(selected: task.labelIDs, toggle: { store.toggleLabel($0, on: task.id) }, add: { store.addLabel($0, to: task.id) })
                     Divider()
                 }

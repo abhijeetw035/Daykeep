@@ -2,6 +2,17 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 2.1.0 - 2026-12-24
+
+A day can have more than one card.
+
+- Each label gets its own card per day. `Gym at 6pm @home` goes to today's home card, and everything else stays on the General card. A label can opt out.
+- Give a label words such as "gym, dentist" and matching tasks go to its card on their own. The hint under the field shows where a task will go.
+- Move a task to another card from its menu, and undo it like anything else.
+- Standup includes only labels that count as work, and tasks without a label. New labels such as `@home` start as not work.
+- The words that set a priority can be edited in Settings.
+- Settings has a Labels tab.
+
 ## 2.0.0 - 2026-12-24
 
 Daykeep is now a native Mac app written in Swift. It downloads as 2 MB, uses about 57 MB of memory and does nothing while idle. Your version 1 data is imported at the first launch.

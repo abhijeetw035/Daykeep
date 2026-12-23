@@ -5,7 +5,8 @@ A daily task board for the Mac. One card per day, coloured by priority, white wh
 - Type tasks the way you'd say them: `Review PR #1771 !h tomorrow at 4pm @work`
 - Unfinished tasks wait in a Backlog instead of piling onto today
 - Reminders that ring even when Daykeep is closed, with Done and Snooze
-- Repeating tasks, labels, a week page, standup notes, focus and weekly summaries
+- A card per label each day, so work and home stay apart
+- Repeating tasks, a week page, standup notes, focus and weekly summaries
 - Menu bar item and quick add from any app with ⌥⇧Space
 - ⌘Z undoes anything
 
@@ -30,7 +31,7 @@ Needs macOS 14 or later on Apple Silicon.
 | `at 5pm`, `11.30 am`, `half past 3`, `noon`, `in 30 min` | A reminder |
 | `2pm-3pm` | A reminder at the start, with the range kept in the text |
 | `every weekday at 10:25am`, `every mon and wed` | A repeating task |
-| `@work` | A label, created if it's new |
+| `@work` | A label with its own card each day, created if it's new |
 | `waiting on Priya` | A blocker |
 | `#1771` | A link, once you set the address in Settings |
 

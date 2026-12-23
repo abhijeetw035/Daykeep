@@ -12,6 +12,7 @@ struct SettingsView: View {
             TabView {
                 GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
                 NotificationSettings().tabItem { Label("Notifications", systemImage: "bell") }
+                LabelSettings().tabItem { Label("Labels", systemImage: "tag") }
                 AutomationSettings().tabItem { Label("Automation", systemImage: "wand.and.stars") }
                 ShortcutSettings().tabItem { Label("Shortcuts", systemImage: "keyboard") }
                 DataSettings().tabItem { Label("Data", systemImage: "externaldrive") }
@@ -74,6 +75,13 @@ struct AutomationSettings: View {
     var body: some View {
         Form {
             Toggle("Set priority from the words in a task", isOn: store.setting(\.autoPriority))
+            if store.settings.autoPriority {
+                Section("Words that set the priority") {
+                    WordsField(title: "High", words: store.setting(\.keywords.high))
+                    WordsField(title: "Low", words: store.setting(\.keywords.low))
+                    Button("Use the original words") { store.updateSettings { $0.keywords = .standard } }.disabled(store.settings.keywords == .standard)
+                }
+            }
             Toggle("Raise the priority of tasks that wait", isOn: store.setting(\.escalate))
             Picker("Archive finished cards", selection: store.setting(\.archiveAfterDays)) {
                 Text("After 1 day").tag(1); Text("After 3 days").tag(3); Text("After a week").tag(7); Text("After 2 weeks").tag(14); Text("Never").tag(0)

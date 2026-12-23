@@ -16,6 +16,7 @@ struct HintChips: View {
             if let s = input.delay { Chip(text: s < 3600 ? "in \(Int(s / 60)) min" : "in \((s / 3600).formatted()) h", icon: "bell") }
             if let f = input.frequency { Chip(text: RuleEngine.describe(f, time: nil), icon: "repeat") }
             if input.blocker { Chip(text: "Blocker", icon: "flag") }
+            if input.labels.isEmpty, let l = store.label(KeywordStep().lane(for: input.text, labelIDs: [], labels: store.labels)) { Chip(text: "\(l.name) (auto)", icon: "tag", fill: Palette.fill(l.color)) }
             ForEach(input.labels, id: \.self) { name in
                 let known = store.labels.first { $0.name == name }
                 Chip(text: known == nil ? "\(name) (new)" : name, icon: "tag", fill: Palette.fill(known?.color ?? .chalk))

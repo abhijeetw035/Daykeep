@@ -5,29 +5,33 @@ import SwiftUI
 /// Tags under a task.
 struct TaskChips: View {
     let task: TaskItem, day: LocalDate?
+    /// The card's own label, which its tasks don't repeat.
+    var lane: UUID?
     @Environment(DaykeepStore.self) private var store
 
-    static func isEmpty(_ t: TaskItem) -> Bool { t.done || (t.remindAt == nil && t.ruleID == nil && !t.blocker && t.labelIDs.isEmpty) }
+    static func isEmpty(_ t: TaskItem, lane: UUID? = nil) -> Bool { t.done || (t.remindAt == nil && t.ruleID == nil && !t.blocker && t.labelIDs.allSatisfy { $0 == lane }) }
 
     var body: some View {
         FlowLayout {
             if let r = task.remindAt { Chip(text: DayFormat.moment(r, today: store.today, calendar: store.clock.calendar), icon: "bell", tint: r < store.clock.now ? Palette.high : .primary) }
             if task.ruleID != nil { Chip(text: "Repeats", icon: "repeat") }
             if task.blocker { Chip(text: "Blocker", icon: "flag.fill", tint: Palette.high) }
-            ForEach(task.labelIDs.compactMap(store.label)) { Chip(text: $0.name, fill: Palette.fill($0.color)) }
+            ForEach(task.labelIDs.filter { $0 != lane }.compactMap(store.label)) { Chip(text: $0.name, fill: Palette.fill($0.color)) }
         }
     }
 }
 
 struct CardTitle: View {
     let card: Card, today: LocalDate
+    @Environment(DaykeepStore.self) private var store
 
     static func text(_ c: Card, today: LocalDate) -> String { c.title.isEmpty ? c.day.map { DayFormat.relative($0, today: today) } ?? "" : c.title }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(Self.text(card, today: today)).font(.title3.weight(.semibold))
-            if card.day == today, card.title.isEmpty { Text(DayFormat.day(today, today: today)).font(.callout).foregroundStyle(.secondary) }
+            if let l = store.label(card.laneLabelID) { Chip(text: l.name, fill: Palette.fill(l.color)) }
+            else if card.day == today, card.title.isEmpty { Text(DayFormat.day(today, today: today)).font(.callout).foregroundStyle(.secondary) }
         }
     }
 }
@@ -53,7 +57,7 @@ struct CardView: View {
                     Checkbox(task: task) { store.toggle(task.id) }
                     VStack(alignment: .leading, spacing: 3) {
                         TaskText(text: task.text, issueBase: store.settings.issueBase)
-                        if !TaskChips.isEmpty(task) { TaskChips(task: task, day: item.card.day) }
+                        if !TaskChips.isEmpty(task, lane: item.card.laneLabelID) { TaskChips(task: task, day: item.card.day, lane: item.card.laneLabelID) }
                     }
                 }.padding(.leading, task.parentID == nil ? 0 : 18)
             }

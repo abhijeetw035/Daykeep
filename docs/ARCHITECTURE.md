@@ -25,6 +25,7 @@ DaykeepDomain      Models, typing parser, priority, repeats, backlog, standup, f
 
 - **Tasks stay on their day.** The Backlog is worked out from open tasks on past days and never stored.
 - **A day card exists only while something is on it.** Adding the first task creates it; removing the last deletes it, in the same undo step.
+- **Lanes.** A day has one General card and one card for each label in use. `Router` picks the lane by asking its steps in order: a typed label, then a label's keywords, then General. To add a way of routing, add a `RouteStep`.
 - **Repeats** make one task on each day they are due. `lastMade` stops a day getting two. A missed repeat doesn't go to the Backlog.
 - **Nothing polls.** Reminders are queued with macOS (the next 50). Day, clock and time zone changes and waking come from system notifications.
 - **Days are `LocalDate`**, not `Date`, so they don't move with the time zone.

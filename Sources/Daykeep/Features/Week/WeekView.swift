@@ -51,7 +51,10 @@ struct DayColumn: View {
         let isToday = day == store.today
         VStack(alignment: .leading, spacing: 7) {
             Text(isToday ? "Today" : "\(day.weekday.short) \(day.day)").font(.headline).foregroundStyle(isToday ? .primary : .secondary)
-            ForEach(cards) { card in ForEach(card.open + card.done) { row($0) } }
+            ForEach(cards) { card in
+                if let l = store.label(card.card.laneLabelID) { Chip(text: l.name, fill: Palette.fill(l.color)) }
+                ForEach(card.open + card.done) { row($0) }
+            }
             // Repeats that will be added when the day comes.
             if day > store.today {
                 ForEach(store.rules.filter { RuleEngine.isDue($0, on: day) }) { Label($0.text, systemImage: "repeat").font(.callout).foregroundStyle(.secondary) }

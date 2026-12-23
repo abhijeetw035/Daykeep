@@ -24,10 +24,17 @@ extension DaykeepStore {
             if let made { changes.append(.saveLabel(made)) }
             if !ids.contains(id) { ids.append(id) }
         }
-        if let f = p.frequency { return changes + (try await addingRepeat(p, f, labelIDs: ids)) }
+        let known = try await repository.labels() + changes.compactMap { if case .saveLabel(let l) = $0 { l } else { nil } }
+        if let f = p.frequency { return changes + (try await addingRepeat(p, f, labelIDs: ids, labels: known)) }
         let given = try await cardID.asyncFlatMap { try await repository.card($0)?.card }, shown = given?.day ?? day ?? today
         var target: Card
-        if let given, p.due == nil || p.due == given.day { target = given } else { target = try await dayCard(p.due ?? shown) }
+        if let given, p.due == nil || p.due == given.day, p.labels.isEmpty || given.day == nil {
+            target = given // typed into a card, so it stays there
+        } else {
+            let lane = Router().lane(for: p.text, labelIDs: ids, labels: known) ?? (p.labels.isEmpty ? given?.laneLabelID : nil)
+            target = try await dayCard(p.due ?? shown, lane: lane)
+        }
+        if let lane = target.laneLabelID, !ids.contains(lane) { ids.append(lane) }
         if target.archived { target.archived = false }
         let t = TaskItem(cardID: target.id, text: p.text, priority: p.priority ?? settings.priorityEngine.priority(for: p.text), priorityIsManual: p.priority != nil, blocker: p.blocker, labelIDs: ids,
                          remindAt: p.reminder(now: now, day: target.day, calendar: clock.calendar), originDay: target.day ?? today, createdAt: now)
@@ -38,14 +45,14 @@ extension DaykeepStore {
     }
 
     /// The day's card, or a new one that hasn't been saved yet.
-    func dayCard(_ day: LocalDate) async throws -> Card {
-        try await repository.cards(in: day...day).map(\.card).first { $0.laneLabelID == nil } ?? Card(kind: .day, day: day, createdAt: now)
+    func dayCard(_ day: LocalDate, lane: UUID? = nil) async throws -> Card {
+        try await repository.cards(in: day...day).map(\.card).first { $0.laneLabelID == lane } ?? Card(kind: .day, day: day, laneLabelID: lane, createdAt: now)
     }
 
     func ensureLabel(_ raw: String) async throws -> (UUID, TaskLabel?) {
         let name = TaskLabel.clean(raw), all = try await repository.labels()
         if let l = all.first(where: { $0.name == name }) { return (l.id, nil) }
-        let l = TaskLabel(name: name, color: CardColor.allCases[all.count % (CardColor.allCases.count - 1)], order: (all.map(\.order).max() ?? 0) + 1)
+        let l = TaskLabel(name: name, color: CardColor.allCases[all.count % (CardColor.allCases.count - 1)], countsAsWork: !TaskLabel.looksPersonal(name), order: (all.map(\.order).max() ?? 0) + 1)
         return (l.id, l)
     }
 
@@ -80,14 +87,30 @@ extension DaykeepStore {
         guard !ids.isEmpty else { return }
         let text = "\(ids.count == 1 ? "Moved" : "\(ids.count) tasks moved") to \(DayFormat.relative(day, today: today))"
         act("Move Task", notice: text) { [self] in
-            var target = try await dayCard(day), changes: [Change] = []
+            var targets: [UUID?: Card] = [:], changes: [Change] = []
+            let labels = try await repository.labels()
             for id in ids {
-                guard var t = try await repository.task(id), t.cardID != target.id else { continue }
-                t.move(to: target.id, from: try await repository.card(t.cardID)?.card.day, to: day, now: now, calendar: clock.calendar)
+                guard var t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day != day else { continue }
+                // Between days a task keeps its lane. From a note it is sorted like a new one.
+                let lane = from.day == nil ? Router().lane(for: t.text, labelIDs: t.labelIDs, labels: labels) : from.laneLabelID
+                let target: Card
+                if let known = targets[lane] { target = known } else { var c = try await dayCard(day, lane: lane); c.archived = false; targets[lane] = c; target = c }
+                t.move(to: target.id, from: from.day, to: day, now: now, calendar: clock.calendar)
                 changes.append(.saveTask(t))
             }
+            return targets.values.map { .saveCard($0) } + changes
+        }
+    }
+
+    /// Moves a task to another card of the same day. Its label changes with it.
+    public func moveToLane(_ id: UUID, _ lane: UUID?) {
+        act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in
+            guard var t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day == nil || from.laneLabelID != lane else { return [] }
+            var target = try await dayCard(from.day ?? today, lane: lane)
             target.archived = false
-            return changes.isEmpty ? [] : [.saveCard(target)] + changes
+            t.setLabels(t.labelIDs.filter { $0 != from.laneLabelID && $0 != lane } + [lane].compactMap { $0 })
+            t.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar)
+            return [.saveCard(target), .saveTask(t)]
         }
     }
 

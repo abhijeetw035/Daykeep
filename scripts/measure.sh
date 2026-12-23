@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export DAYKEEP_HOME="${1:-$(mktemp -d)}"
 [[ -f "$DAYKEEP_HOME/Support/daykeep.sqlite" ]] || DAYKEEP_SAMPLE_HOME="$DAYKEEP_HOME" scripts/test.sh --filter writeSampleHome > /dev/null
+# macOS checks a new binary the first time it runs (about 0.4 s, once per install), so run it once before measuring.
+dist/Daykeep.app/Contents/MacOS/Daykeep 2> /dev/null & WARM=$!; sleep 3; kill $WARM; wait $WARM 2>/dev/null || true
 dist/Daykeep.app/Contents/MacOS/Daykeep 2> /dev/null & PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT
 sleep 14 # past the first ten seconds, when macOS does its own start-up work
