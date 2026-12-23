@@ -1,0 +1,6 @@
+{
+  "name": "daykeep-source",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Daykeep: a Keep-style daily task board"
+}
