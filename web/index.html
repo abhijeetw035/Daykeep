@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE calm, quick utility that feels like Google Keep
-   IDEA a board of sticky cards
+   IDEA a board of sticky checklist cards, one per working day
    PICTURE the live card grid itself; colour tells state at a glance
    COLOUR white ground like Keep by default, Keep's night tones behind a theme button; yellow accent, coral/butter/fog cards, white when done
    TYPE Figtree 400-700; LAYOUT top bar, sidebar, centred composer, auto-fill grid */
@@ -43,8 +43,8 @@ main{padding:20px max(2vw,12px) 96px}
 </style>
 <main id="main">
 <section class="comp" id="compbox">
-<div class="row"><input id="comp" placeholder="Add a card…" autocomplete="off" aria-label="Add a card">
-<button class="ib" data-act="newnote" title="New card"><i data-ic="boxc"></i></button></div>
+<div class="row"><input id="comp" placeholder="Add a task for today…" autocomplete="off" aria-label="Add a task for today">
+<button class="ib" data-act="newnote" title="New checklist card"><i data-ic="boxc"></i></button></div>
 </section>
 <div id="board"></div>
 </main>
@@ -52,7 +52,14 @@ main{padding:20px max(2vw,12px) 96px}
 .card{position:relative;border:1px solid var(--line);border-radius:10px;padding:14px 16px 6px;background:var(--bg);transition:box-shadow .15s,background-color .3s;cursor:default;outline-offset:0}
 .card:hover{box-shadow:var(--sh)}
 .card h3{margin:0 30px 8px 0;font-size:18px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.today{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--ink);color:var(--bg);vertical-align:3px}
 .bodyx{margin:0 0 8px;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:10;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.pv{list-style:none;margin:0;padding:0}.pv li{display:flex;gap:8px;align-items:flex-start;padding:2px 0;font-size:15px;overflow-wrap:anywhere}.pv .cb{margin-top:-1px}
+.pv .ptx{flex:1;padding-top:1px}
+.pv.dn li{color:var(--mut);text-decoration:line-through}.donec{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--ink) 15%,transparent);font-size:14px;color:var(--mut)}.donec svg{width:18px;height:18px}
+.more{font-size:13px;color:var(--mut);padding:2px 0 0 32px}.nada{font-size:15px;color:var(--mut);margin:0 0 6px}
+.cb{width:24px;height:24px;display:grid;place-items:center;color:var(--mut);flex:none;border-radius:4px}.cb:hover{color:var(--ink)}.cb svg{width:22px;height:22px}
+.iss{font-weight:600;color:inherit}
 .tools{display:flex;justify-content:flex-end;gap:0;opacity:0;transition:opacity .15s;margin:2px -10px 0}.card:hover .tools,.card:focus-within .tools{opacity:1}
 @media (hover:none){.tools{opacity:1}}
 </style>
@@ -61,7 +68,13 @@ main{padding:20px max(2vw,12px) 96px}
 .sheet{width:min(620px,100%);border-radius:10px;background:var(--bg);box-shadow:0 10px 36px rgba(0,0,0,.35);padding:14px 16px 8px;border:1px solid var(--line);transition:background-color .3s}
 @media(max-width:600px){#scrim{padding:0}.sheet{min-height:100%;border-radius:0}}
 .mhead{display:flex;align-items:center;gap:4px}.ttl{flex:1;border:0;background:none;font-size:22px;font-weight:500;outline:0;padding:6px 0}
+.sub{font-size:13px;color:var(--mut);margin:-2px 0 8px}
+.tl{list-style:none;margin:0;padding:0}.tr{display:flex;align-items:flex-start;gap:2px;border-radius:6px}
+.tr .cb{margin-top:8px}.tx{flex:1;padding-left:6px}.tx input{width:100%;border:0;background:none;font-size:16px;padding:8px 0;outline:0}.struck{text-decoration:line-through;color:var(--mut)}
+.tr .ib.sm{margin-top:2px}
+.addrow{display:flex;align-items:center;gap:10px;padding:2px 0 2px 22px;color:var(--mut)}.addrow input{flex:1;border:0;background:none;font-size:16px;padding:10px 0;outline:0;color:var(--ink)}
 #f-body{width:100%;border:0;background:none;resize:none;font-size:16px;padding:8px 0;outline:0;margin-top:4px}
+.dn summary{display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 0;color:var(--mut);font-size:15px;list-style:none;border-top:1px solid color-mix(in srgb,var(--ink) 15%,transparent)}.dn summary::-webkit-details-marker{display:none}.dn[open] summary svg{transform:rotate(180deg)}
 .mfoot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0 4px;margin-top:6px}
 .ph{margin:4px 0 2px;font-size:22px;font-weight:600}
 .brow{display:flex;flex-wrap:wrap;gap:8px}
@@ -89,33 +102,59 @@ document.querySelectorAll('[data-ic]').forEach(e=>e.outerHTML=ic(e.dataset.ic));
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const dk=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(k,n)=>{const d=pd(k);d.setDate(d.getDate()+n);return dk(d)};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmtDay=k=>{const d=pd(k);return d.getDate()+' '+MON[d.getMonth()]};
+const relDay=k=>{const t=dk();if(k===t)return'Today';if(k===addDays(t,1))return'Tomorrow';if(k===addDays(t,-1))return'Yesterday';return DOW[pd(k).getDay()]+' '+fmtDay(k)};
 
 /* ---------- state + storage ---------- */
-let notes=new Map(),panel=null;
-const fixNote=n=>({title:'',body:'',order:n.created||Date.now(),...n});
+let notes=new Map(),panel=null,ready=false,lastDay='';
+const fixNote=n=>({title:'',body:'',tasks:[],day:null,order:n.created||Date.now(),...n});
 try{const o=JSON.parse(localStorage.getItem('daykeep.v1')||'null');if(o){(o.notes||[]).forEach(n=>notes.set(n.id,fixNote(n)));}}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem('daykeep.v1',JSON.stringify({notes:[...notes.values()]}))}catch(e){}};
 function touch(id){const n=notes.get(id);if(n)n.updated=Date.now();saveLocal()}
 
+/* ---------- rules of the board ---------- */
+const tone=n=>!n.tasks.length?'plain':n.tasks.some(k=>!k.done)?'open':'done';
 function newNote(o={}){const n=fixNote({id:uid('n_'),created:Date.now(),...o});notes.set(n.id,n);touch(n.id);return n}
+function dayCard(k,create){for(const n of notes.values())if(n.day===k)return n;return create?newNote({title:fmtDay(k),day:k}):null}
+function addTask(n,text){text=text.trim();if(!text)return null;const now=Date.now(),k={id:uid('t_'),text,done:false,created:now,touched:now};n.tasks.push(k);touch(n.id);return k}
+
+/* ---------- daily automation ---------- */
+function daily(){lastDay=dk();dayCard(lastDay,true)}
+
+function tick(){if(dk()!==lastDay){daily();renderAll()}}
 
 /* ---------- rendering ---------- */
 const board=$('#board'),scrim=$('#scrim'),sheet=$('#sheet'),toasts=$('#toasts');
-function cardHTML(n){
+const linkify=t=>esc(t).replace(/#(\d+)/g,'<b class="iss">#$1</b>');
+function cardHTML(n){const open=n.tasks.filter(k=>!k.done),done=n.tasks.filter(k=>k.done),isT=n.day===dk();
   return `<article class="card" data-id="${n.id}" tabindex="0" aria-label="${esc(n.title||'Card')}">
-${n.title?`<h3>${esc(n.title)}</h3>`:''}
+${n.title||isT?`<h3>${esc(n.title)}${isT?'<span class="today">Today</span>':''}</h3>`:''}
 ${n.body?`<p class="bodyx">${esc(n.body)}</p>`:''}
-${!n.body?`<p class="nada">Empty card</p>`:''}
+${!n.tasks.length&&!n.body?`<p class="nada">${isT?'Nothing planned yet. Add a task above.':'Empty card'}</p>`:''}
+${open.length?`<ul class="pv">${open.slice(0,8).map(k=>`<li><button class="cb" data-act="tog" data-t="${k.id}" aria-label="Mark done">${ic('box')}</button><span class="ptx">${linkify(k.text)}</span></li>`).join('')}</ul>`:''}
+${open.length>8?`<div class="more">+${open.length-8} more</div>`:''}
+${done.length?`<div class="donec">${ic('chev')}${done.length} completed item${done.length>1?'s':''}</div><ul class="pv dn">${done.slice(0,open.length?2:4).map(k=>`<li><button class="cb" data-act="tog" data-t="${k.id}" aria-label="Mark not done">${ic('boxc')}</button><span class="ptx">${esc(k.text)}</span></li>`).join('')}</ul>`:''}
 <div class="tools"><button class="ib sm" data-act="trash" title="Delete">${ic('trash')}</button></div></article>`}
 const grid=l=>`<div class="grid">${l.map(cardHTML).join('')}</div>`;
 const empty=(m,i='bulb')=>`<div class="empty">${ic(i)}${esc(m)}</div>`;
 const visible=()=>[...notes.values()].sort((a,b)=>b.order-a.order);
 function renderAll(){const l=visible();board.innerHTML=l.length?grid(l):empty('Nothing here yet. Add your first card above.')}
+function refresh(){renderAll();if(panel)renderPanel()}
 
 /* ---------- panels ---------- */
-function noteHTML(n){
+const rowHTML=k=>`<li class="tr" data-t="${k.id}"><button class="cb" data-act="tog" aria-label="${k.done?'Mark not done':'Mark done'}">${ic(k.done?'boxc':'box')}</button><div class="tx"><input id="f-t-${k.id}" data-ti="${k.id}" value="${esc(k.text)}" class="${k.done?'struck':''}" autocomplete="off" aria-label="Task"></div><button class="ib sm" data-act="tdel" title="Delete">${ic('close')}</button></li>`;
+function noteHTML(n){const open=n.tasks.filter(k=>!k.done),done=n.tasks.filter(k=>k.done);
   return`<div class="mhead"><input id="f-title" data-f="title" class="ttl" placeholder="Title" value="${esc(n.title)}" autocomplete="off" aria-label="Title"></div>
+${n.day?`<div class="sub">${relDay(n.day)}</div>`:''}
+<ul class="tl">${open.map(k=>rowHTML(k)).join('')}</ul>
+<div class="addrow">${ic('add')}<input id="addin" placeholder="List item" autocomplete="off" aria-label="Add list item"></div>
 <textarea id="f-body" data-f="body" placeholder="Note" rows="${n.body?Math.min(12,n.body.split('\n').length+1):1}" aria-label="Note">${esc(n.body)}</textarea>
+${done.length?`<details class="dn"${panel.showDone?' open':''}><summary>${ic('chev')}${done.length} completed item${done.length>1?'s':''}</summary><ul class="tl">${done.map(k=>rowHTML(k)).join('')}</ul></details>`:''}
 <div class="mfoot"><span class="grow"></span><button class="ib" data-act="trash" title="Delete">${ic('trash')}</button><button class="btn" data-act="closepanel">Close</button></div>`}
 const PANELS={
   note:()=>noteHTML(notes.get(panel.id))};
@@ -124,8 +163,8 @@ function renderPanel(){if(!panel){scrim.hidden=true;return}if(panel.kind==='note
   scrim.hidden=false;sheet.className='sheet';sheet.innerHTML=PANELS[panel.kind]();
   const b=$('#f-body');if(b)grow(b);
   if(fid){const el=document.getElementById(fid);if(el&&sheet.contains(el)){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}}
-function openPanel(p){panel=p;renderPanel();if(p.kind==='note'){const n=notes.get(p.id);setTimeout(()=>(n&&!n.title?$('#f-title'):$('#f-body'))?.focus(),30)}}
-function closePanel(){if(panel&&panel.kind==='note'){const n=notes.get(panel.id);if(n&&!n.title.trim()&&!n.body.trim()){notes.delete(n.id);touch(n.id)}}panel=null;scrim.hidden=true;renderAll()}
+function openPanel(p){panel=p;renderPanel();if(p.kind==='note'){const n=notes.get(p.id);setTimeout(()=>(n&&!n.title&&!n.tasks.length?$('#f-title'):$('#addin'))?.focus(),30)}}
+function closePanel(){if(panel&&panel.kind==='note'){const n=notes.get(panel.id);if(n&&!n.title.trim()&&!n.body.trim()&&!n.tasks.length&&!n.day){notes.delete(n.id);touch(n.id)}}panel=null;scrim.hidden=true;renderAll()}
 const grow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 
 /* ---------- toasts ---------- */
@@ -134,8 +173,13 @@ function toast(msg,action){const el=document.createElement('div');el.className='
   toasts.append(el);while(toasts.children.length>4)toasts.firstChild.remove();setTimeout(()=>el.remove(),action?7000:4000)}
 
 /* ---------- actions ---------- */
+const getT=(nid,tid)=>{const n=notes.get(nid);return[n,n&&n.tasks.find(k=>k.id===tid)]};
+function toggle(nid,tid){const[n,k]=getT(nid,tid);if(!k)return;const before=tone(n);k.done=!k.done;k.doneAt=k.done?Date.now():null;k.touched=Date.now();touch(n.id);if(k.done&&before!=='done'&&tone(n)==='done')toast(`All done in ${n.title||'this card'}.`);refresh()}
+function delTask(nid,tid){const n=notes.get(nid);if(!n)return;const i=n.tasks.findIndex(k=>k.id===tid);if(i<0)return;const[k]=n.tasks.splice(i,1);touch(n.id);toast('Task deleted',{label:'Undo',fn:()=>{const m=notes.get(nid);if(m){m.tasks.splice(i,0,k);touch(nid);refresh()}}})}
 const H={
   trash:(a,nid)=>{const n=notes.get(nid);notes.delete(nid);touch(nid);if(panel&&panel.id===nid){panel=null;scrim.hidden=true}renderAll();toast('Card deleted',{label:'Undo',fn:()=>{notes.set(nid,n);touch(nid);renderAll()}})},
+  tog:(a,nid,tid)=>toggle(nid,tid),
+  tdel:(a,nid,tid)=>{delTask(nid,tid);refresh()},
   newnote:()=>{const n=newNote({order:Date.now()});openPanel({kind:'note',id:n.id})},
   closepanel:()=>closePanel(),
 };
@@ -143,20 +187,29 @@ const H={
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');
   if(!a){const c=e.target.closest('.card');if(c&&!e.target.closest('a'))openPanel({kind:'note',id:c.dataset.id});return}
-  const nid=a.dataset.n||a.closest('.card')?.dataset.id||(panel&&panel.id);
-  e.stopPropagation();const f=H[a.dataset.act];if(f)f(a,nid)});
+  const nid=a.dataset.n||a.closest('.card')?.dataset.id||(panel&&panel.id),tid=a.dataset.t||a.closest('[data-t]')?.dataset.t;
+  e.stopPropagation();const f=H[a.dataset.act];if(f)f(a,nid,tid,e)});
 scrim.addEventListener('mousedown',e=>{if(e.target===scrim)closePanel()});
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('.dn')&&panel)panel.showDone=e.target.open},true);
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.dataset.f&&panel){const n=notes.get(panel.id);if(!n)return;n[t.dataset.f]=t.value;touch(n.id);if(t.tagName==='TEXTAREA')grow(t)}});
+  if(t.dataset.f&&panel){const n=notes.get(panel.id);if(!n)return;n[t.dataset.f]=t.value;touch(n.id);if(t.tagName==='TEXTAREA')grow(t)}
+  else if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;k.text=t.value;k.touched=Date.now();touch(n.id)}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.ti&&panel){const[n,k]=getT(panel.id,t.dataset.ti);if(!k)return;if(!k.text.trim()){delTask(n.id,k.id);return}}});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.matches&&t.matches('input,textarea,select');
   if(e.key==='Escape'){if(panel)closePanel();else if(typing)t.blur();return}
-  if(t.id==='comp'&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;newNote({title:v});t.value='';renderAll();return}
+  if(t.id==='comp'&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;addTask(dayCard(dk(),true),v);t.value='';renderAll();return}
+  if(t.id==='addin'&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v||!panel)return;addTask(notes.get(panel.id),v);t.value='';renderPanel();renderAll();$('#addin')?.focus();return}
+  if(t.dataset&&t.dataset.ti&&e.key==='Enter'){e.preventDefault();$('#addin')?.focus();return}
+  if(t.dataset&&t.dataset.ti&&e.key==='Backspace'&&!t.value){e.preventDefault();const id=t.dataset.ti;delTask(panel.id,id);renderPanel();$('#addin')?.focus();return}
   if(t.classList&&t.classList.contains('card')&&e.key==='Enter'){openPanel({kind:'note',id:t.dataset.id});return}
   if(typing||e.metaKey||e.ctrlKey||e.altKey||panel)return;
   if(e.key==='n'){e.preventDefault();$('#comp').focus()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)tick()});
 
 /* ---------- start ---------- */
-renderAll();
+function start(){if(ready)return;ready=true;daily();renderAll();tick();setInterval(tick,15000)}
+start();
 }
 </script>
 </body>
