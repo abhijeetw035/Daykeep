@@ -1,43 +1,108 @@
+import AppKit
 import DaykeepDomain
 import DaykeepServices
-import Foundation
 import Observation
+import os
+import UniformTypeIdentifiers
 
 /// Creates everything and wires it together. Nothing else in the app builds a service.
 @MainActor @Observable final class AppContainer {
     private(set) var store: DaykeepStore?
     private(set) var failure: String?
-    @ObservationIgnored private(set) var repository: SQLiteRepository?
-    @ObservationIgnored private var backups: BackupService?
-    @ObservationIgnored private(set) var reminders: ReminderService?
     private(set) var notifications: any Notifying = NoNotifications()
-    /// Brings the main window forward.
+    private(set) var hotkeyTaken = false
+    private(set) var lastBackup: Date?
+    let navigator = Navigator()
+    @ObservationIgnored private static let log = Logger(subsystem: "com.daykeep.app", category: "launch")
+    /// When macOS started this process.
+    @ObservationIgnored private static let launched = NSRunningApplication.current.launchDate ?? Date()
+    /// Brings the main window forward, opening it if it was closed.
     @ObservationIgnored var showWindow: () -> Void = {}
+    @ObservationIgnored private(set) var reminders: ReminderService?
+    @ObservationIgnored private var repository: SQLiteRepository?
+    @ObservationIgnored private var backups: BackupService?
+    @ObservationIgnored private var statusItem: StatusItemController?
+    @ObservationIgnored private var panel: QuickAddPanel?
+    @ObservationIgnored private lazy var hotkey = HotkeyService { [weak self] in self?.quickAdd() }
 
     func open(_ paths: AppPaths = .standard) async {
         guard store == nil, failure == nil else { return }
         do {
-            let (repository, events) = try await DataStore.open(paths)
-            let store = DaykeepStore(repository: repository)
-            self.repository = repository; backups = BackupService(folder: paths.backups)
-            // Notifications need an app bundle; `swift run` has none.
-            if Bundle.main.bundleIdentifier != nil {
-                let center = UserNotificationsAdapter()
-                center.onAction = { [weak self] id, action in
-                    if action == .open { self?.showWindow() } else { Task { await self?.reminders?.handle(id, action) } }
-                }
-                notifications = center
-            }
+            let (repository, events) = try await DataStore.open(paths), store = DaykeepStore(repository: repository)
+            self.repository = repository
+            let backups = BackupService(folder: paths.backups)
+            self.backups = backups; lastBackup = backups.lastBackup
+            connectNotifications()
             let reminders = ReminderService(store: store, center: notifications)
             self.reminders = reminders
             store.start(); await store.settled()
             await reminders.catchUp()
             self.store = store
+            Self.log.notice("Ready \(Int(Date().timeIntervalSince(Self.launched) * 1000), privacy: .public) ms after launch")
+            statusItem = StatusItemController(container: self)
+            applySettings()
             if let e = events.last { store.notice = Notice(text: Self.describe(e), canUndo: false) }
         } catch { failure = DaykeepStore.explain(error) }
     }
 
-    func backUp() async { if let repository, let store { _ = try? await backups?.backUp(repository, today: store.today) } }
+    private func connectNotifications() {
+        // `swift run` has no app bundle, which macOS notifications need. A run on test data must not touch the real queue.
+        guard Bundle.main.bundleIdentifier != nil, !AppPaths.isOverridden else { return }
+        let center = UserNotificationsAdapter()
+        center.onAction = { [weak self] id, action in
+            if action == .open { self?.showWindow() } else { Task { await self?.reminders?.handle(id, action) } }
+        }
+        notifications = center
+    }
+
+    /// Applies the settings that reach outside the views, now and whenever they change.
+    private func applySettings() {
+        guard let store else { return }
+        let (theme, key) = withObservationTracking { (store.settings.theme, store.settings.quickAdd) } onChange: { [weak self] in Task { @MainActor in self?.applySettings() } }
+        NSApp.appearance = theme == .system ? nil : NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
+        hotkeyTaken = !hotkey.register(key)
+    }
+
+    func quickAdd() {
+        guard let store else { return }
+        if panel == nil { panel = QuickAddPanel(store: store) }
+        panel?.toggle()
+    }
+
+    // MARK: Data
+
+    func backUp(tell: Bool = false) async {
+        guard let repository, let store, let backups else { return }
+        await store.settled()
+        do {
+            try await backups.backUp(repository, today: store.today)
+            lastBackup = backups.lastBackup
+            if tell { store.notice = Notice(text: "Backed up", canUndo: false) }
+        } catch { store.notice = Notice(text: "The backup didn’t work. \(DaykeepStore.explain(error))", canUndo: false) }
+    }
+
+    func showBackups() { if let backups { try? FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true); NSWorkspace.shared.open(backups.folder) } }
+
+    func importFile() {
+        let p = NSOpenPanel(); p.allowedContentTypes = [.json]; p.message = "Choose a Daykeep export or a version 1 backup"
+        guard p.runModal() == .OK, let url = p.url, let store else { return }
+        do { store.importData(try Data(contentsOf: url)); showWindow() } catch { store.notice = Notice(text: DaykeepStore.explain(error), canUndo: false) }
+    }
+
+    func exportFile() {
+        guard let store else { return }
+        let p = NSSavePanel(); p.allowedContentTypes = [.json]; p.nameFieldStringValue = "Daykeep \(store.today).json"
+        guard p.runModal() == .OK, let url = p.url else { return }
+        Task { do { try await store.exportData().write(to: url, options: .atomic); store.notice = Notice(text: "Exported", canUndo: false) } catch { store.notice = Notice(text: DaykeepStore.explain(error), canUndo: false) } }
+    }
+
+    /// The day may have changed, or the Mac may have been asleep.
+    func timeChanged() async {
+        store?.start()
+        await backUp()
+        try? await Task.sleep(for: .seconds(5)) // after waking, macOS first shows what it had queued
+        await reminders?.catchUp()
+    }
 
     /// Finishes every save before the app goes away.
     func shutDown() async {

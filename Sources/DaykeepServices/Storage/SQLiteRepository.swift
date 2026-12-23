@@ -96,7 +96,7 @@ public actor SQLiteRepository: TaskRepository {
     public func rules() throws -> [Rule] { try db.query("SELECT json FROM rules ORDER BY rowid") { try decoder.decode(Rule.self, from: $0.data(0)) } }
     public func value(_ key: String) throws -> Data? { try db.query("SELECT value FROM kv WHERE key = ?", [.text(key)]) { $0.data(0) }.first }
 
-    func everything() throws -> Archive {
+    public func everything() throws -> Archive {
         let cards = try load("1")
         return Archive(cards: cards.map(\.card), tasks: cards.flatMap(\.tasks), labels: try labels(), rules: try rules(), settings: try value("settings"))
     }

@@ -18,6 +18,10 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var summaryDays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
     /// "#1771" becomes a link to this address plus the number.
     public var issueBase = ""
+    /// Opens quick add from any app. `nil` turns it off.
+    public var quickAdd: Hotkey? = .quickAdd
+
+    private enum CodingKeys: String, CodingKey { case theme, weekStart, autoPriority, keywords, escalate, archiveAfterDays, notifications, morningOn, morningAt, eveningOn, eveningAt, summaryDays, issueBase, quickAdd }
 
     public init() {}
 
@@ -28,6 +32,15 @@ public struct AppSettings: Equatable, Codable, Sendable {
         read(.theme, &theme); read(.weekStart, &weekStart); read(.autoPriority, &autoPriority); read(.keywords, &keywords); read(.escalate, &escalate)
         read(.archiveAfterDays, &archiveAfterDays); read(.notifications, &notifications); read(.morningOn, &morningOn); read(.morningAt, &morningAt)
         read(.eveningOn, &eveningOn); read(.eveningAt, &eveningAt); read(.summaryDays, &summaryDays); read(.issueBase, &issueBase)
+        if c.contains(.quickAdd) { quickAdd = try? c.decode(Hotkey.self, forKey: .quickAdd) }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(theme, forKey: .theme); try c.encode(weekStart, forKey: .weekStart); try c.encode(autoPriority, forKey: .autoPriority); try c.encode(keywords, forKey: .keywords); try c.encode(escalate, forKey: .escalate)
+        try c.encode(archiveAfterDays, forKey: .archiveAfterDays); try c.encode(notifications, forKey: .notifications); try c.encode(morningOn, forKey: .morningOn); try c.encode(morningAt, forKey: .morningAt)
+        try c.encode(eveningOn, forKey: .eveningOn); try c.encode(eveningAt, forKey: .eveningAt); try c.encode(summaryDays, forKey: .summaryDays); try c.encode(issueBase, forKey: .issueBase)
+        try c.encode(quickAdd, forKey: .quickAdd) // written even when nil, so "off" isn't read as "missing"
     }
 
     public var priorityEngine: PriorityEngine { PriorityEngine(keywords: keywords, enabled: autoPriority) }

@@ -72,9 +72,10 @@ public struct Notice: Equatable, Sendable {
     public func settled() async { await queue?.value }
 
     /// A user action that can be undone. Returning no changes does nothing.
-    func act(_ name: String, notice text: String? = nil, _ make: @escaping @MainActor () async throws -> [Change]) {
+    func act(_ name: String, notice text: String? = nil, tidies: Bool = true, _ make: @escaping @MainActor () async throws -> [Change]) {
         enqueue { [self] in
-            let changes = try await tidy(try await make())
+            var changes = try await make()
+            if tidies { changes = try await tidy(changes) }
             guard !changes.isEmpty else { return }
             undoStack.append(Step(name: name, changes: try await repository.apply(changes)))
             if undoStack.count > 100 { undoStack.removeFirst() }
@@ -83,6 +84,8 @@ public struct Notice: Equatable, Sendable {
             try await reload()
         }
     }
+
+    public var openToday: Int { board.filter { $0.card.day == today }.reduce(0) { $0 + $1.open.count } }
 
     public var undoName: String? { undoStack.last?.name }
     public var redoName: String? { redoStack.last?.name }

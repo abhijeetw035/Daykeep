@@ -28,13 +28,16 @@ struct HintChips: View {
 struct AddField: View {
     let prompt: String
     var showsHints = true
+    /// The cursor jumps here whenever this changes.
+    var focusTrigger = 0
     let add: (String) -> Void
     @State private var text = ""
+    @FocusState private var focused: Bool
     @Environment(DaykeepStore.self) private var store
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(prompt, text: $text).textFieldStyle(.plain).onSubmit {
+            TextField(prompt, text: $text).textFieldStyle(.plain).focused($focused).onChange(of: focusTrigger) { focused = true }.onSubmit {
                 guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                 add(text); text = ""
             }

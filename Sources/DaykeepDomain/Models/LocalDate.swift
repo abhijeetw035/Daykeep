@@ -85,6 +85,7 @@ public enum Weekday: Int, Codable, CaseIterable, Sendable, Comparable {
     case sunday, monday, tuesday, wednesday, thursday, friday, saturday
     public var isWeekend: Bool { self == .saturday || self == .sunday }
     public var short: String { ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][rawValue] }
+    public var long: String { ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][rawValue] }
     public static func < (a: Weekday, b: Weekday) -> Bool { a.rawValue < b.rawValue }
 }
 
