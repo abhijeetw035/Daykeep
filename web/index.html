@@ -181,7 +181,7 @@ const RANK={low:1,mid:2,high:3},DAYMS=864e5;
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9#\s]/g,' ').replace(/\s+/g,' ').trim();
 
 /* ---------- state + storage ---------- */
-const DEF={id:'meta',rules:[],history:{},dismissed:[],labels:[],settings:{archiveDays:3,escalate:true,autoPri:true,notify:true}};
+const DEF={id:'meta',rules:[],history:{},dismissed:[],labels:[],lastWeekly:'',lastMorning:'',lastEvening:'',settings:{archiveDays:3,escalate:true,autoPri:true,notify:true,morningOn:true,morningAt:'09:30',eveningOn:true,eveningAt:'18:30'}};
 const fixMeta=m=>({...DEF,...m,id:'meta',settings:{...DEF.settings,...(m.settings||{})},rules:m.rules||[],labels:m.labels||[],history:m.history||{},dismissed:m.dismissed||[]});
 let weekOff=0;
 let notes=new Map(),meta=fixMeta({}),view='notes',query='',panel=null,popCtx=null,ready=false,lastDay='',suggest=null;
@@ -257,7 +257,14 @@ function daily(){
   for(const n of [...notes.values()]){if(syncTone(n))touch(n.id);
     if(ad>0&&!n.archived&&!n.trashed&&!n.pinned&&n.doneAt&&n.day!==t&&now-n.doneAt>ad*DAYMS){n.archived=true;touch(n.id)}
     if(n.trashed&&now-(n.trashedAt||now)>7*DAYMS){notes.delete(n.id);touch(n.id)}}
-  for(const [key,arr] of Object.entries(meta.history)){const f=arr.filter(x=>x>=addDays(t,-35));if(f.length)meta.history[key]=f;else delete meta.history[key]}}
+  for(const [key,arr] of Object.entries(meta.history)){const f=arr.filter(x=>x>=addDays(t,-35));if(f.length)meta.history[key]=f;else delete meta.history[key]}
+  weekly()}
+function weekly(){const t=dk(),dow=pd(t).getDay();if(dow>0&&dow<5)return;const wk=weekKey(t);if(meta.lastWeekly===wk)return;
+  const start=pd(wk).getTime(),end=start+7*DAYMS,by={high:0,mid:0,low:0},names=[];let done=0,carried=0;
+  for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks){if(k.done&&k.doneAt>=start&&k.doneAt<end){done++;by[k.pri||'mid']++;if(names.length<6&&!k.ruleId)names.push(k.text)}else if(!k.done&&k.carriedFrom)carried++}}
+  if(!done&&!carried)return;const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];const fri=addDays(wk,4);
+  newNote({title:'Week of '+pd(wk).getDate()+'–'+fmtDay(fri),kind:'summary',body:[`Finished: ${done} task${done===1?'':'s'}`,`Still carrying over: ${carried}`,done?`Busiest priority: ${top[0]} (${top[1]} done)`:'',names.length?'\nHighlights:\n'+names.map(x=>'• '+x).join('\n'):''].filter(Boolean).join('\n')});
+  meta.lastWeekly=wk;touch('meta')}
 
 /* ---------- reminders + notifications ---------- */
 let AC=null;
@@ -270,8 +277,16 @@ const notifOn=()=>webPerm()==='granted';
 function notify(k,n){if(!meta.settings.notify)return;
   chime();flashTitle(k.text);remToast(k,n);
   try{if(webPerm()==='granted')new Notification('Daykeep reminder',{body:k.text})}catch(e){}}
+function moveAllTomorrow(){const c=dayCard(dk(),false);if(!c)return 0;const ids=c.tasks.filter(k=>!k.done&&!k.ruleId).map(k=>k.id);ids.forEach(id=>moveTo(c.id,id,addDays(dk(),1)));if(ids.length)toast(`Moved ${ids.length} task${ids.length>1?'s':''} to tomorrow`);refresh();return ids.length}
+function sendDigest(kind,title,body){if(!meta.settings.notify)return;
+  chime();flashTitle(body);toast(title+': '+body,kind==='evening'?{label:'Move to tomorrow',fn:moveAllTomorrow}:null);try{if(webPerm()==='granted')new Notification(title,{body})}catch(e){}}
+function digest(){const s=meta.settings,now=new Date(),t=dk(),dw=now.getDay();if(dw===0||dw===6)return;const mins=now.getHours()*60+now.getMinutes(),toM=x=>{const[h,m]=(x||'0:0').split(':').map(Number);return h*60+m};
+  if(s.morningOn&&meta.lastMorning!==t&&mins>=toM(s.morningAt)&&mins<toM(s.morningAt)+180){meta.lastMorning=t;touch('meta');const c=dayCard(t,false),open=c?c.tasks.filter(k=>!k.done):[],hi=open.filter(k=>k.pri==='high').length,top=focusList()[0];
+    sendDigest('morning','Good morning',open.length?`Today: ${open.length} task${open.length>1?'s':''}${hi?`, ${hi} high`:''}.${top?' Top: '+top.k.text:''}`:'Nothing planned yet. Add your first task for today.')}
+  if(s.eveningOn&&meta.lastEvening!==t&&mins>=toM(s.eveningAt)&&mins<toM(s.eveningAt)+240){meta.lastEvening=t;touch('meta');const c=dayCard(t,false),left=c?c.tasks.filter(k=>!k.done&&!k.ruleId):[];
+    if(left.length)sendDigest('evening','End of day',`${left.length} task${left.length>1?'s':''} left today. Move ${left.length>1?'them':'it'} to tomorrow?`)}}
 function tick(){
-  if(dk()!==lastDay){daily();renderAll()}const now=Date.now();let fired=0;
+  if(dk()!==lastDay){daily();renderAll()}digest();const now=Date.now();let fired=0;
   for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks){if(k.done||!k.remindAt||k.notified||k.remindAt>now)continue;k.notified=true;touch(n.id);if(now-k.remindAt<12*36e5){notify(k,n);fired++}}}
   if(fired)refresh()}
 function upcoming(lim){const r=[];for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks)if(!k.done&&k.remindAt&&k.remindAt>Date.now())r.push({n,k})}return r.sort((a,b)=>a.k.remindAt-b.k.remindAt).slice(0,lim)}
@@ -370,11 +385,11 @@ ${n.day?`<div class="sub">${relDay(n.day)}${n.day<dk()?' · unfinished tasks hav
 ${done.length?`<details class="dn"${panel.showDone?' open':''}><summary>${ic('chev')}${done.length} completed item${done.length>1?'s':''}</summary><ul class="tl">${done.map(k=>rowHTML(n,k)).join('')}</ul></details>`:''}
 <div class="mfoot">${tn!=='plain'?`<span class="chip">${tn}</span>`:''}${(n.labels||[]).map(lchip).join('')}<span class="grow"></span><button class="ib" data-act="color" data-pop title="Card colour">${ic('palette')}</button><button class="ib" data-act="labels" data-pop title="Labels">${ic('label')}</button><button class="ib" data-act="archive" title="${n.archived?'Unarchive':'Archive'}">${ic('archive')}</button><button class="ib" data-act="trash" title="Delete">${ic('trash')}</button><button class="btn" data-act="closepanel">Close</button></div>`}
 function standupText(){const t=dk();let prev=addDays(t,-1);for(let i=1;i<=5;i++){const k=addDays(t,-i),d=pd(k).getDay();if(d>0&&d<6){prev=k;break}}
-  const y=[],td=[],b=[];for(const n of notes.values()){if(n.trashed)continue;for(const k of n.tasks){const dd=k.doneAt?dk(new Date(k.doneAt)):'';
+  const y=[],td=[],b=[];for(const n of notes.values()){if(n.trashed||n.kind==='summary')continue;for(const k of n.tasks){const dd=k.doneAt?dk(new Date(k.doneAt)):'';
     if(k.done&&dd>=prev&&dd<t)y.push(k.text);else if(k.done&&dd===t)td.push(k.text+' (done)');else if(!k.done&&(k.blocker&&!n.archived))b.push(k.text);else if(!k.done&&(n.day===t||(!n.day&&!n.archived&&k.pri==='high')))td.push(k.text)}}
   const sec=(h,a,e)=>h+'\n'+(a.length?a.map(x=>'• '+x).join('\n'):'• '+e);
   return[sec('Yesterday',y,'Nothing ticked off'),sec('Today',td,'Planning the day'),sec('Blockers',b,'None')].join('\n\n')}
-function focusList(){const t=dk(),now=Date.now(),o=[];for(const n of notes.values()){if(n.trashed||n.archived||(n.day&&n.day>t))continue;for(const k of n.tasks){if(k.done)continue;let s=RANK[k.pri||'mid']*10+Math.min((now-k.created)/DAYMS,10)*1.5;if(k.remindAt&&k.remindAt-now<2*36e5)s+=8;if(k.blocker)s-=15;if(n.day===t)s+=3;o.push({n,k,s})}}return o.sort((a,b)=>b.s-a.s).slice(0,3)}
+function focusList(){const t=dk(),now=Date.now(),o=[];for(const n of notes.values()){if(n.trashed||n.archived||n.kind==='summary'||(n.day&&n.day>t))continue;for(const k of n.tasks){if(k.done)continue;let s=RANK[k.pri||'mid']*10+Math.min((now-k.created)/DAYMS,10)*1.5;if(k.remindAt&&k.remindAt-now<2*36e5)s+=8;if(k.blocker)s-=15;if(n.day===t)s+=3;o.push({n,k,s})}}return o.sort((a,b)=>b.s-a.s).slice(0,3)}
 const PANELS={
   note:()=>noteHTML(notes.get(panel.id)),
   standup:()=>{if(panel.text==null)panel.text=standupText();return`<h2 class="ph">Standup</h2><p class="mut">Built from what you ticked off since the last workday, today’s open tasks and anything flagged as a blocker. Edit freely before copying.</p><textarea class="big" id="sutx" rows="12" aria-label="Standup text">${esc(panel.text)}</textarea><div class="mfoot"><span class="mut" style="margin:0">${esc(panel.status||'')}</span><span class="grow"></span><button class="btn" data-act="suregen">Rebuild</button><button class="btn pri" data-act="copy">Copy</button></div>`},
