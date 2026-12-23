@@ -2,7 +2,7 @@ import DaykeepDomain
 import DaykeepServices
 import SwiftUI
 
-enum Page: Hashable { case board, archive, trash }
+enum Page: Hashable { case board, reminders, repeating, archive, trash }
 
 struct RootView: View {
     @Environment(DaykeepStore.self) private var store
@@ -15,6 +15,8 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: $page) {
                 Label("Board", systemImage: "lightbulb").tag(Page.board)
+                Label("Reminders", systemImage: "bell").tag(Page.reminders)
+                Label("Repeating", systemImage: "repeat").tag(Page.repeating)
                 Section { Label("Archive", systemImage: "archivebox").tag(Page.archive); Label("Trash", systemImage: "trash").tag(Page.trash) }
             }.navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 300)
         } detail: {
@@ -33,6 +35,8 @@ struct RootView: View {
         else {
             switch page ?? .board {
             case .board: BoardView(open: open)
+            case .reminders: RemindersView(open: open)
+            case .repeating: RepeatingView()
             case .archive: CardListView(source: .archive, open: open)
             case .trash: CardListView(source: .trash, open: open)
             }

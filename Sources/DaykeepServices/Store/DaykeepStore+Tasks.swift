@@ -10,7 +10,11 @@ extension DaykeepStore {
     public func add(_ raw: String, on day: LocalDate? = nil, to card: UUID? = nil, labelIDs: [UUID] = []) {
         let input = parse(raw)
         guard !input.text.isEmpty else { return }
-        act("Add Task") { [self] in try await adding(input, on: day, to: card, labelIDs: labelIDs) }
+        act("Add Task") { [self] in
+            let changes = try await adding(input, on: day, to: card, labelIDs: labelIDs)
+            if case .saveTask(let t)? = changes.last { enqueue { [self] in try await suggestRepeat(for: t) } }
+            return changes
+        }
     }
 
     func adding(_ p: ParsedInput, on day: LocalDate?, to cardID: UUID?, labelIDs: [UUID]) async throws -> [Change] {
@@ -20,6 +24,7 @@ extension DaykeepStore {
             if let made { changes.append(.saveLabel(made)) }
             if !ids.contains(id) { ids.append(id) }
         }
+        if let f = p.frequency { return changes + (try await addingRepeat(p, f, labelIDs: ids)) }
         let given = try await cardID.asyncFlatMap { try await repository.card($0)?.card }, shown = given?.day ?? day ?? today
         var target: Card
         if let given, p.due == nil || p.due == given.day { target = given } else { target = try await dayCard(p.due ?? shown) }
@@ -72,6 +77,7 @@ extension DaykeepStore {
     }
 
     public func move(_ ids: [UUID], to day: LocalDate) {
+        guard !ids.isEmpty else { return }
         let text = "\(ids.count == 1 ? "Moved" : "\(ids.count) tasks moved") to \(DayFormat.relative(day, today: today))"
         act("Move Task", notice: text) { [self] in
             var target = try await dayCard(day), changes: [Change] = []

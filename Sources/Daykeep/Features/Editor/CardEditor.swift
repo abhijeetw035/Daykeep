@@ -75,6 +75,7 @@ struct TaskRow: View {
     @Environment(DaykeepStore.self) private var store
     @State private var text = ""
     @FocusState private var focused: Bool
+    @State private var picking = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -93,12 +94,16 @@ struct TaskRow: View {
             Menu("More", systemImage: "ellipsis") {
                 if !task.done {
                     Button(task.blocker ? "Not a Blocker" : "Mark as Blocker") { store.setBlocker(task.id, !task.blocker) }
+                    Button(task.remindAt == nil ? "Remind Me…" : "Change Reminder…") { picking = true }
+                    RepeatMenu(task: task, day: day ?? store.today)
+                    Divider()
                     Button("Move to Today") { store.move([task.id], to: store.today) }.disabled(day == store.today)
                     Button("Move to Tomorrow") { store.move([task.id], to: store.today.adding(days: 1)) }
                     Divider()
                 }
                 Button("Delete", role: .destructive) { store.deleteTask(task.id) }
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).labelStyle(.iconOnly).fixedSize()
+                .popover(isPresented: $picking) { ReminderPicker(task: task, day: day) { picking = false } }
         }
         .padding(.leading, task.parentID == nil ? 0 : 20).padding(.vertical, 3)
         .onChange(of: task.text, initial: true) { if !focused { text = task.text } }

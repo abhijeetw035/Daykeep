@@ -68,7 +68,7 @@ public struct BoardSections: Equatable, Sendable {
             else if c.card.day == day { today.append(c) }
             else if let d = c.card.day, d > day { upcoming.append(c) }
             // What is unfinished on an earlier day shows in the Backlog instead.
-            else if c.card.day == nil || c.open.isEmpty { others.append(c) }
+            else if c.card.day == nil || c.onlyMissedRepeatsOpen { others.append(c) }
         }
         upcoming.sort { $0.card.day! < $1.card.day! }
     }

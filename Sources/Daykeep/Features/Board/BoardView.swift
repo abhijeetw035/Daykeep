@@ -37,6 +37,7 @@ struct BoardView: View {
         ScrollView {
             VStack(spacing: 14) {
                 composer
+                if let s = store.suggestion { SuggestionBanner(suggestion: s) }
                 if !s.pinned.isEmpty { SectionTitle(text: "Pinned"); CardGrid(cards: s.pinned, open: open) }
                 if !s.today.isEmpty { CardGrid(cards: s.today, open: open) }
                 else if store.isReady { ContentUnavailableView("Nothing planned for today", systemImage: "sun.max", description: Text("Add your first task above.")).frame(height: 170) }

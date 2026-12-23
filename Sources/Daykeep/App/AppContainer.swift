@@ -9,6 +9,10 @@ import Observation
     private(set) var failure: String?
     @ObservationIgnored private(set) var repository: SQLiteRepository?
     @ObservationIgnored private var backups: BackupService?
+    @ObservationIgnored private(set) var reminders: ReminderService?
+    private(set) var notifications: any Notifying = NoNotifications()
+    /// Brings the main window forward.
+    @ObservationIgnored var showWindow: () -> Void = {}
 
     func open(_ paths: AppPaths = .standard) async {
         guard store == nil, failure == nil else { return }
@@ -16,7 +20,18 @@ import Observation
             let (repository, events) = try await DataStore.open(paths)
             let store = DaykeepStore(repository: repository)
             self.repository = repository; backups = BackupService(folder: paths.backups)
+            // Notifications need an app bundle; `swift run` has none.
+            if Bundle.main.bundleIdentifier != nil {
+                let center = UserNotificationsAdapter()
+                center.onAction = { [weak self] id, action in
+                    if action == .open { self?.showWindow() } else { Task { await self?.reminders?.handle(id, action) } }
+                }
+                notifications = center
+            }
+            let reminders = ReminderService(store: store, center: notifications)
+            self.reminders = reminders
             store.start(); await store.settled()
+            await reminders.catchUp()
             self.store = store
             if let e = events.last { store.notice = Notice(text: Self.describe(e), canUndo: false) }
         } catch { failure = DaykeepStore.explain(error) }

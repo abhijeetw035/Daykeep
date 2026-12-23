@@ -164,5 +164,7 @@ public struct CardWithTasks: Identifiable, Equatable, Codable, Sendable {
     public init(_ card: Card, _ tasks: [TaskItem]) { self.card = card; self.tasks = tasks }
     public var open: [TaskItem] { tasks.filter { !$0.done } }
     public var done: [TaskItem] { tasks.filter(\.done).sorted { $0.doneAt! > $1.doneAt! } }
+    /// A missed repeat is just missed, so it doesn't keep an old card around.
+    public var onlyMissedRepeatsOpen: Bool { open.allSatisfy { $0.ruleID != nil } }
     public var tone: CardTone { CardTone(tasks) }
 }
