@@ -266,6 +266,26 @@ function ntfy(o, force) {
   } catch (e) {}
 }
 
+/* ---------------- backups ---------------- */
+const bdir = () => path.join(app.getPath('documents'), 'Daykeep Backups');
+let lastBackup = '';
+function backup() {
+  try {
+    const ids = Object.keys(docs);
+    if (!ids.length) return { ok: false, reason: 'nothing to back up yet' };
+    const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // one file per week, named by its Monday
+    const dir = bdir(); fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `daykeep-week-of-${mon.getFullYear()}-${p2(mon.getMonth() + 1)}-${p2(mon.getDate())}.json`);
+    const notes = ids.filter((k) => k !== 'meta').map((k) => docs[k]);
+    fs.writeFileSync(file, JSON.stringify({ app: 'daykeep', v: 1, saved: d.toISOString(), notes, meta: docs.meta || null }, null, 1));
+    lastBackup = d.toLocaleString();
+    const files = fs.readdirSync(dir).filter((x) => /^daykeep-week-of-\d{4}-\d\d-\d\d\.json$/.test(x)).sort();
+    files.slice(0, Math.max(0, files.length - 8)).forEach((x) => { try { fs.unlinkSync(path.join(dir, x)); } catch (e) {} });
+    return { ok: true, file };
+  } catch (e) { return { ok: false, reason: e.message }; }
+}
+
 /* ---------------- IPC ---------------- */
 ipcMain.on('daykeep:show', showWindow);
 ipcMain.on('daykeep:status', (_e, { open, next }) => {
@@ -282,13 +302,17 @@ ipcMain.handle('daykeep:info', async () => {
     boardQr: lan && cfg.phoneOn ? await QRCode.toDataURL(lan, { margin: 1, width: 300 }) : '',
     ntfyTopic: cfg.ntfyTopic, ntfyOn: !!cfg.ntfyOn,
     ntfyQr: await QRCode.toDataURL('https://ntfy.sh/' + cfg.ntfyTopic, { margin: 1, width: 220 }),
-    shortcut: cfg.shortcut,
+    shortcut: cfg.shortcut, backupDir: bdir(), lastBackup, login: app.getLoginItemSettings().openAtLogin,
   };
 });
 ipcMain.handle('daykeep:set-ntfy', (_e, on) => { cfg.ntfyOn = !!on; saveCfg(); refreshTray(); return cfg.ntfyOn; });
 ipcMain.handle('daykeep:set-phone', (_e, on) => setPhone(on));
 ipcMain.handle('daykeep:ntfy-test', () => { ntfy({ kind: 'test', title: 'Daykeep', body: 'Test: phone notifications work' }, true); return true; });
 ipcMain.handle('daykeep:set-shortcut', (_e, acc) => regShortcut(String(acc || '')));
+ipcMain.handle('daykeep:backup-now', () => backup());
+ipcMain.on('daykeep:show-backups', () => { try { fs.mkdirSync(bdir(), { recursive: true }); } catch (e) {} shell.openPath(bdir()); });
+ipcMain.handle('daykeep:login-get', () => app.getLoginItemSettings().openAtLogin);
+ipcMain.on('daykeep:login-set', (_e, on) => app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: true }));
 ipcMain.on('quick:add', (_e, text) => { if (text) toRenderer({ act: 'quickadd', text: String(text).slice(0, 500) }); hideQuick(); });
 ipcMain.on('quick:close', hideQuick);
 
@@ -303,8 +327,10 @@ if (!app.requestSingleInstanceLock()) {
     loadCfg(); loadData(); startServer();
     createWindow(); createTray(); createQuick();
     regShortcut(cfg.shortcut);
+    setTimeout(backup, 60 * 1000);
+    setInterval(backup, 60 * 60 * 1000);
     app.on('activate', showWindow);
   });
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => { quitting = true; try { backup(); } catch (e) {} });
   app.on('will-quit', () => globalShortcut.unregisterAll());
 }
