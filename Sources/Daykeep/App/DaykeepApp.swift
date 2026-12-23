@@ -5,6 +5,12 @@ import SwiftUI
 @main struct DaykeepApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
+    init() {
+        // macOS keeps a picture of the window, about 15 MB, to show while relaunching. Daykeep opens
+        // faster than that helps, and its size and position are remembered separately.
+        UserDefaults.standard.register(defaults: ["ApplePersistence": false])
+    }
+
     var body: some Scene {
         Window("Daykeep", id: "main") { MainWindow().environment(delegate.container).environment(delegate.container.navigator) }
             .windowStyle(.hiddenTitleBar).defaultSize(width: 1180, height: 800)
@@ -16,13 +22,25 @@ import SwiftUI
 struct MainWindow: View {
     @Environment(AppContainer.self) private var container
     @Environment(\.openWindow) private var openWindow
+    @State private var closed = false
 
     var body: some View {
         Group {
-            if let store = container.store { RootView().environment(store) }
+            // SwiftUI keeps a closed window's views in memory, so they are dropped here.
+            if closed { Color.clear }
+            else if let store = container.store { RootView().environment(store) }
             else if let failure = container.failure { ContentUnavailableView("Daykeep couldn’t open your data", systemImage: "externaldrive.badge.xmark", description: Text(failure)).padding(40) }
             else { ProgressView().frame(minWidth: 620, minHeight: 440) }
-        }.onAppear { container.showWindow = { [openWindow] in openWindow(id: "main"); NSApp.activate() } }
+        }
+        .onAppear { container.showWindow = { [openWindow] in openWindow(id: "main"); NSApp.activate() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+            if Self.isMain(note.object) { closed = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { if Self.isMain($0.object) { closed = false } }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { if Self.isMain($0.object), ($0.object as? NSWindow)?.isVisible == true { closed = false } }
+    }
+
+    private static func isMain(_ window: Any?) -> Bool { (window as? NSWindow)?.identifier?.rawValue.hasPrefix("main") == true
     }
 }
 

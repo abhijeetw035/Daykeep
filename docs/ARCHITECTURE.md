@@ -1,0 +1,54 @@
+# How Daykeep is built
+
+A Swift package with three targets. Dependencies point inward only, and the compiler enforces it.
+
+```
+Daykeep            SwiftUI views, menus, menu bar item, quick add panel, AppContainer
+   ↓
+DaykeepServices    DaykeepStore, SQLite storage, reminders, backups, v1 import, global shortcut
+   ↓
+DaykeepDomain      Models, typing parser, priority, repeats, backlog, standup, focus, summaries
+```
+
+`DaykeepDomain` may import `Foundation` only. `scripts/test.sh` fails if it imports anything else.
+
+## What happens when you tick a task
+
+1. The view calls `store.toggle(id)`. Views only talk to `DaykeepStore`.
+2. The store adds the action to a queue, so actions run in order and each sees what the last one saved.
+3. The action reads the task, changes it through a method such as `complete(at:)`, and returns a list of `Change`s.
+4. `SQLiteRepository.apply` saves the list in one transaction and returns the changes that undo it. Those go on the undo stack.
+5. The store reloads what is on screen. Only properties that differ are assigned, so SwiftUI redraws only those views.
+6. `ReminderService` updates the notifications waiting in macOS.
+
+## Rules worth knowing
+
+- **Tasks stay on their day.** The Backlog is worked out from open tasks on past days and never stored.
+- **A day card exists only while something is on it.** Adding the first task creates it; removing the last deletes it, in the same undo step.
+- **Repeats** make one task on each day they are due. `lastMade` stops a day getting two. A missed repeat doesn't go to the Backlog.
+- **Nothing polls.** Reminders are queued with macOS (the next 50). Day, clock and time zone changes and waking come from system notifications.
+- **Days are `LocalDate`**, not `Date`, so they don't move with the time zone.
+
+## Storage
+
+SQLite, using the copy in macOS, in `~/Library/Application Support/Daykeep/daykeep.sqlite`. `Schema.steps` holds numbered steps: to change the schema, add a step and never edit a released one. Settings are stored in the same file, so backups include them.
+
+At launch `DataStore` checks the file. A damaged one is moved aside and the latest weekly backup takes its place. If version 1's `data.json` is there and hasn't been imported, it is copied to `data.v1.json` and imported in one transaction.
+
+## Adding things
+
+- **A new phrase for the parser:** write a `ParseRule` and add it to `QuickParser.standard`, with cases in `ParserTests`.
+- **A new action:** a method on `DaykeepStore` that calls `act("Name") { … }`. Undo works without more code.
+
+## Performance budget
+
+`scripts/measure.sh` checks a built app on three years of data (1,100 cards, 11,000 tasks).
+
+| | Budget | 2.0.0 on an Apple Silicon Mac |
+|---|---|---|
+| Memory, window open | 60 MB | 57 MB |
+| Idle CPU | 0.5% | 0% |
+| Launch to first board | 500 ms | 130 ms (about 560 ms the first time after installing) |
+| Download | 10 MB | 2 MB |
+
+With the window closed the target was 30 MB and the app uses about 54 MB. The views are released, but macOS keeps the emptied pages with the app. An empty SwiftUI window alone uses about 25 MB.

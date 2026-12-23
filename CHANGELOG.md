@@ -2,6 +2,32 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 2.0.0 - 2026-12-24
+
+Daykeep is now a native Mac app written in Swift. It downloads as 2 MB, uses about 57 MB of memory and does nothing while idle. Your version 1 data is imported at the first launch.
+
+**New**
+
+- Unfinished tasks stay on their day and are gathered in a Backlog, each with its age. Nothing moves to today unless you ask.
+- Reminders are queued with macOS, so they ring even when Daykeep is closed. Any that were missed are listed once.
+- The typing parser is new: `11.30 am`, `half past 3`, `2pm-3pm` and `dinner at 8` work, and `look at 3 PRs` or `fix 10 decimal bug` are left alone.
+- ⌘Z undoes every action.
+- The week page shows all seven days, opens on the current week and follows the date.
+- Completed tasks show when they were done. Weekly summaries have their own page and count the weekend.
+- Full app menus, a Settings window, and a hidden title bar.
+- Data is stored in SQLite, checked at every launch, and restored from a backup if it is damaged.
+
+**Fixed**
+
+- Monthly repeats on the 29th to 31st work in short months, and repeats keep their labels and blocker flag.
+- Reminders keep their time when the clocks change.
+- Deleting a label removes it everywhere, and importing a backup keeps labels.
+- Empty day cards are removed. Dates from other years show the year.
+
+**Removed**
+
+- The phone board, ntfy and the local server. Daykeep no longer uses the network. Version 1 stays on the `v1.x` branch.
+
 ## 1.0.1 - 2026-12-23
 
 Safety and data fixes for the Electron app.
