@@ -1,13 +1,13 @@
 {
   "name": "daykeep-source",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Daykeep: a Keep-style daily task board with reminders, phone access and ntfy notifications",
   "scripts": {
     "postinstall": "cd app && npm install --omit=dev",
     "sync-html": "python3 build/make-app-html.py",
     "start": "npm run sync-html && electron app",
-    "build": "npm run sync-html && electron-packager ./app Daykeep --platform=darwin --arch=arm64 --icon=build/icon.icns --app-bundle-id=com.daykeep.app --app-version=1.0.0 --app-category-type=public.app-category.productivity --extend-info=build/extend.plist --ignore=package-lock.json --out=dist --overwrite",
+    "build": "npm run sync-html && electron-packager ./app Daykeep --platform=darwin --arch=arm64 --icon=build/icon.icns --app-bundle-id=com.daykeep.app --app-version=1.0.1 --app-category-type=public.app-category.productivity --extend-info=build/extend.plist --ignore=package-lock.json --out=dist --overwrite",
     "sign": "codesign --force --deep --sign - dist/Daykeep-darwin-arm64/Daykeep.app"
   },
   "devDependencies": {

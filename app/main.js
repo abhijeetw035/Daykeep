@@ -20,8 +20,9 @@ function loadCfg() {
   try { cfg = JSON.parse(fs.readFileSync(cfgFile(), 'utf8')) || {}; } catch (e) { cfg = {}; }
   if (!cfg.key) cfg.key = crypto.randomBytes(18).toString('base64url');
   if (!cfg.ntfyTopic) cfg.ntfyTopic = 'daykeep-' + crypto.randomBytes(10).toString('hex');
-  if (cfg.ntfyOn === undefined) cfg.ntfyOn = true;
-  if (cfg.phoneOn === undefined) cfg.phoneOn = true;
+  // Both send data off this Mac, so they stay off until someone turns them on.
+  // 1.0.0 saved them as on without asking, so existing installs are switched off once too.
+  if (!cfg.phoneOptIn) { cfg.phoneOn = false; cfg.ntfyOn = false; cfg.phoneOptIn = true; }
   if (!cfg.shortcut) cfg.shortcut = 'Alt+Shift+Space';
   saveCfg();
 }
@@ -29,12 +30,27 @@ function loadCfg() {
 let docs = {};
 const dataFile = () => path.join(ud(), 'data.json');
 let saveT = null;
-function loadData() { try { docs = JSON.parse(fs.readFileSync(dataFile(), 'utf8')) || {}; } catch (e) { docs = {}; } }
+let damaged = false;
+const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+function loadData() {
+  try {
+    const o = JSON.parse(fs.readFileSync(dataFile(), 'utf8'));
+    if (!isObj(o)) throw new Error('not a Daykeep data file');
+    docs = o;
+  } catch (e) {
+    docs = {};
+    if (e.code === 'ENOENT') return;
+    damaged = true; // never overwrite it: move it aside so it can still be recovered by hand
+    try { fs.renameSync(dataFile(), dataFile().replace(/\.json$/, `.damaged-${Date.now()}.json`)); } catch (_) {}
+  }
+}
+function writeData() {
+  clearTimeout(saveT); saveT = null;
+  try { const tmp = dataFile() + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(docs)); fs.renameSync(tmp, dataFile()); } catch (e) { console.error('Could not save', e); }
+}
 function saveData() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    try { const tmp = dataFile() + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(docs)); fs.renameSync(tmp, dataFile()); } catch (e) {}
-  }, 300);
+  saveT = setTimeout(writeData, 300);
 }
 
 /* ---------------- local server (Mac window + phone) ---------------- */
@@ -285,6 +301,18 @@ function backup() {
     return { ok: true, file };
   } catch (e) { return { ok: false, reason: e.message }; }
 }
+function restoreBackup() {
+  try {
+    const last = fs.readdirSync(bdir()).filter((x) => /^daykeep-week-of-\d{4}-\d\d-\d\d\.json$/.test(x)).sort().pop();
+    if (!last) return { ok: false };
+    const o = JSON.parse(fs.readFileSync(path.join(bdir(), last), 'utf8'));
+    if (!Array.isArray(o.notes)) return { ok: false };
+    docs = Object.fromEntries(o.notes.filter((n) => n && n.id).map((n) => [n.id, n]));
+    if (o.meta) docs.meta = o.meta;
+    writeData();
+    return { ok: true, file: last };
+  } catch (e) { return { ok: false }; }
+}
 
 /* ---------------- IPC ---------------- */
 ipcMain.on('daykeep:show', showWindow);
@@ -298,7 +326,7 @@ ipcMain.on('daykeep:notify', (_e, o) => notifyAll(o || {}));
 ipcMain.handle('daykeep:info', async () => {
   const lan = lanUrl();
   return {
-    port, key: cfg.key, local: `http://127.0.0.1:${port}`, lan: cfg.phoneOn ? lan : '', phoneOn: !!cfg.phoneOn,
+    damaged, port, key: cfg.key, local: `http://127.0.0.1:${port}`, lan: cfg.phoneOn ? lan : '', phoneOn: !!cfg.phoneOn,
     boardQr: lan && cfg.phoneOn ? await QRCode.toDataURL(lan, { margin: 1, width: 300 }) : '',
     ntfyTopic: cfg.ntfyTopic, ntfyOn: !!cfg.ntfyOn,
     ntfyQr: await QRCode.toDataURL('https://ntfy.sh/' + cfg.ntfyTopic, { margin: 1, width: 220 }),
@@ -309,6 +337,15 @@ ipcMain.handle('daykeep:set-ntfy', (_e, on) => { cfg.ntfyOn = !!on; saveCfg(); r
 ipcMain.handle('daykeep:set-phone', (_e, on) => setPhone(on));
 ipcMain.handle('daykeep:ntfy-test', () => { ntfy({ kind: 'test', title: 'Daykeep', body: 'Test: phone notifications work' }, true); return true; });
 ipcMain.handle('daykeep:set-shortcut', (_e, acc) => regShortcut(String(acc || '')));
+ipcMain.handle('daykeep:restore-backup', () => (damaged && !Object.keys(docs).length ? restoreBackup() : { ok: false }));
+ipcMain.on('daykeep:save-now', (e, changes) => {
+  for (const [id, doc] of Object.entries(changes || {})) {
+    if (!/^[\w-]{1,80}$/.test(id)) continue;
+    if (doc) docs[id] = doc; else delete docs[id];
+  }
+  writeData();
+  e.returnValue = true;
+});
 ipcMain.handle('daykeep:backup-now', () => backup());
 ipcMain.on('daykeep:show-backups', () => { try { fs.mkdirSync(bdir(), { recursive: true }); } catch (e) {} shell.openPath(bdir()); });
 ipcMain.handle('daykeep:login-get', () => app.getLoginItemSettings().openAtLogin);
@@ -331,6 +368,7 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(backup, 60 * 60 * 1000);
     app.on('activate', showWindow);
   });
-  app.on('before-quit', () => { quitting = true; try { backup(); } catch (e) {} });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('before-quit', () => { quitting = true; });
+  // The window has closed and handed over its last edits by now.
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); if (saveT) writeData(); backup(); });
 }

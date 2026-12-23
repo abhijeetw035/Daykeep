@@ -206,14 +206,17 @@ const norm=s=>s.toLowerCase().replace(/[^a-z0-9#\s]/g,' ').replace(/\s+/g,' ').t
 const DEF={id:'meta',rules:[],history:{},dismissed:[],labels:[],lastWeekly:'',lastMorning:'',lastEvening:'',settings:{issueBase:'',archiveDays:3,escalate:true,autoPri:true,notify:true,morningOn:true,morningAt:'09:30',eveningOn:true,eveningAt:'18:30'}};
 const fixMeta=m=>({...DEF,...m,id:'meta',settings:{...DEF.settings,...(m.settings||{})},rules:m.rules||[],labels:m.labels||[],history:m.history||{},dismissed:m.dismissed||[]});
 const SERVER=!!window.DAYKEEP_SERVER,isHost=!SERVER;let MACINFO=null,weekOff=0;
-let notes=new Map(),meta=fixMeta({}),view='notes',query='',panel=null,popCtx=null,ready=false,lastDay='',suggest=null,syncText='Loading…',col=null,D=null,S=null,installState='unavailable',desktopPerm='unavailable',trayPerm='unavailable',flushT=null,flushing=false;
+let notes=new Map(),meta=fixMeta({}),view='notes',query='',panel=null,popCtx=null,ready=false,lastDay='',suggest=null,syncText='Loading…',col=null,D=null,S=null,installState='unavailable',desktopPerm='unavailable',trayPerm='unavailable',flushT=null,flushing=false,sending=null;
 const dirty=new Set();
 const fixNote=n=>({title:'',body:'',tasks:[],pinned:false,archived:false,trashed:false,day:null,order:n.created||Date.now(),doneAt:null,...n});
 try{const o=JSON.parse(localStorage.getItem('daykeep.v1')||'null');if(o){(o.notes||[]).forEach(n=>notes.set(n.id,fixNote(n)));if(o.meta)meta=fixMeta(o.meta)}}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem('daykeep.v1',JSON.stringify({notes:[...notes.values()],meta}))}catch(e){}};
 function setSync(s){syncText=s;const el=$('#sync');if(el)el.textContent=s}
 function touch(id){if(id){dirty.add(id);const n=notes.get(id);if(n){n.updated=Date.now();syncTone(n)}}saveLocal();clearTimeout(flushT);flushT=setTimeout(flush,500)}
-async function flush(){if(!col||flushing)return;flushing=true;try{while(dirty.size){const id=dirty.values().next().value;dirty.delete(id);const obj=id==='meta'?meta:notes.get(id);try{if(obj)await col.doc(id).set(JSON.parse(JSON.stringify(obj)));else await col.doc(id).delete()}catch(e){console.error(e);dirty.add(id);setSync('Not saved yet, retrying…');clearTimeout(flushT);flushT=setTimeout(flush,8000);return}}setSync('Saved')}finally{flushing=false}}
+async function flush(){if(!col||flushing)return;flushing=true;try{while(dirty.size){const id=dirty.values().next().value;dirty.delete(id);sending=id;const obj=id==='meta'?meta:notes.get(id);try{if(obj)await col.doc(id).set(JSON.parse(JSON.stringify(obj)));else await col.doc(id).delete()}catch(e){console.error(e);dirty.add(id);setSync('Not saved yet, retrying…');clearTimeout(flushT);flushT=setTimeout(flush,8000);return}}setSync('Saved')}finally{flushing=false;sending=null}}
+// Quitting: hand over anything not saved yet, including a save that is still on its way.
+function flushNow(){const ids=new Set(dirty);if(sending)ids.add(sending);if(!ids.size||!window.daykeepApp||!window.daykeepApp.saveNow)return;const out={};for(const id of ids)out[id]=id==='meta'?meta:notes.get(id)||null;try{window.daykeepApp.saveNow(JSON.parse(JSON.stringify(out)));dirty.clear()}catch(e){console.error(e)}}
+addEventListener('beforeunload',flushNow);
 
 /* ---------- rules of the board ---------- */
 function tone(n){if(!n.tasks.length)return'plain';const open=n.tasks.filter(k=>!k.done);if(!open.length)return'done';if(open.some(k=>k.pri==='high'))return'high';if(open.some(k=>(k.pri||'mid')==='mid'))return'mid';return'low'}
@@ -336,7 +339,7 @@ async function toggleNotif(){if(meta.settings.notify){meta.settings.notify=false
 
 /* ---------- rendering ---------- */
 const side=$('#side'),board=$('#board'),bann=$('#banners'),scrim=$('#scrim'),sheet=$('#sheet'),pop=$('#pop'),toasts=$('#toasts'),compbox=$('#compbox');
-function linkify(t){const b=meta.settings.issueBase,ok=/^https:\/\/\S+$/.test(b);return esc(t).replace(/#(\d+)/g,(_,d)=>ok?`<a class="iss" href="${esc(b)}${d}" target="_blank" rel="noopener">#${d}</a>`:`<b class="iss">#${d}</b>`)}
+function linkify(t){const b=meta.settings.issueBase,ok=/^https:\/\/\S+$/.test(b);return String(t??'').split(/#(\d+)/).map((s,i)=>i%2?(ok?`<a class="iss" href="${esc(b)}${s}" target="_blank" rel="noopener">#${s}</a>`:`<b class="iss">#${s}</b>`):esc(s)).join('')}
 function chips(k,n){let h='';
   if(k.remindAt&&!k.done)h+=`<span class="chip${k.remindAt<Date.now()?' late':''}">${ic('bell')}${fmtRem(k.remindAt)}</span>`;
   if(k.due&&!n.day&&!k.done)h+=`<span class="chip">${relDay(k.due)}</span>`;
@@ -640,7 +643,7 @@ renderAll();
   try{
     if(window.daykeepApp||SERVER){let base='',key='';
       if(SERVER){const q=new URLSearchParams(location.search).get('k');if(q){try{localStorage.setItem('daykeep.key',q)}catch(e){}history.replaceState(null,'',location.pathname)}try{key=q||localStorage.getItem('daykeep.key')||''}catch(e){key=q||''}}
-      else{MACINFO=await window.daykeepApp.info();base=MACINFO.local;key=MACINFO.key}
+      else{MACINFO=await window.daykeepApp.info();if(MACINFO.damaged){const r=notes.size?null:await window.daykeepApp.restoreBackup();toast('Your data file was damaged, so Daykeep '+(notes.size?'used the copy saved in this window':r&&r.ok?'restored your latest weekly backup':'started a new one')+'. The damaged file was kept.',{label:'OK',fn(){}})}base=MACINFO.local;key=MACINFO.key}
       if(!key){clearTimeout(to);setSync('Scan the QR code in Daykeep on your Mac');start();return}
       col=httpCol(base,key);col.onSnapshot(s=>{clearTimeout(to);onSnap(s)},offline(SERVER?'Can’t reach your Mac. Showing saved copy':'Offline. Saved on this device'));return}
     if(!window.claude)throw 0;const db=await claude.use('db');if(!db){clearTimeout(to);setSync('Saved on this device');start();return}

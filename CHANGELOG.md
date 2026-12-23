@@ -2,6 +2,15 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 1.0.1 - 2026-12-23
+
+Safety and data fixes for the Electron app.
+
+- Phone access and ntfy notifications are now **off by default**. They are also switched off once when you update; turn them back on in Settings if you use them.
+- Edits made just before quitting are no longer lost.
+- A damaged `data.json` is moved aside and recovered from the window's own copy or the latest weekly backup, instead of being overwritten.
+- Apostrophes in tasks display correctly.
+
 ## 1.0.0 - 2026-12-23
 
 First release: a web board and an Electron app for the Mac.
