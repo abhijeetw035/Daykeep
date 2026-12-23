@@ -71,6 +71,14 @@ final class FixedClock: Clock, @unchecked Sendable {
         #expect(p == .high && archived.map { $0.tasks[0].text } == ["done one"])
     }
 
+    @Test func oldCardsAreDeletedOnlyWhenAsked() async throws {
+        await add("old"); store.toggle(try await find("old").id); await store.settled()
+        clock.advance(days: 5); store.start(); await store.settled(); clock.advance(days: 400); store.start(); await store.settled()
+        var n = await store.archive(offset: 0).count; #expect(n == 1)
+        store.updateSettings { $0.deleteAfterYears = 1 }; store.start(); await store.settled()
+        n = await store.archive(offset: 0).count; #expect(n == 0)
+    }
+
     @Test func trashEmptiesAfterAWeek() async throws {
         await add("x"); store.trash(store.board[0].id); await store.settled()
         clock.advance(days: 6); store.start(); await store.settled(); var bin = await store.trashed(); #expect(bin.count == 1)

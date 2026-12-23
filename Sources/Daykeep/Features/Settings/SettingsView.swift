@@ -17,7 +17,8 @@ struct SettingsView: View {
                 AISettings().tabItem { Label("AI", systemImage: "sparkles") }
                 ShortcutSettings().tabItem { Label("Shortcuts", systemImage: "keyboard") }
                 DataSettings().tabItem { Label("Data", systemImage: "externaldrive") }
-            }.environment(store).frame(width: 520)
+                AboutSettings().tabItem { Label("About", systemImage: "info.circle") }
+            }.environment(store).frame(width: 600)
         }
     }
 }
@@ -36,13 +37,14 @@ struct GeneralSettings: View {
         Form {
             Picker("Appearance", selection: store.setting(\.theme)) { ForEach(AppSettings.Theme.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) } }
             Picker("Week starts on", selection: store.setting(\.weekStart)) { ForEach([Weekday.sunday, .monday, .saturday], id: \.self) { Text($0.long).tag($0) } }
+            Toggle("Narrow weekends on the week page", isOn: store.setting(\.compactWeekends))
             Toggle("Open at login", isOn: Binding { atLogin } set: { on in
                 do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; problem = nil } catch { problem = error.localizedDescription }
                 atLogin = SMAppService.mainApp.status == .enabled
             })
             if let problem { Text(problem).font(.caption).foregroundStyle(Palette.high) }
             TextField("Issue link", text: store.setting(\.issueBase), prompt: Text(verbatim: "https://github.com/you/repo/issues/"))
-            Text("Turns #1771 in a task into a link to this address.").font(.caption).foregroundStyle(.secondary)
+            Text("Turns #1771 in a task into a link to this address.").font(.caption).foregroundStyle(Palette.soft)
         }.formStyle(.grouped)
     }
 }
@@ -87,6 +89,7 @@ struct AutomationSettings: View {
             Picker("Archive finished cards", selection: store.setting(\.archiveAfterDays)) {
                 Text("After 1 day").tag(1); Text("After 3 days").tag(3); Text("After a week").tag(7); Text("After 2 weeks").tag(14); Text("Never").tag(0)
             }
+            Picker("Delete archived cards", selection: store.setting(\.deleteAfterYears)) { Text("Never").tag(0); ForEach([1, 2, 5], id: \.self) { Text($0 == 1 ? "After a year" : "After \($0) years").tag($0) } }
         }.formStyle(.grouped)
     }
 }
@@ -128,13 +131,31 @@ struct DataSettings: View {
         Form {
             Section("Backups") {
                 LabeledContent("Last backup", value: container.lastBackup.map { DayFormat.moment($0, today: store.today, calendar: store.clock.calendar) } ?? "None yet")
-                Text("Daykeep keeps one for each of the last 8 weeks.").font(.caption).foregroundStyle(.secondary)
+                Text("Daykeep keeps one for each of the last 8 weeks.").font(.caption).foregroundStyle(Palette.soft)
                 HStack { Button("Back Up Now") { Task { await container.backUp(tell: true) } }; Button("Show in Finder") { container.showBackups() } }
             }
             Section("Move data") {
-                HStack { Button("Import…") { container.importFile() }; Button("Export…") { container.exportFile() } }
-                Text("Import adds what’s missing and never replaces what you have. It also reads version 1 backups.").font(.caption).foregroundStyle(.secondary)
+                HStack { Button("Import…") { container.importFile() }; Button("Export…") { container.exportFile() }; if container.oldData != nil { Button("Import Version 1 Again") { container.importOldData() } } }
+                Text("Import adds what’s missing and never replaces what you have. It also reads version 1 backups.").font(.caption).foregroundStyle(Palette.soft)
             }
         }.formStyle(.grouped)
+    }
+}
+
+struct AboutSettings: View {
+    private static let repo = URL(string: "https://github.com/abhijeetw035/Daykeep")!
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
+            Text("Daykeep").font(.title2.weight(.semibold))
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development")").foregroundStyle(Palette.soft)
+            HStack(spacing: 16) {
+                Button("Help") { openWindow(id: "help") }
+                Link("What’s new", destination: Self.repo.appending(path: "releases"))
+                Link("Source code", destination: Self.repo)
+            }.buttonStyle(.link).padding(.top, 6)
+        }.padding(30).frame(maxWidth: .infinity)
     }
 }

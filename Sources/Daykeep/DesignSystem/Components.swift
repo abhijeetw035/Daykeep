@@ -24,7 +24,7 @@ struct IconButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(active ? .primary : .secondary).help(title)
+        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(active ? Color.primary : Palette.soft).help(title)
     }
 }
 
@@ -34,7 +34,7 @@ struct Checkbox: View {
 
     var body: some View {
         Button(action: action) { Image(systemName: task.done ? "checkmark.square.fill" : "square").font(.system(size: 15)).contentTransition(.symbolEffect(.replace)) }
-            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .buttonStyle(.plain).foregroundStyle(Palette.soft)
             .accessibilityLabel(task.done ? "Mark not done: \(task.text)" : "Mark done: \(task.text)")
     }
 }

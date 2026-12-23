@@ -17,15 +17,15 @@ struct CardGrid: View {
                         store.reorderCard(id, before: item.id)
                         return true
                     }
-                    .transition(.scale(scale: 0.96).combined(with: .opacity))
+                    .transition(.card)
             }
-        }.animation(.snappy(duration: 0.2), value: cards.map(\.id))
+        }.motion(cards)
     }
 }
 
 struct SectionTitle: View {
     let text: String
-    var body: some View { Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8) }
+    var body: some View { Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8) }
 }
 
 struct BoardView: View {
@@ -55,7 +55,7 @@ struct BoardView: View {
             AddField(prompt: "Add a task for today…  try “Review PR #1771 !h at 4pm”", focusTrigger: composerFocus) { store.add($0) }.font(.title3)
             IconButton(title: "New card", icon: "square.and.pencil") { open(store.newNote()) }
         }
-        .padding(14).background(Palette.background, in: .rect(cornerRadius: 12))
+        .padding(14).background(Palette.surface, in: .rect(cornerRadius: 12))
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line) }.shadow(color: .black.opacity(0.08), radius: 4, y: 1).frame(maxWidth: 640)
     }
 }
@@ -75,7 +75,7 @@ struct CardListView: View {
             VStack(spacing: 14) {
                 if source == .trash {
                     HStack {
-                        Text("Cards in Trash are deleted after 7 days.").foregroundStyle(.secondary)
+                        Text("Cards in Trash are deleted after 7 days.").foregroundStyle(Palette.soft)
                         if !cards.isEmpty { Button("Empty Trash") { store.purge(cards.map(\.id)) } }
                     }
                 }

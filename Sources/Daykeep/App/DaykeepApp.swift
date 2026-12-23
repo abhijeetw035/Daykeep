@@ -15,6 +15,7 @@ import SwiftUI
         Window("Daykeep", id: "main") { MainWindow().environment(delegate.container).environment(delegate.container.navigator) }
             .windowStyle(.hiddenTitleBar).defaultSize(width: 1180, height: 800)
             .commands { AppCommands(container: delegate.container) }
+        Window("Daykeep Help", id: "help") { HelpView() }.defaultSize(width: 820, height: 600).commandsRemoved()
         Settings { SettingsView().environment(delegate.container) }
     }
 }

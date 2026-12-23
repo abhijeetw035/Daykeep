@@ -1,6 +1,7 @@
 #!/bin/bash
 # Checks dist/Daykeep.app against the budget on three years of data, in a folder of its own.
 # Takes about 30 seconds. Pass a folder to reuse its data.
+# Keep the mouse away from the window: moving over cards is work, so it counts as CPU and memory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DAYKEEP_HOME="${1:-$(mktemp -d)}"

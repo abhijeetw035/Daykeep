@@ -2,6 +2,16 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 2.3.0 - 2026-12-24
+
+A new look, and help inside the app.
+
+- The week page shows what's done and open, a bar of finished work by priority, and highlights at the top. Tasks have a priority stripe, free days invite you to plan, and weekends are narrower (you can turn that off).
+- New dark colours. Text on every card colour meets the WCAG AA contrast standard in light and dark, and a test checks it.
+- Cards, tasks and pages move gently when they change, and not at all with Reduce Motion on.
+- **Help → Daykeep Help** has searchable topics and answers to common questions.
+- Settings has an About tab, can delete old archived cards after a year or more (off by default), and can import version 1 again.
+
 ## 2.2.0 - 2026-12-24
 
 Optional AI, using your own Groq key. It is off until you add one in Settings → AI, and Daykeep works fully without it.

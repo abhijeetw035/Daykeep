@@ -27,6 +27,8 @@ public protocol TaskReading: Sendable {
     func card(_ id: UUID) async throws -> CardWithTasks?
     func task(_ id: UUID) async throws -> TaskItem?
     func archive(limit: Int, offset: Int) async throws -> [CardWithTasks]
+    /// Archived day cards from before `day` with nothing open on them.
+    func finishedCards(before day: LocalDate) async throws -> [UUID]
     func trash() async throws -> [CardWithTasks]
     func openTasks(before day: LocalDate) async throws -> [DatedTask]
     func tasks(rule: UUID) async throws -> [TaskItem]

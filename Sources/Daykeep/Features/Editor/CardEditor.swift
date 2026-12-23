@@ -20,14 +20,14 @@ struct CardEditor: View {
                     IconButton(title: item.card.pinned ? "Unpin" : "Pin", icon: item.card.pinned ? "pin.fill" : "pin", active: item.card.pinned) { store.setPinned(id, !item.card.pinned) }
                 }
                 if let l = store.label(item.card.laneLabelID) { Chip(text: l.name, fill: Palette.fill(l.color)) }
-                if let d = item.card.day, !item.card.title.isEmpty { Text(DayFormat.relative(d, today: store.today)).font(.callout).foregroundStyle(.secondary) }
+                if let d = item.card.day, !item.card.title.isEmpty { Text(DayFormat.relative(d, today: store.today)).font(.callout).foregroundStyle(Palette.soft) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(item.open) { row($0) }
-                        HStack(alignment: .firstTextBaseline) { Image(systemName: "plus").foregroundStyle(.secondary); AddField(prompt: "Add a task") { store.add($0, to: id) } }.padding(.vertical, 6)
+                        HStack(alignment: .firstTextBaseline) { Image(systemName: "plus").foregroundStyle(Palette.soft); AddField(prompt: "Add a task") { store.add($0, to: id) } }.padding(.vertical, 6)
                         TextField("Note", text: $note, axis: .vertical).textFieldStyle(.plain).lineLimit(1...14).padding(.vertical, 4)
                         if !item.done.isEmpty {
-                            DisclosureGroup("\(item.done.count) completed", isExpanded: $showsDone) { VStack(alignment: .leading, spacing: 4) { ForEach(item.done) { row($0) } } }.foregroundStyle(.secondary)
+                            DisclosureGroup("\(item.done.count) completed", isExpanded: $showsDone) { VStack(alignment: .leading, spacing: 4) { ForEach(item.done) { row($0) } } }.foregroundStyle(Palette.soft)
                         }
                     }
                 }.frame(minHeight: 180)
@@ -66,7 +66,7 @@ struct CardEditor: View {
             LabelMenu(selected: item.card.labelIDs, toggle: { store.toggleLabel($0, onCard: id) }).menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize()
             IconButton(title: item.card.archived ? "Unarchive" : "Archive", icon: "archivebox") { store.setArchived(id, !item.card.archived); close() }
             IconButton(title: "Delete", icon: "trash") { store.trash(id); close() }
-            if let busy = store.ai?.busy { ProgressView().controlSize(.small); Text(busy).font(.caption).foregroundStyle(.secondary) }
+            if let busy = store.ai?.busy { ProgressView().controlSize(.small); Text(busy).font(.caption).foregroundStyle(Palette.soft) }
             Spacer()
             Button("Close", action: close).keyboardShortcut(.cancelAction)
         }
@@ -86,9 +86,9 @@ struct TaskRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Checkbox(task: task) { store.toggle(task.id) }
             VStack(alignment: .leading, spacing: 3) {
-                TextField("Task", text: $text, axis: .vertical).textFieldStyle(.plain).strikethrough(task.done).foregroundStyle(task.done ? .secondary : .primary).focused($focused)
+                TextField("Task", text: $text, axis: .vertical).textFieldStyle(.plain).strikethrough(task.done).foregroundStyle(task.done ? Palette.soft : Color.primary).focused($focused)
                     .onSubmit(save).onChange(of: focused) { if !focused { save() } }.onDisappear(perform: save)
-                if let done = task.doneAt { Text(DayFormat.completed(done, today: store.today, calendar: store.clock.calendar)).font(.caption).foregroundStyle(.secondary) }
+                if let done = task.doneAt { Text(DayFormat.completed(done, today: store.today, calendar: store.clock.calendar)).font(.caption).foregroundStyle(Palette.soft) }
                 else if !TaskChips.isEmpty(task, lane: lane) { TaskChips(task: task, day: day, lane: lane) }
             }
             if !task.done {

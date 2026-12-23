@@ -96,6 +96,12 @@ import UniformTypeIdentifiers
         do { store.importData(try Data(contentsOf: url)); showWindow() } catch { store.notice = Notice(text: DaykeepStore.explain(error), canUndo: false) }
     }
 
+    var oldData: URL? { AppPaths.standard.oldData }
+    func importOldData() {
+        guard let store, let url = oldData else { return }
+        do { store.importData(try Data(contentsOf: url)); showWindow() } catch { store.notice = Notice(text: DaykeepStore.explain(error), canUndo: false) }
+    }
+
     func exportFile() {
         guard let store else { return }
         let p = NSSavePanel(); p.allowedContentTypes = [.json]; p.nameFieldStringValue = "Daykeep \(store.today).json"

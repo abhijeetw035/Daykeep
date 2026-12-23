@@ -41,7 +41,7 @@ struct RemindersView: View {
     private func row(_ t: TaskItem) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             Checkbox(task: t) { store.toggle(t.id) }
-            Text(TimeOfDay(t.remindAt!, calendar: store.clock.calendar).short).monospacedDigit().frame(width: 70, alignment: .leading).foregroundStyle(t.remindAt! < store.clock.now ? Palette.high : .secondary)
+            Text(TimeOfDay(t.remindAt!, calendar: store.clock.calendar).short).monospacedDigit().frame(width: 70, alignment: .leading).foregroundStyle(t.remindAt! < store.clock.now ? Palette.high : Palette.soft)
             TaskText(text: t.text, issueBase: store.settings.issueBase).onTapGesture { open(t.cardID) }
             Spacer()
             IconButton(title: "Snooze 10 minutes", icon: "clock.arrow.circlepath") { store.setReminder(t.id, at: store.clock.now.addingTimeInterval(600)) }
@@ -58,7 +58,7 @@ struct ReminderPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(choices, id: \.0) { name, date in Button { set(date) } label: { HStack { Text(name); Spacer(); Text(TimeOfDay(date, calendar: store.clock.calendar).short).foregroundStyle(.secondary) } }.buttonStyle(.plain) }
+            ForEach(choices, id: \.0) { name, date in Button { set(date) } label: { HStack { Text(name); Spacer(); Text(TimeOfDay(date, calendar: store.clock.calendar).short).foregroundStyle(Palette.soft) } }.buttonStyle(.plain) }
             Divider()
             DatePicker("At", selection: $date)
             HStack {

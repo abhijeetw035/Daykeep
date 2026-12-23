@@ -59,6 +59,9 @@ public actor SQLiteRepository: TaskRepository {
         let like = Database.Value.text("%\(label.uuidString)%")
         return try load("\(hidden ? "1" : Self.live) AND (c.label_ids LIKE ? OR c.lane_label_id = ? OR c.id IN (SELECT card_id FROM tasks WHERE label_ids LIKE ?))", [like, .uuid(label), like])
     }
+    public func finishedCards(before day: LocalDate) throws -> [UUID] {
+        try db.query("SELECT id FROM cards c WHERE c.archived = 1 AND c.pinned = 0 AND c.day < ? AND NOT EXISTS (SELECT 1 FROM tasks WHERE card_id = c.id AND done_at IS NULL AND rule_id IS NULL)", [.text(day.description)]) { $0.uuid(0)! }
+    }
     public func trash() throws -> [CardWithTasks] { try load("c.trashed_at IS NOT NULL", order: "c.trashed_at DESC") }
 
     public func openTasks(before day: LocalDate) throws -> [DatedTask] {

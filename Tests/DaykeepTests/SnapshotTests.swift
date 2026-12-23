@@ -80,6 +80,14 @@ import Testing
         try await render("braindump", size: CGSize(width: 520, height: 400), BrainDumpView {}.environment(store))
     }
 
+    @Test func design() async throws {
+        let store = try await sampleStore(); store.add("Demo for the client @work"); store.add("Standup every weekday at 10:25am @work"); store.add("Gym at 9pm @home"); await store.settled(); store.notice = nil
+        try await render("week2", WeekView { _ in }.environment(store)); try await render("week2-dark", dark: true, WeekView { _ in }.environment(store))
+        try await render("board2-dark", dark: true, BoardView { _ in }.environment(store))
+        try await render("help", size: CGSize(width: 640, height: 560), HelpPage(topic: HelpTopic.load()[1]))
+        try await render("about", size: CGSize(width: 520, height: 300), AboutSettings())
+    }
+
     @Test func words() { #expect(WordsField.split("Prod, urgent,, prod\n p0 ") == ["prod", "urgent", "p0"]) }
 
     @Test func lanes() async throws {

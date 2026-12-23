@@ -21,7 +21,7 @@ struct RootView: View {
                 Section { Label("Archive", systemImage: "archivebox").tag(Page.archive); Label("Trash", systemImage: "trash").tag(Page.trash) }
             }.navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 300)
         } detail: {
-            detail.background(Palette.background).overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
+            ZStack { detail.transition(.opacity) }.motion(nav.page).frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background).overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
         }
         .searchable(text: $nav.query, isPresented: $nav.searching, placement: .toolbar, prompt: "Search")
         .toolbar { ToolbarItemGroup { BrainDumpButton(); FocusButton(open: open); StandupButton() } }
@@ -63,6 +63,6 @@ struct NoticeView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task(id: n.id) { try? await Task.sleep(for: .seconds(n.canUndo ? 7 : 4)); if !Task.isCancelled, store.notice == n { store.notice = nil } }
             }
-        }.animation(.snappy(duration: 0.2), value: store.notice)
+        }.motion(store.notice)
     }
 }
