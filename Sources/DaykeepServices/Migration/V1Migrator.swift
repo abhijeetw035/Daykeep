@@ -59,6 +59,8 @@ public struct V1Migrator {
         var dayCards: [LocalDate: UUID] = [:]
         for n in notes.sorted(by: { ($0.created ?? 0) < ($1.created ?? 0) }) {
             let created = date(n.created) ?? Date(), day = n.day.flatMap { LocalDate($0) }, id = Self.uuid(n.id)
+            // v1 made a card for every day, used or not.
+            if day != nil, n.trashed != true, (n.tasks ?? []).isEmpty, (n.body ?? "").isEmpty { continue }
             let trashed = n.trashed == true ? date(n.trashedAt) ?? created : nil
             // v1 wrote the day into the title; v2 works it out.
             let title = day.map { n.title == "\($0.day) \(DayFormat.months[$0.month - 1])" } == true ? "" : n.title ?? ""

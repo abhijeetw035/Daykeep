@@ -2,18 +2,16 @@ import DaykeepDomain
 import DaykeepServices
 import SwiftUI
 
-enum Page: Hashable { case board, week, summaries, label(UUID), reminders, repeating, archive, trash }
 
 struct RootView: View {
     @Environment(DaykeepStore.self) private var store
-    @State private var page: Page? = .board
-    @State private var query = ""
-    @State private var editing: Editing?
+    @Environment(Navigator.self) private var nav
     private struct Editing: Identifiable { let id: UUID }
 
     var body: some View {
+        @Bindable var nav = nav
         NavigationSplitView {
-            List(selection: $page) {
+            List(selection: $nav.page) {
                 Label("Board", systemImage: "lightbulb").tag(Page.board)
                 Label("Week", systemImage: "calendar").tag(Page.week)
                 Label("Reminders", systemImage: "bell").tag(Page.reminders)
@@ -25,21 +23,20 @@ struct RootView: View {
         } detail: {
             detail.background(Palette.background).overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
         }
-        .searchable(text: $query, placement: .toolbar, prompt: "Search")
+        .searchable(text: $nav.query, isPresented: $nav.searching, placement: .toolbar, prompt: "Search")
         .toolbar { ToolbarItemGroup { FocusButton(open: open); StandupButton() } }
-        .sheet(item: $editing) { e in CardEditor(id: e.id) { editing = nil } }
-        .onChange(of: page) { query = "" }
-        .onChange(of: store.labels) { if case .label(let id)? = page, store.label(id) == nil { page = .board } }
+        .sheet(item: Binding { nav.editing.map(Editing.init) } set: { nav.editing = $0?.id }) { e in CardEditor(id: e.id) { nav.editing = nil } }
+        .onChange(of: store.labels) { if case .label(let id)? = nav.page, store.label(id) == nil { nav.page = .board } }
         .frame(minWidth: 620, minHeight: 440)
     }
 
-    private func open(_ id: UUID) { editing = Editing(id: id) }
+    private func open(_ id: UUID) { nav.editing = id }
 
     @ViewBuilder private var detail: some View {
-        if !query.trimmingCharacters(in: .whitespaces).isEmpty { CardListView(source: .search(query), open: open) }
+        if !nav.query.trimmingCharacters(in: .whitespaces).isEmpty { CardListView(source: .search(nav.query), open: open) }
         else {
-            switch page ?? .board {
-            case .board: BoardView(open: open)
+            switch nav.page ?? .board {
+            case .board: BoardView(composerFocus: nav.composerFocus, open: open)
             case .week: WeekView(open: open)
             case .summaries: SummariesView()
             case .label(let id): CardListView(source: .label(id), open: open).id(id)

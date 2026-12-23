@@ -29,6 +29,7 @@ struct SectionTitle: View {
 }
 
 struct BoardView: View {
+    var composerFocus = 0
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
 
@@ -51,7 +52,7 @@ struct BoardView: View {
 
     private var composer: some View {
         HStack(alignment: .firstTextBaseline) {
-            AddField(prompt: "Add a task for today…  try “Review PR #1771 !h at 4pm”") { store.add($0) }.font(.title3)
+            AddField(prompt: "Add a task for today…  try “Review PR #1771 !h at 4pm”", focusTrigger: composerFocus) { store.add($0) }.font(.title3)
             IconButton(title: "New card", icon: "square.and.pencil") { open(store.newNote()) }
         }
         .padding(14).background(Palette.background, in: .rect(cornerRadius: 12))

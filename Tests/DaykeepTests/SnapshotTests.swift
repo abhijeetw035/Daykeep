@@ -34,7 +34,7 @@ import Testing
     return store
 }
 
-@MainActor @Suite(.serialized) struct SnapshotTests {
+@MainActor @Suite struct SnapshotTests {
     @Test func board() async throws {
         let store = try await sampleStore()
         try await render("board", BoardView { _ in }.environment(store))
@@ -58,6 +58,16 @@ import Testing
         try await render("week", WeekView { _ in }.environment(store))
         try await render("focus", size: CGSize(width: 380, height: 260), FocusPanel { _ in }.environment(store))
         try await render("standup", size: CGSize(width: 400, height: 380), StandupPanel().environment(store))
+    }
+
+    @Test func window() async throws {
+        let store = try await sampleStore()
+        try await render("window", RootView().environment(store).environment(Navigator()))
+        try await render("quickadd", size: CGSize(width: 560, height: 120), QuickAddView {}.environment(store))
+        let c = AppContainer()
+        for (name, view) in [("general", AnyView(GeneralSettings())), ("notifications", AnyView(NotificationSettings())), ("shortcuts", AnyView(ShortcutSettings())), ("data", AnyView(DataSettings()))] {
+            try await render("settings-\(name)", size: CGSize(width: 520, height: 380), view.environment(store).environment(c))
+        }
     }
 
     @Test func issueLinks() {

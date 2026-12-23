@@ -7,6 +7,7 @@ public struct AppPaths: Sendable {
     public init(support: URL, backups: URL) { self.support = support; self.backups = backups }
     public init(home: URL) { self.init(support: home.appending(path: "Support"), backups: home.appending(path: "Backups")) }
 
+    public static var isOverridden: Bool { ProcessInfo.processInfo.environment["DAYKEEP_HOME"] != nil }
     public static var standard: AppPaths {
         if let home = ProcessInfo.processInfo.environment["DAYKEEP_HOME"] { return AppPaths(home: URL(filePath: home)) }
         return AppPaths(support: .applicationSupportDirectory.appending(path: "Daykeep"), backups: .documentsDirectory.appending(path: "Daykeep Backups"))

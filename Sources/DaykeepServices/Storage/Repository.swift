@@ -37,6 +37,8 @@ public protocol TaskReading: Sendable {
     func search(_ text: String, limit: Int) async throws -> [CardWithTasks]
     func labels() async throws -> [TaskLabel]
     func rules() async throws -> [Rule]
+    /// All of it, for export.
+    func everything() async throws -> Archive
     func value(_ key: String) async throws -> Data?
 }
 
