@@ -19,12 +19,12 @@ struct RootView: View {
                 Label("Summaries", systemImage: "chart.bar.doc.horizontal").tag(Page.summaries)
                 LabelsSection()
                 Section { Label("Archive", systemImage: "archivebox").tag(Page.archive); Label("Trash", systemImage: "trash").tag(Page.trash) }
-            }.navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 300)
+            }.safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }.navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 300)
         } detail: {
             ZStack { detail.transition(.opacity) }.motion(nav.page).frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background).overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
         }
         .searchable(text: $nav.query, isPresented: $nav.searching, placement: .toolbar, prompt: "Search")
-        .toolbar { ToolbarItemGroup { BrainDumpButton(); FocusButton(open: open); StandupButton() } }
+        .toolbar { ToolbarItemGroup { Group { BrainDumpButton(); FocusButton(open: open); StandupButton() }.labelStyle(.titleAndIcon) } }
         .sheet(item: Binding { nav.editing.map(Editing.init) } set: { nav.editing = $0?.id }) { e in CardEditor(id: e.id) { nav.editing = nil } }
         .onChange(of: store.labels) { if case .label(let id)? = nav.page, store.label(id) == nil { nav.page = .board } }
         .frame(minWidth: 620, minHeight: 440)
@@ -47,6 +47,42 @@ struct RootView: View {
             }
         }
     }
+}
+
+/// Always in view, so nobody has to know the menu bar or ⌘, to find these.
+struct SidebarFooter: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Divider().padding(.bottom, 6)
+            AppearanceMenu().menuStyle(.button).menuIndicator(.hidden).modifier(FooterRow())
+            Button { openWindow(id: "help") } label: { Label("Help", systemImage: "questionmark.circle") }.modifier(FooterRow())
+            SettingsLink { Label("Settings", systemImage: "gearshape") }.modifier(FooterRow()).help("Settings (⌘,)")
+        }.padding(.horizontal, 10).padding(.bottom, 10)
+    }
+}
+
+private struct FooterRow: ViewModifier {
+    @State private var hovering = false
+    func body(content: Content) -> some View {
+        content.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 5)
+            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: 6)).contentShape(.rect).onHover { hovering = $0 }
+    }
+}
+
+struct AppearanceMenu: View {
+    @Environment(DaykeepStore.self) private var store
+    var body: some View {
+        let theme = store.settings.theme
+        Menu {
+            Picker("Appearance", selection: store.setting(\.theme)) { ForEach(AppSettings.Theme.allCases, id: \.self) { Label($0.rawValue.capitalized, systemImage: $0.icon).tag($0) } }.pickerStyle(.inline).labelsHidden()
+        } label: { Label("Theme: \(theme.rawValue.capitalized)", systemImage: theme.icon) }
+    }
+}
+
+extension AppSettings.Theme {
+    var icon: String { switch self { case .system: "circle.lefthalf.filled"; case .light: "sun.max"; case .dark: "moon" } }
 }
 
 struct NoticeView: View {

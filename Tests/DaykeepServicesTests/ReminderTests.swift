@@ -7,7 +7,7 @@ import Testing
     var queue: [PlannedNotification] = [], shownNow: [PlannedNotification] = [], seen: Set<String> = [], status = NotificationAccess.unknown
     func access() async -> NotificationAccess { status }
     func requestAccess() async { status = .allowed }
-    func replaceQueue(with plans: [PlannedNotification]) async { queue = plans }
+    func replaceQueue(with plans: [PlannedNotification]) async { queue = status == .allowed ? plans : [] } // like macOS, which refuses while off
     func showNow(_ plan: PlannedNotification) async { shownNow.append(plan) }
     func delivered() async -> Set<String> { seen }
 }
@@ -28,6 +28,12 @@ import Testing
         await add("Call at 4pm"); #expect(center.queue.map(\.title) == ["Call"] && center.status == .allowed)
         store.toggle(try await only().id); await store.settled(); await service.refresh(); #expect(center.queue.isEmpty)
         store.undo(); await store.settled(); await service.refresh(); #expect(center.queue.count == 1)
+    }
+
+    @Test func turningNotificationsOnLaterSchedulesWhatWasRefused() async throws {
+        center.status = .denied; await add("Call at 4pm"); #expect(center.queue.isEmpty && service.access == .denied)
+        center.status = .allowed; await service.refresh(); #expect(center.queue.map(\.title) == ["Call"] && service.access == .allowed)
+        center.status = .denied; await service.refresh(); #expect(service.access == .denied)
     }
 
     @Test func buttons() async throws {
