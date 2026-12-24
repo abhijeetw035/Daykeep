@@ -20,6 +20,8 @@ extension DaykeepStore {
     }
 
     public func setText(_ id: UUID, title: String, body: String) { editCard(id, "Edit Card") { $0.title = title; $0.body = body } }
+    /// Gives a note a day. It stays a card of its own.
+    public func setDay(_ id: UUID, _ day: LocalDate) { editCard(id, "Set Day", notice: "Card moved to \(DayFormat.relative(day, today: today))") { $0.day = day } }
     public func setPinned(_ id: UUID, _ on: Bool) { editCard(id, on ? "Pin Card" : "Unpin Card") { $0.pinned = on } }
     public func setColor(_ id: UUID, _ color: CardColor?) { editCard(id, "Change Colour") { $0.color = color } }
     public func setArchived(_ id: UUID, _ on: Bool) { editCard(id, on ? "Archive Card" : "Unarchive Card", notice: on ? "Card archived" : "Card back on the board") { $0.archived = on } }
@@ -67,7 +69,7 @@ public struct BoardSections: Equatable, Sendable {
             if c.card.pinned { pinned.append(c) }
             else if c.card.day == day { today.append(c) }
             else if let d = c.card.day, d > day { upcoming.append(c) }
-            // What is unfinished on an earlier day shows in the Backlog instead.
+            // What is unfinished on an earlier day shows in Left over instead.
             else if c.card.day == nil || c.onlyMissedRepeatsOpen { others.append(c) }
         }
         upcoming.sort { $0.card.day! < $1.card.day! }

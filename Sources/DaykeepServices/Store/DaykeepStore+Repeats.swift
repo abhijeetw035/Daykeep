@@ -63,12 +63,12 @@ extension DaykeepStore {
     }
 
     /// Makes an existing task repeat, keeping everything about it.
-    public func repeatTask(_ id: UUID, _ frequency: Rule.Frequency) {
+    public func repeatTask(_ id: UUID, _ frequency: Rule.Frequency, time: TimeOfDay? = nil) {
         act("Repeat Task", notice: "Repeats \(RuleEngine.describe(frequency, time: nil))") { [self] in
             guard var t = try await repository.task(id) else { return [] }
             let day = try await repository.card(t.cardID)?.card.day ?? today
-            if let r = t.ruleID, var rule = try await repository.rules().first(where: { $0.id == r }) { rule.frequency = frequency; return [.saveRule(rule)] }
-            let rule = Rule(text: t.text, frequency: frequency, time: t.remindAt.map { TimeOfDay($0, calendar: clock.calendar) }, priority: t.priorityIsManual ? t.priority : nil, blocker: t.blocker, labelIDs: t.labelIDs, start: day, lastMade: day)
+            if let r = t.ruleID, var rule = try await repository.rules().first(where: { $0.id == r }) { rule.frequency = frequency; if let time { rule.time = time }; return [.saveRule(rule)] }
+            let rule = Rule(text: t.text, frequency: frequency, time: time ?? t.remindAt.map { TimeOfDay($0, calendar: clock.calendar) }, priority: t.priorityIsManual ? t.priority : nil, blocker: t.blocker, labelIDs: t.labelIDs, start: day, lastMade: day)
             t.link(rule: rule.id)
             return [.saveRule(rule), .saveTask(t)]
         }
@@ -92,6 +92,8 @@ extension DaykeepStore {
     }
 
     public func acceptSuggestion() { if let s = suggestion { repeatTask(s.taskID, s.frequency) }; suggestion = nil }
+
+    public func clearSuggestion() { suggestion = nil }
 
     public func dismissSuggestion() {
         guard let s = suggestion else { return }

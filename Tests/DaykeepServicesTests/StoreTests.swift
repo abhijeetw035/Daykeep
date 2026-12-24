@@ -101,6 +101,6 @@ final class FixedClock: Clock, @unchecked Sendable {
 
     @Test func aPastDateGoesToTheBacklog() async throws {
         await add("review 10 dec")
-        #expect(store.backlog.first?.day == LocalDate("2026-12-10") && store.notice?.text == "10 Dec has passed, so it’s in the Backlog")
+        #expect(store.backlog.first?.day == LocalDate("2026-12-10") && store.notice?.text == "10 Dec has passed, so it’s in Left over")
     }
 }

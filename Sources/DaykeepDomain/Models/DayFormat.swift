@@ -19,6 +19,22 @@ public enum DayFormat {
         }
     }
 
+    public static let longMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+    /// "21 to 27 December", "30 November to 6 December"
+    public static func week(_ start: LocalDate, today: LocalDate) -> String {
+        let end = start.adding(days: 6), year = end.year == today.year ? "" : " \(end.year)"
+        return "\(start.day)\(start.month == end.month ? "" : " \(longMonths[start.month - 1])") to \(end.day) \(longMonths[end.month - 1])\(year)"
+    }
+
+    /// "Thu 24 Dec"
+    public static func full(_ d: LocalDate, today: LocalDate) -> String { "\(d.weekday.short) \(day(d, today: today))" }
+
+    /// "Today, 4:00 pm"
+    public static func scheduled(_ date: Date, today: LocalDate, calendar: Calendar = .current) -> String {
+        "\(relative(LocalDate(date, calendar: calendar), today: today)), \(TimeOfDay(date, calendar: calendar).clock)"
+    }
+
     /// "Today, 4pm"
     public static func moment(_ date: Date, today: LocalDate, calendar: Calendar = .current) -> String {
         "\(relative(LocalDate(date, calendar: calendar), today: today)), \(TimeOfDay(date, calendar: calendar).short)"

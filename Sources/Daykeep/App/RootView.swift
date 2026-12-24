@@ -2,87 +2,58 @@ import DaykeepDomain
 import DaykeepServices
 import SwiftUI
 
-
 struct RootView: View {
     @Environment(DaykeepStore.self) private var store
     @Environment(Navigator.self) private var nav
-    private struct Editing: Identifiable { let id: UUID }
 
     var body: some View {
         @Bindable var nav = nav
-        NavigationSplitView {
-            List(selection: $nav.page) {
-                Label("Board", systemImage: "lightbulb").tag(Page.board)
-                Label("Week", systemImage: "calendar").tag(Page.week)
-                Label("Reminders", systemImage: "bell").tag(Page.reminders)
-                Label("Repeating", systemImage: "repeat").tag(Page.repeating)
-                Label("Summaries", systemImage: "chart.bar.doc.horizontal").tag(Page.summaries)
-                LabelsSection()
-                Section { Label("Archive", systemImage: "archivebox").tag(Page.archive); Label("Trash", systemImage: "trash").tag(Page.trash) }
-            }.safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }.navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 300)
-        } detail: {
-            ZStack { detail.transition(.opacity) }.motion(nav.page).frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background).overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
+        ZStack {
+            HStack(spacing: 0) {
+                if !nav.hidesSidebar { Sidebar(narrow: nav.compact).transition(.move(edge: .leading)) }
+                ZStack { detail.transition(.opacity) }.motion(nav.page).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, nav.hidesSidebar ? 28 : 0).background(Palette.background)
+                    .overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
+            }.allowsHitTesting(!covered).accessibilityHidden(covered)
+            if let id = nav.editing { CardEditor(id: id) { nav.editing = nil }.id(id).transition(.opacity) }
+            else if case .leftOver? = nav.sheet { LeftOverSheet { nav.sheet = nil }.transition(.opacity) }
+            if covered { NoticeView().padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading) }
         }
-        .searchable(text: $nav.query, isPresented: $nav.searching, placement: .toolbar, prompt: "Search")
-        .toolbar { ToolbarItemGroup { Group { BrainDumpButton(); FocusButton(open: open); StandupButton() }.labelStyle(.titleAndIcon) } }
-        .sheet(item: Binding { nav.editing.map(Editing.init) } set: { nav.editing = $0?.id }) { e in CardEditor(id: e.id) { nav.editing = nil } }
-        .onChange(of: store.labels) { if case .label(let id)? = nav.page, store.label(id) == nil { nav.page = .board } }
-        .frame(minWidth: 620, minHeight: 440)
+        .motion(covered).motion(nav.hidesSidebar).ignoresSafeArea()
+        .overlay(alignment: .topLeading) { if !covered, nav.hidesSidebar { SidebarToggle().padding(.leading, 78).padding(.top, 2).ignoresSafeArea() } }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 900 } action: { nav.compact = $0 }
+        .sheet(item: Binding { if case .leftOver? = nav.sheet { nil } else { nav.sheet } } set: { nav.sheet = $0 }) { s in
+            switch s {
+            case .brainDump: BrainDumpView { nav.sheet = nil }
+            case .label(let l): LabelEditor(label: l, isNew: store.label(l.id) == nil) { nav.sheet = nil }
+            case .leftOver: EmptyView()
+            }
+        }
+        .onChange(of: store.labels) { if case .label(let id) = nav.page, store.label(id) == nil { nav.page = .board } }
+        .frame(minWidth: 700, minHeight: 500).daykeepText()
     }
 
+    private var covered: Bool { if case .leftOver? = nav.sheet { true } else { nav.editing != nil } }
     private func open(_ id: UUID) { nav.editing = id }
 
     @ViewBuilder private var detail: some View {
-        if !nav.query.trimmingCharacters(in: .whitespaces).isEmpty { CardListView(source: .search(nav.query), open: open) }
+        if nav.searching { SearchPage(open: open) }
         else {
-            switch nav.page ?? .board {
-            case .board: BoardView(composerFocus: nav.composerFocus, open: open)
+            switch nav.page {
+            case .board: BoardView(open: open)
             case .week: WeekView(open: open)
-            case .summaries: SummariesView()
-            case .label(let id): CardListView(source: .label(id), open: open).id(id)
-            case .reminders: RemindersView(open: open)
-            case .repeating: RepeatingView()
-            case .archive: CardListView(source: .archive, open: open)
-            case .trash: CardListView(source: .trash, open: open)
+            case .scheduled: ScheduledView(open: open)
+            case .review: ReviewView(open: open)
+            case .label(let id): LabelPage(id: id, open: open).id(id)
+            case .archive: ArchivePage(open: open)
+            case .trash: TrashPage()
             }
         }
     }
 }
 
-/// Always in view, so nobody has to know the menu bar or ⌘, to find these.
-struct SidebarFooter: View {
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Divider().padding(.bottom, 6)
-            AppearanceMenu().menuStyle(.button).menuIndicator(.hidden).modifier(FooterRow())
-            Button { openWindow(id: "help") } label: { Label("Help", systemImage: "questionmark.circle") }.modifier(FooterRow())
-            SettingsLink { Label("Settings", systemImage: "gearshape") }.modifier(FooterRow()).help("Settings (⌘,)")
-        }.padding(.horizontal, 10).padding(.bottom, 10)
-    }
-}
-
-private struct FooterRow: ViewModifier {
-    @State private var hovering = false
-    func body(content: Content) -> some View {
-        content.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 5)
-            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: 6)).contentShape(.rect).onHover { hovering = $0 }
-    }
-}
-
-struct AppearanceMenu: View {
-    @Environment(DaykeepStore.self) private var store
-    var body: some View {
-        let theme = store.settings.theme
-        Menu {
-            Picker("Appearance", selection: store.setting(\.theme)) { ForEach(AppSettings.Theme.allCases, id: \.self) { Label($0.rawValue.capitalized, systemImage: $0.icon).tag($0) } }.pickerStyle(.inline).labelsHidden()
-        } label: { Label("Theme: \(theme.rawValue.capitalized)", systemImage: theme.icon) }
-    }
-}
-
-extension AppSettings.Theme {
-    var icon: String { switch self { case .system: "circle.lefthalf.filled"; case .light: "sun.max"; case .dark: "moon" } }
+struct SidebarToggle: View {
+    @Environment(Navigator.self) private var nav
+    var body: some View { IconButton(title: nav.hidesSidebar ? "Show sidebar" : "Hide sidebar", icon: "sidebar.left", size: 26) { nav.hidesSidebar.toggle() } }
 }
 
 struct NoticeView: View {
@@ -93,9 +64,9 @@ struct NoticeView: View {
             if let n = store.notice {
                 HStack(spacing: 14) {
                     Text(n.text)
-                    if n.canUndo { Button("Undo") { store.undo(); store.notice = nil }.buttonStyle(.plain).bold().foregroundStyle(Palette.accent) }
+                    if n.canUndo { Button("Undo") { store.undo(); store.notice = nil }.buttonStyle(.plain).bold().foregroundStyle(Color(red: 1, green: 0.87, blue: 0.5)) }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 10).foregroundStyle(.white).background(Color(white: 0.18), in: .rect(cornerRadius: 8)).shadow(radius: 4)
+                .padding(.horizontal, 16).padding(.vertical, 10).foregroundStyle(.white).background(Color(nsColor: NSColor(srgbRed: 0.165, green: 0.12, blue: 0.24, alpha: 1)), in: .rect(cornerRadius: 8)).shadow(radius: 4)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task(id: n.id) { try? await Task.sleep(for: .seconds(n.canUndo ? 7 : 4)); if !Task.isCancelled, store.notice == n { store.notice = nil } }
             }

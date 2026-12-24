@@ -2,17 +2,28 @@ import DaykeepDomain
 import Foundation
 import Observation
 
-enum Page: Hashable { case board, week, summaries, label(UUID), reminders, repeating, archive, trash }
+enum Page: Hashable { case board, week, scheduled, review, label(UUID), archive, trash }
 
 /// Which page and card are open. Menus, notifications and views all go through it.
 @MainActor @Observable final class Navigator {
-    var page: Page? = .board { didSet { if page != oldValue { query = "" } } }
+    enum Sheet: Identifiable { case brainDump, leftOver, label(TaskLabel); var id: String { switch self { case .brainDump: "dump"; case .leftOver: "left"; case .label(let l): l.id.uuidString } } }
+
+    var page: Page = .board { didSet { if page != oldValue { stopSearching() } } }
     var query = ""
-    var searching = false
+    private(set) var searching = false
+    var sheet: Sheet?
+    var showsFocus = false
+    var hidesSidebar = false
+    /// The window is too narrow for the full sidebar and all the buttons.
+    var compact = false
     var editing: UUID?
+    var helpPage: String?
     /// Goes up when the cursor should jump to the board's add field.
     private(set) var composerFocus = 0
+    private(set) var searchFocus = 0
 
-    func compose() { page = .board; editing = nil; composerFocus += 1 }
-    func find() { editing = nil; searching = true }
+    func compose() { page = .board; stopSearching(); editing = nil; composerFocus += 1 }
+    func find() { editing = nil; sheet = nil; searching = true; searchFocus += 1 }
+    func stopSearching() { searching = false; query = "" }
+    func show(_ p: Page) { stopSearching(); editing = nil; page = p }
 }

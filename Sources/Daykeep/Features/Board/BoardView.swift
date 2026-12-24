@@ -2,116 +2,101 @@ import DaykeepDomain
 import DaykeepServices
 import SwiftUI
 
-struct CardGrid: View {
-    let cards: [CardWithTasks]
-    let open: (UUID) -> Void
-    @Environment(DaykeepStore.self) private var store
-
-    var body: some View {
-        MasonryLayout {
-            ForEach(cards) { item in
-                CardView(item: item) { open(item.id) }
-                    .draggable(item.id.uuidString)
-                    .dropDestination(for: String.self) { ids, _ in
-                        guard let id = ids.first.flatMap(UUID.init(uuidString:)), cards.contains(where: { $0.id == id }) else { return false }
-                        store.reorderCard(id, before: item.id)
-                        return true
-                    }
-                    .transition(.card)
-            }
-        }.motion(cards)
-    }
-}
-
-struct SectionTitle: View {
-    let text: String
-    var body: some View { Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8) }
-}
-
 struct BoardView: View {
-    var composerFocus = 0
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
+    @Environment(Navigator.self) private var nav
+
+    private enum Item: Identifiable {
+        case card(CardWithTasks), empty, leftOver, standup
+        var id: String { switch self { case .card(let c): c.id.uuidString; case .empty: "empty"; case .leftOver: "left"; case .standup: "standup" } }
+    }
+
+    /// Today, pinned, left over, standup, upcoming days, notes, past days.
+    private var items: [Item] {
+        let s = BoardSections(store.board.filter { !($0.id == nav.editing && $0.card.hasNoText && $0.tasks.isEmpty) }, today: store.today) // a new card shows once it says something
+        return (s.today.isEmpty ? store.isReady ? [.empty] : [] : s.today.map(Item.card)) + s.pinned.map(Item.card) + (store.backlog.isEmpty ? [] : [.leftOver]) + (store.settings.showsStandup ? [.standup] : [])
+            + s.upcoming.map(Item.card) + s.others.filter { $0.card.day == nil }.map(Item.card) + s.others.filter { $0.card.day != nil }.sorted { $0.card.day! > $1.card.day! }.map(Item.card)
+    }
 
     var body: some View {
-        let s = BoardSections(store.board, today: store.today)
         ScrollView {
-            VStack(spacing: 14) {
-                composer
-                if let s = store.suggestion { SuggestionBanner(suggestion: s) }
-                if !store.stale.isEmpty { StaleBanner(tasks: store.stale) }
-                if !s.pinned.isEmpty { SectionTitle(text: "Pinned"); CardGrid(cards: s.pinned, open: open) }
-                if !s.today.isEmpty { CardGrid(cards: s.today, open: open) }
-                else if store.isReady { ContentUnavailableView("Nothing planned for today", systemImage: "sun.max", description: Text("Add your first task above.")).frame(height: 170) }
-                if !store.backlog.isEmpty { BacklogView(groups: store.backlog, open: open) }
-                if !s.others.isEmpty { SectionTitle(text: "Others"); CardGrid(cards: s.others, open: open) }
-                if !s.upcoming.isEmpty { SectionTitle(text: "Upcoming"); CardGrid(cards: s.upcoming, open: open) }
-            }.padding(20).frame(maxWidth: 1240).frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 20) {
+                BoardBar(open: open)
+                let items = items
+                MasonryLayout {
+                    ForEach(items) { item in
+                        switch item {
+                        case .card(let c): card(c).firstColumn(c.card.day == store.today && !c.card.pinned)
+                        case .empty: EmptyToday().firstColumn()
+                        case .leftOver: LeftOverCard(groups: store.backlog, stale: store.suggestion == nil ? store.stale.count : 0, open: open) { nav.sheet = .leftOver }
+                        case .standup: StandupCard()
+                        }
+                    }
+                }.motion(items.map(\.id))
+            }.page(top: 24)
         }
     }
 
-    private var composer: some View {
-        HStack(alignment: .firstTextBaseline) {
-            AddField(prompt: "Add a task for today…  try “Review PR #1771 !h at 4pm”", focusTrigger: composerFocus) { store.add($0) }.font(.title3)
-            IconButton(title: "New card", icon: "square.and.pencil") { open(store.newNote()) }
-        }
-        .padding(14).background(Palette.surface, in: .rect(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line) }.shadow(color: .black.opacity(0.08), radius: 4, y: 1).frame(maxWidth: 640)
+    private func card(_ item: CardWithTasks) -> some View {
+        CardView(item: item) { open(item.id) }.draggable(item.id.uuidString)
+            .dropDestination(for: String.self) { ids, _ in
+                guard let id = ids.first.flatMap(UUID.init(uuidString:)), id != item.id else { return false }
+                if store.board.contains(where: { $0.id == id }) { store.reorderCard(id, before: item.id) } // a card
+                else if let day = item.card.day { store.move([id], to: day) } else { store.moveToCard(id, item.id) } // a task
+                return true
+            }.transition(.card)
     }
 }
 
-/// Archive, Trash and search results: anything that loads its own cards.
-struct CardListView: View {
-    enum Source: Equatable { case archive, trash, search(String), label(UUID) }
-    let source: Source
+extension View {
+    /// The space around a page.
+    func page(top: CGFloat = 32) -> some View { padding(EdgeInsets(top: top, leading: 28, bottom: 48, trailing: 40)).frame(maxWidth: .infinity, alignment: .topLeading) }
+}
+
+private struct EmptyToday: View {
+    @Environment(DaykeepStore.self) private var store
+    var body: some View {
+        KeepCard(fill: .sand) { VStack(alignment: .leading, spacing: 0) { CardHead(title: "Today") { Text(DayFormat.full(store.today, today: store.today)) }; Text("Nothing yet. Type your first task above and press Return.").foregroundStyle(Palette.soft).padding(.vertical, 4) } }
+    }
+}
+
+/// The add field and the buttons beside it. In a narrow window, the less used ones go behind More.
+struct BoardBar: View {
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
-    @State private var cards: [CardWithTasks] = []
-    @State private var loaded = false
-    private struct Key: Equatable { let source: Source, revision: Int }
+    @Environment(Navigator.self) private var nav
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                if source == .trash {
-                    HStack {
-                        Text("Cards in Trash are deleted after 7 days.").foregroundStyle(Palette.soft)
-                        if !cards.isEmpty { Button("Empty Trash") { store.purge(cards.map(\.id)) } }
+        @Bindable var nav = nav
+        HStack(alignment: .top, spacing: 24) {
+            AddField(prompt: "Add a task…", focusTrigger: nav.composerFocus, teaches: true) { store.add($0) }.layoutPriority(1)
+            Spacer(minLength: 0)
+            Group {
+                if nav.compact {
+                    HStack(spacing: 4) {
+                        IconButton(title: "Search", icon: "magnifyingglass") { nav.find() }
+                        IconButton(title: "New card", icon: "plus") { open(store.newNote()) }
+                        MoreMenu(size: 36) {
+                            Button("Focus") { nav.showsFocus = true }
+                            if store.ai?.isOn == true { Button("Brain Dump…") { nav.sheet = .brainDump } }
+                            Button(store.settings.showsStandup ? "Hide Standup" : "Show Standup") { store.updateSettings { $0.showsStandup.toggle() } }
+                        }
                     }
+                } else {
+                    HStack(spacing: 20) {
+                        IconButton(title: "Search (⌘F)", icon: "magnifyingglass") { nav.find() }
+                        word("Focus", on: nav.showsFocus) { nav.showsFocus.toggle() }.help("Your top three right now (⇧⌘F)")
+                        if store.ai?.isOn == true { word("Brain dump") { nav.sheet = .brainDump }.help("Turn messy notes into tasks (⇧⌘D)") }
+                        word("Standup") { store.updateSettings { $0.showsStandup.toggle() } }.help(store.settings.showsStandup ? "Hide the Standup card" : "Show the Standup card")
+                        word("New card") { open(store.newNote()) }.help("A card for notes or a list (⇧⌘N)")
+                    }.fixedSize()
                 }
-                if case .label(let id) = source, let l = store.label(id) { AddField(prompt: "Add a task to \(l.name)") { store.add($0, labelIDs: [id]) }.padding(12).background(Palette.raised, in: .rect(cornerRadius: 10)).frame(maxWidth: 640) }
-                if loaded, cards.isEmpty { empty.padding(.top, 60) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14, alignment: .top)], spacing: 14) {
-                    ForEach(cards) { item in
-                        CardView(item: item) { if source != .trash { open(item.id) } }.onAppear { if item.id == cards.last?.id { more() } }
-                    }
-                }
-            }.padding(20).frame(maxWidth: 1240).frame(maxWidth: .infinity)
-        }
-        .task(id: Key(source: source, revision: store.revision)) {
-            // Wait for a pause in typing before searching.
-            if case .search = source, loaded { try? await Task.sleep(for: .milliseconds(120)); if Task.isCancelled { return } }
-            let result = switch source {
-            case .archive: await store.archive(offset: 0)
-            case .trash: await store.trashed()
-            case .search(let q): await store.search(q)
-            case .label(let id): await store.cards(label: id)
-            }
-            if !Task.isCancelled { cards = result; loaded = true }
+            }.frame(height: 48).popover(isPresented: $nav.showsFocus, arrowEdge: .bottom) { FocusPanel { nav.showsFocus = false; open($0) } }
         }
     }
 
-    private func more() {
-        guard source == .archive, cards.count % 60 == 0 else { return }
-        Task { let next = await store.archive(offset: cards.count); cards += next.filter { n in !cards.contains { $0.id == n.id } } }
-    }
-
-    @ViewBuilder private var empty: some View {
-        switch source {
-        case .archive: ContentUnavailableView("No archived cards", systemImage: "archivebox", description: Text("Finished cards move here on their own."))
-        case .trash: ContentUnavailableView("Trash is empty", systemImage: "trash")
-        case .search(let q): ContentUnavailableView.search(text: q)
-        case .label: ContentUnavailableView("Nothing with this label", systemImage: "tag")
-        }
+    private func word(_ title: String, on: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(.plain).fontWeight(on ? .semibold : .regular).underline(on).frame(minHeight: 44).contentShape(.rect)
     }
 }

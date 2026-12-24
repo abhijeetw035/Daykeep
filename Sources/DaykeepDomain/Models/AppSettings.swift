@@ -26,12 +26,17 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var aiTimes = true
     public var aiLabels = true
 
-    /// Narrower Saturday and Sunday on the week page.
-    public var compactWeekends = true
+    public var showsStandup = true
+    public var standupAt = TimeOfDay(9, 30)!
+    /// Cards without a colour of their own take one from their most urgent task.
+    public var colorsByPriority = false
+    /// These two cards are worked out, not stored, so their colours are kept here.
+    public var leftOverColor = CardColor.coral
+    public var standupColor = CardColor.dusk
     /// Finished cards older than this are deleted. 0 keeps them forever.
     public var deleteAfterYears = 0
 
-    private enum CodingKeys: String, CodingKey { case compactWeekends, deleteAfterYears, aiModel, aiTimes, aiLabels, theme, weekStart, autoPriority, keywords, escalate, archiveAfterDays, notifications, morningOn, morningAt, eveningOn, eveningAt, summaryDays, issueBase, quickAdd }
+    private enum CodingKeys: String, CodingKey { case showsStandup, standupAt, colorsByPriority, leftOverColor, standupColor, deleteAfterYears, aiModel, aiTimes, aiLabels, theme, weekStart, autoPriority, keywords, escalate, archiveAfterDays, notifications, morningOn, morningAt, eveningOn, eveningAt, summaryDays, issueBase, quickAdd }
 
     public init() {}
 
@@ -42,7 +47,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         read(.theme, &theme); read(.weekStart, &weekStart); read(.autoPriority, &autoPriority); read(.keywords, &keywords); read(.escalate, &escalate)
         read(.archiveAfterDays, &archiveAfterDays); read(.notifications, &notifications); read(.morningOn, &morningOn); read(.morningAt, &morningAt)
         read(.eveningOn, &eveningOn); read(.eveningAt, &eveningAt); read(.summaryDays, &summaryDays); read(.issueBase, &issueBase)
-        read(.compactWeekends, &compactWeekends); read(.deleteAfterYears, &deleteAfterYears)
+        read(.showsStandup, &showsStandup); read(.standupAt, &standupAt); read(.colorsByPriority, &colorsByPriority); read(.leftOverColor, &leftOverColor); read(.standupColor, &standupColor); read(.deleteAfterYears, &deleteAfterYears)
         read(.aiModel, &aiModel); read(.aiTimes, &aiTimes); read(.aiLabels, &aiLabels)
         if c.contains(.quickAdd) { quickAdd = try? c.decode(Hotkey.self, forKey: .quickAdd) }
     }
@@ -52,7 +57,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
         try c.encode(theme, forKey: .theme); try c.encode(weekStart, forKey: .weekStart); try c.encode(autoPriority, forKey: .autoPriority); try c.encode(keywords, forKey: .keywords); try c.encode(escalate, forKey: .escalate)
         try c.encode(archiveAfterDays, forKey: .archiveAfterDays); try c.encode(notifications, forKey: .notifications); try c.encode(morningOn, forKey: .morningOn); try c.encode(morningAt, forKey: .morningAt)
         try c.encode(eveningOn, forKey: .eveningOn); try c.encode(eveningAt, forKey: .eveningAt); try c.encode(summaryDays, forKey: .summaryDays); try c.encode(issueBase, forKey: .issueBase)
-        try c.encode(compactWeekends, forKey: .compactWeekends); try c.encode(deleteAfterYears, forKey: .deleteAfterYears)
+        try c.encode(showsStandup, forKey: .showsStandup); try c.encode(standupAt, forKey: .standupAt); try c.encode(colorsByPriority, forKey: .colorsByPriority); try c.encode(leftOverColor, forKey: .leftOverColor); try c.encode(standupColor, forKey: .standupColor)
+        try c.encode(deleteAfterYears, forKey: .deleteAfterYears)
         try c.encode(aiModel, forKey: .aiModel); try c.encode(aiTimes, forKey: .aiTimes); try c.encode(aiLabels, forKey: .aiLabels)
         try c.encode(quickAdd, forKey: .quickAdd) // written even when nil, so "off" isn't read as "missing"
     }
