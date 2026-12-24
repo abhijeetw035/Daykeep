@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daykeep, Review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0;background:#fff}
+a{color:#2A1F3D}a:hover{color:#5B3F8C}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:#6B6577}
+input[type=checkbox]{accent-color:#2A1F3D}
+.quiet{opacity:0;transition:opacity .12s}
+.card:hover .quiet,.card:focus-within .quiet{opacity:1}
+@media (hover:none){.quiet{opacity:1}}
+:focus-visible{outline:2px solid #5B3F8C;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 820px; display: flex; flex-wrap: wrap; background: #FFFFFF; color: #2A1F3D; font-family: -apple-system, BlinkMacSystemFont, Inter, sans-serif; font-size: 15px; line-height: 1.4">
+
+<nav aria-label="Main" style="flex: 1 0 204px; box-sizing: border-box; padding: 28px 12px 20px; background: #F7F5FA; display: flex; flex-direction: column; gap: 22px">
+<div style="padding: 0 14px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 21px; font-weight: 700">Daykeep</div>
+<div style="display: flex; flex-direction: column; gap: 2px"><a href="Main.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="3" width="6" height="8" rx="1.5"></rect><rect x="11.500" y="3" width="5.500" height="5" rx="1.5"></rect><rect x="11.500" y="10.500" width="5.500" height="6.500" rx="1.5"></rect><rect x="3" y="13.500" width="6" height="3.500" rx="1.5"></rect></svg>Board</a><a href="Week.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="4" width="14" height="13" rx="2"></rect><path d="M3 8.500h14M7 2.500v3M13 2.500v3"></path></svg>Week</a><a href="Scheduled.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 14V9a5 5 0 0110 0v5l1.500 1h-13zM8.500 17.500h3"></path></svg>Scheduled</a><a href="Review.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: #FFDF80; font-weight: 600; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 10.500l4 4 8-9"></path></svg>Review</a></div>
+<div style="display: flex; flex-direction: column"><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #2A1F3D; text-align: left"><span aria-hidden="true" style="width: 12px; height: 12px; margin: 0 4px; border-radius: 6px; background: #E98B80; flex: none"></span>others</button><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #5F5A6B; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="flex: none"><path d="M10 5v10M5 10h10"></path></svg>New label</button></div>
+<div style="margin-top: auto; display: flex; flex-direction: column"><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #5F5A6B; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="4" width="14" height="4" rx="1"></rect><path d="M4.500 8v8h11V8M8 11h4"></path></svg>Archive</button><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #5F5A6B; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 6h12M8 6V4h4v2M5.500 6l.8 11h7.4l.8-11"></path></svg>Trash</button></div>
+</nav>
+<main style="flex: 999 1 480px; min-width: 0; box-sizing: border-box; padding: 32px 40px 48px 28px; display: flex; flex-direction: column; gap: 28px">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px"><h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; line-height: 1.15; font-weight: 600">14 to 20 December</h1><div style="display: flex"><button aria-label="Previous week" style="width: 44px; height: 44px; border: 0; background: none; color: #2A1F3D"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4L6.5 10l6 6"></path></svg></button><button aria-label="Next week" style="width: 44px; height: 44px; border: 0; background: none; color: #2A1F3D"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 4l6 6-6 6"></path></svg></button></div></header>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px"><section style="background: #D9EEE3; border: 1px solid #DAD6E0; border-radius: 12px; box-sizing: border-box; flex: 1 1 280px; max-width: 440px; padding: 18px 20px 12px"><h2 style="margin: 0 0 6px; font-size: 17px; font-weight: 600">9 done</h2><ul style="margin: 0; padding: 0; list-style: none"><li style="padding: 7px 0">Look into the issue #1821</li><li style="padding: 7px 0">Start dev of the issue #1823</li><li style="padding: 7px 0">11.00AM meet with Sharad</li><li style="padding: 7px 0">Meet with Rohan (Connect)</li><li style="padding: 7px 0">have to schedule meet with the Shubham</li><li style="padding: 7px 0">Build Daykeep</li><li style="padding: 7px 0">can run local claude review</li><li style="padding: 7px 0">Get content for engineering standup before 9.30AM (twice)</li></ul></section><section style="background: #FBDDD7; border: 1px solid #DAD6E0; border-radius: 12px; box-sizing: border-box; flex: 1 1 280px; max-width: 440px; padding: 18px 20px 12px"><h2 style="margin: 0 0 6px; font-size: 17px; font-weight: 600">3 left over</h2><ul style="margin: 0; padding: 0; list-style: none"><li style="padding: 7px 0">Schedule meets with other ppl</li><li style="padding: 7px 0">Watch the video in the #general</li><li style="padding: 7px 0">can run local claude review</li></ul></section></div><button style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid #8D869B; border-radius: 10px; background: none; color: #2A1F3D">Copy</button>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

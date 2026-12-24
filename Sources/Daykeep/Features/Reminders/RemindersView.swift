@@ -9,33 +9,24 @@ struct RemindersView: View {
     @Environment(AppContainer.self) private var container: AppContainer?
     @State private var tasks: [TaskItem] = []
     @State private var loaded = false
-    @State private var access = NotificationAccess.allowed
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Reminders").font(.title2.weight(.semibold))
-                if access == .denied { denied }
-                if loaded, tasks.isEmpty { ContentUnavailableView("No reminders", systemImage: "bell", description: Text("Add a time to a task, such as “Call vendor at 4pm”.")).padding(.top, 50) }
+                if container?.reminders?.access == .denied { NotificationsOff().padding(12).background(Palette.raised, in: .rect(cornerRadius: 10)) }
+                if loaded, tasks.isEmpty { ContentUnavailableView("No reminders", systemImage: "bell", description: Text("Add a time to a task, such as “Call vendor at 4pm”.")).frame(maxWidth: .infinity).padding(.top, 50) }
                 ForEach(days, id: \.day) { group in
                     SectionTitle(text: DayFormat.relative(group.day, today: store.today))
                     ForEach(group.tasks) { row($0) }
                 }
             }.padding(24).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
         }
-        .task(id: store.revision) { tasks = await store.reminders(); loaded = true; if let container { access = await container.notifications.access() } }
+        .task(id: store.revision) { tasks = await store.reminders(); loaded = true }
     }
 
     private var days: [(day: LocalDate, tasks: [TaskItem])] {
         Dictionary(grouping: tasks) { LocalDate($0.remindAt!, calendar: store.clock.calendar) }.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
-    }
-
-    private var denied: some View {
-        HStack {
-            Label("macOS isn’t allowing notifications from Daykeep.", systemImage: "bell.slash")
-            Spacer()
-            Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!) }
-        }.padding(12).background(Palette.raised, in: .rect(cornerRadius: 10))
     }
 
     private func row(_ t: TaskItem) -> some View {
@@ -77,4 +68,14 @@ struct ReminderPicker: View {
     }
 
     private func set(_ d: Date?) { store.setReminder(task.id, at: d); close() }
+}
+
+struct NotificationsOff: View {
+    var body: some View {
+        HStack {
+            Label("macOS isn’t allowing notifications from Daykeep.", systemImage: "bell.slash")
+            Spacer()
+            Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.daykeep.app")!) }
+        }
+    }
 }

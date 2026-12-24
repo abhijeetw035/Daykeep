@@ -2,6 +2,15 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 2.3.2 - 2026-12-25
+
+- Theme, Help and Settings are at the bottom of the sidebar. Before, they were only in the menu bar.
+- Focus and Standup show their names in the toolbar, and the View menu can change the theme.
+- New Label… and Edit… open one pop-up. Before, it came back after Cancel, once for every row in the Labels list.
+- After you turn on notifications in System Settings, Daykeep notices when you come back to it. Reminders that were blocked until then are scheduled; before, they stayed silent.
+- Weekend columns on the week page no longer break words, and messages on empty pages are centred.
+- New: a [complete guide](https://github.com/abhijeetw035/Daykeep/blob/main/docs/FEATURES.md) and a [roadmap](https://github.com/abhijeetw035/Daykeep/blob/main/docs/ROADMAP.md).
+
 ## 2.3.1 - 2026-12-24
 
 - The downloaded app keeps a valid signature when you unpack it with `unzip` in Terminal. Unpacking in Finder already worked.

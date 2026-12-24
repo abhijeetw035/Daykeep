@@ -51,9 +51,11 @@ struct GeneralSettings: View {
 
 struct NotificationSettings: View {
     @Environment(DaykeepStore.self) private var store
+    @Environment(AppContainer.self) private var container: AppContainer?
 
     var body: some View {
         Form {
+            if store.settings.notifications, container?.reminders?.access == .denied { NotificationsOff() }
             Toggle("Allow reminders and summaries", isOn: store.setting(\.notifications))
             Section("Summaries") {
                 Toggle("Morning", isOn: store.setting(\.morningOn))

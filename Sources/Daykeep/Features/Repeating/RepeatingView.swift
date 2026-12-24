@@ -44,7 +44,7 @@ struct RepeatingView: View {
                 Text("Repeating").font(.title2.weight(.semibold))
                 AddField(prompt: "Add a repeating task…  try “Standup every weekday at 10:25am”") { store.add(store.parse($0).frequency == nil ? "\($0) every day" : $0) }
                     .padding(12).background(Palette.raised, in: .rect(cornerRadius: 10))
-                if store.rules.isEmpty { ContentUnavailableView("Nothing repeats yet", systemImage: "repeat").padding(.top, 50) }
+                if store.rules.isEmpty { ContentUnavailableView("Nothing repeats yet", systemImage: "repeat").frame(maxWidth: .infinity).padding(.top, 50) }
                 ForEach(store.rules) { rule in
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {

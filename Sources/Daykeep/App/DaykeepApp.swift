@@ -59,6 +59,9 @@ struct MainWindow: View {
 
     @objc nonisolated private func timeChanged() { Task { @MainActor in await container.timeChanged() } }
 
+    /// Notifications may have been turned on or off in System Settings in the meantime.
+    func applicationDidBecomeActive(_: Notification) { Task { await container.reminders?.refresh() } }
+
     /// Closing the window leaves the menu bar item and reminders running.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows visible: Bool) -> Bool { if !visible { container.showWindow() }; return true }

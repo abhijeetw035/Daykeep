@@ -19,7 +19,7 @@ struct WeekView: View {
             header
             if let summary { WeekStrip(summary: summary) }
             ScrollView {
-                WeekColumns(weights: days.map { store.settings.compactWeekends && $0.weekday.isWeekend && $0 != store.today ? 0.72 : 1 }) {
+                WeekColumns(weights: days.map { store.settings.compactWeekends && $0.weekday.isWeekend && $0 != store.today ? 0.8 : 1 }) {
                     ForEach(days, id: \.self) { day in DayColumn(day: day, cards: cards.filter { $0.card.day == day }, open: open) }
                 }.motion(cards)
             }
@@ -90,7 +90,9 @@ struct WeekColumns: Layout {
     var spacing: CGFloat = 8, minHeight: CGFloat = 380
 
     private func widths(_ total: CGFloat) -> [CGFloat] {
-        let free = max(0, total - spacing * CGFloat(weights.count - 1)), sum = weights.reduce(0, +)
+        let free = max(0, total - spacing * CGFloat(weights.count - 1))
+        // In a small window, narrower columns would break words, so all days are equal.
+        let weights = free * (weights.min() ?? 1) / weights.reduce(0, +) < 125 ? weights.map { _ in 1 } : weights, sum = weights.reduce(0, +)
         return weights.map { free * $0 / sum }
     }
 

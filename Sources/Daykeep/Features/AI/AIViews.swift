@@ -28,7 +28,7 @@ struct AISettings: View {
                     }
                     if let problem { Text(problem).font(.caption).foregroundStyle(Palette.high) }
                 } footer: {
-                    Text("AI is optional and off until you add a key. When it’s on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. Nothing else is sent.").foregroundStyle(Palette.soft)
+                    Text("AI is optional and off until you add a key. When it’s on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. Nothing else is sent.").foregroundStyle(Palette.soft).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Section("When you add a task") {
                     Toggle("Find a day or time Daykeep missed", isOn: store.setting(\.aiTimes))

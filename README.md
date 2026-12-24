@@ -67,4 +67,4 @@ To try a build without touching your own data, set a separate folder:
 DAYKEEP_HOME=/tmp/daykeep dist/Daykeep.app/Contents/MacOS/Daykeep
 ```
 
-[How it's built](docs/ARCHITECTURE.md) · [Changes](CHANGELOG.md)
+[Complete guide](docs/FEATURES.md) · [Roadmap](docs/ROADMAP.md) · [How it's built](docs/ARCHITECTURE.md) · [Changes](CHANGELOG.md)
