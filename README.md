@@ -1,17 +1,17 @@
 # Daykeep
 
-A daily task board for the Mac. One card per day, coloured by priority, white when everything is done.
+A daily task board for the Mac. One card per day, in the style of paper notes.
 
 - Type tasks the way you'd say them: `Review PR #1771 !h tomorrow at 4pm @work`
-- Unfinished tasks wait in a Backlog instead of piling onto today
+- Unfinished tasks wait in Left over instead of piling onto today
 - Reminders that ring even when Daykeep is closed, with Done and Snooze
 - A card per label each day, so work and home stay apart
-- Repeating tasks, a week page, standup notes, focus and weekly summaries
+- Repeating tasks, a week page, a standup card, focus and weekly review
 - Menu bar item and quick add from any app with ⌥⇧Space
 - ⌘Z undoes anything
 - Optional AI with your own [Groq](https://console.groq.com) key: turn notes into tasks, break a task into steps, rewrite your standup
 
-Native Swift, about 2 MB, with no third-party code. Your data stays on your Mac, and Daykeep doesn't use the network unless you turn on AI.
+Native Swift, about 3 MB, with no third-party code. Your data stays on your Mac, and Daykeep doesn't use the network unless you turn on AI.
 
 ## Install
 
@@ -35,7 +35,8 @@ Everything is explained in **Help → Daykeep Help**.
 | `2pm-3pm` | A reminder at the start, with the range kept in the text |
 | `every weekday at 10:25am`, `every mon and wed` | A repeating task |
 | `@work` | A label with its own card each day, created if it's new |
-| `waiting on Priya` | A blocker |
+| `#work` | The same, for a label you already have |
+| `waiting on Priya` | Marks the task as blocked |
 | `#1771` | A link, once you set the address in Settings |
 
 What Daykeep understood appears under the field as you type.
@@ -66,5 +67,7 @@ To try a build without touching your own data, set a separate folder:
 ```
 DAYKEEP_HOME=/tmp/daykeep dist/Daykeep.app/Contents/MacOS/Daykeep
 ```
+
+The heading font is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), used under the SIL Open Font Licence (`Resources/Fonts/OFL.txt`).
 
 [Complete guide](docs/FEATURES.md) · [Roadmap](docs/ROADMAP.md) · [How it's built](docs/ARCHITECTURE.md) · [Changes](CHANGELOG.md)

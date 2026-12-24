@@ -1,41 +1,130 @@
 import DaykeepDomain
 import SwiftUI
 
-/// Small rounded tag.
-struct Chip: View {
-    let text: String
-    var icon: String?
-    var fill: Color = .primary.opacity(0.08)
-    var tint: Color = .primary
+struct Dot: View {
+    let color: Color
+    var size: CGFloat = 9
+    var body: some View { Circle().fill(color).strokeBorder(Palette.ink.opacity(0.18), lineWidth: 0.5).frame(width: size, height: size).accessibilityHidden(true) }
+}
 
+/// Solid red is high, solid amber is mid, a blue ring is low, so they differ without colour too.
+struct PriorityDot: View {
+    let priority: Priority
     var body: some View {
-        HStack(spacing: 3) {
-            if let icon { Image(systemName: icon).imageScale(.small) }
-            Text(text).lineLimit(1)
-        }
-        .font(.caption).foregroundStyle(tint).padding(.horizontal, 7).padding(.vertical, 2).background(fill, in: .capsule)
-        .overlay { Capsule().strokeBorder(.primary.opacity(0.14)) } // keeps a label visible on a card of its own colour
+        Group { if priority == .low { Circle().strokeBorder(Palette.low, lineWidth: 2) } else { Circle().fill(Palette.dot(priority)) } }
+            .frame(width: 9, height: 9).accessibilityLabel("\(priority.name.capitalized) priority")
     }
+}
+
+/// A small icon with a word after it, on the line under a task.
+struct Detail: View {
+    let text: String, icon: String
+    /// One text instead of three views: a full board has a hundred of these.
+    var body: some View { Text("\(Text(Image(systemName: icon)).font(.system(size: 12)))\u{2002}\(text)").lineLimit(1).accessibilityLabel(text) }
+}
+
+struct LabelTag: View {
+    let label: TaskLabel
+    var body: some View { HStack(spacing: 6) { Dot(color: Palette.labelDot(label.color)); Text(label.title).lineLimit(1) }.note() }
 }
 
 struct IconButton: View {
     let title: String, icon: String
-    var active = false
+    var size: CGFloat = 36, active = false
     let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
-        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(active ? Color.primary : Palette.soft).help(title)
+        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: size < 32 ? 13 : 15)).foregroundStyle(active || size < 32 ? Palette.ink : Palette.soft)
+            .modifier(IconSpot(size: size, active: active)).help(title)
+    }
+}
+
+/// The square or round area behind an icon button or icon menu.
+struct IconSpot: ViewModifier {
+    var size: CGFloat = 36, active = false
+    @State private var hovering = false
+    func body(content: Content) -> some View {
+        content.frame(width: size, height: size).background(hovering || active ? Palette.hover : .clear, in: .rect(cornerRadius: size < 32 ? 6 : size / 2)).contentShape(.rect).onHover { hovering = $0 }
+    }
+}
+
+/// A plain word that acts, such as "Move to today" at the bottom of a card.
+struct WordButton: View {
+    let title: String
+    var strong = false, danger = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    init(_ title: String, strong: Bool = false, danger: Bool = false, action: @escaping () -> Void) { self.title = title; self.strong = strong; self.danger = danger; self.action = action }
+
+    var body: some View {
+        Button(action: action) { Text(title).underline(hovering).lineLimit(1) }.buttonStyle(.plain).font(.system(size: 14, weight: strong ? .semibold : .regular))
+            .foregroundStyle(danger ? Palette.danger : strong ? Palette.ink : Palette.soft).padding(.vertical, 5).contentShape(.rect).onHover { hovering = $0 }.fixedSize()
+    }
+}
+
+/// Buttons in windows: outlined, filled for the main one, red for deleting.
+struct BoxButton: ButtonStyle {
+    enum Kind { case plain, main, delete }
+    var kind = Kind.plain
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.lineLimit(1).font(.system(size: 15, weight: kind == .plain ? .regular : .semibold)).foregroundStyle(kind == .plain ? Palette.ink : kind == .main ? Palette.onInk : .white)
+            .padding(.horizontal, 16).frame(minHeight: 36).background(kind == .plain ? Palette.background : kind == .main ? Palette.ink : Palette.deleteButton, in: .rect(cornerRadius: 8))
+            .overlay { if kind == .plain { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.outline) } }
+            .opacity(enabled ? configuration.isPressed ? 0.75 : 1 : 0.45).contentShape(.rect)
+    }
+}
+
+struct RoundButton: View {
+    let title: String, icon: String
+    let action: () -> Void
+    var body: some View {
+        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 15, weight: .medium)).frame(width: 44, height: 44).background(Palette.background, in: .circle)
+            .overlay { Circle().strokeBorder(Palette.outline) }.contentShape(.circle).help(title)
     }
 }
 
 struct Checkbox: View {
     let task: TaskItem
+    /// A full board has a hundred, and real buttons would cost it 5 MB. VoiceOver can't tell the difference.
+    var light = false
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Image(systemName: task.done ? "checkmark.square.fill" : "square").font(.system(size: 15)).contentTransition(.symbolEffect(.replace)) }
-            .buttonStyle(.plain).foregroundStyle(Palette.soft)
-            .accessibilityLabel(task.done ? "Mark not done: \(task.text)" : "Mark done: \(task.text)")
+        Group {
+            if light { CheckMark(on: task.done).onTapGesture(perform: action).accessibilityElement().accessibilityAddTraits(.isButton).accessibilityAction(.default, action) }
+            else { Button(action: action) { CheckMark(on: task.done) }.buttonStyle(.plain) }
+        }.accessibilityLabel(task.done ? "Mark not done: \(task.text)" : "Mark done: \(task.text)")
+    }
+}
+
+struct CheckMark: View {
+    let on: Bool
+    var body: some View {
+        RoundedRectangle(cornerRadius: 3).fill(on ? Palette.tick : Palette.box).strokeBorder(on ? Palette.tick : Palette.outline)
+            .overlay { if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.onInk) } }.frame(width: 18, height: 18).contentShape(.rect)
+    }
+}
+
+/// A box with an outline that thickens while you type in it.
+struct FieldBox: ViewModifier {
+    let focused: Bool
+    var height: CGFloat = 48, radius: CGFloat = 12
+    func body(content: Content) -> some View {
+        content.textFieldStyle(.plain).padding(.horizontal, height > 40 ? 18 : 11).frame(minHeight: height).background(Palette.background, in: .rect(cornerRadius: radius))
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(focused ? Palette.accent : Palette.outline, lineWidth: focused ? 2 : 1) }
+    }
+}
+
+/// What an empty page says.
+struct EmptyPage: View {
+    let title: String, text: String
+    var body: some View {
+        VStack(spacing: 8) { Text(title).font(Heading.card); Text(text).foregroundStyle(Palette.soft).multilineTextAlignment(.center).frame(maxWidth: 340) }
+            .frame(maxWidth: .infinity, minHeight: 380).accessibilityElement(children: .combine)
     }
 }
 
@@ -54,9 +143,12 @@ struct TaskText: View {
     }
 }
 
-/// Keep-style columns: each card goes under the shortest one.
+private struct FirstColumn: LayoutValueKey { static let defaultValue = false }
+extension View { func firstColumn(_ on: Bool = true) -> some View { layoutValue(key: FirstColumn.self, value: on) } }
+
+/// Keep-style columns: each card goes under the shortest one, and Today stays in the first.
 struct MasonryLayout: Layout {
-    var minWidth: CGFloat = 250, spacing: CGFloat = 14
+    var minWidth: CGFloat = 250, maxWidth: CGFloat = 400, maxColumns = 3, spacing: CGFloat = 16
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { place(proposal.width ?? 800, subviews).size }
 
@@ -66,10 +158,10 @@ struct MasonryLayout: Layout {
     }
 
     private func place(_ width: CGFloat, _ views: Subviews) -> (frames: [CGRect], size: CGSize) {
-        let columns = max(1, Int((width + spacing) / (minWidth + spacing))), w = (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
+        let columns = min(maxColumns, max(1, Int((width + spacing) / (minWidth + spacing)))), w = min(maxWidth, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
         var heights = [CGFloat](repeating: 0, count: columns)
         let frames = views.map { view in
-            let c = heights.indices.min { heights[$0] < heights[$1] }!, h = view.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
+            let c = view[FirstColumn.self] ? 0 : heights.indices.min { heights[$0] < heights[$1] }!, h = view.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
             defer { heights[c] += h + spacing }
             return CGRect(x: CGFloat(c) * (w + spacing), y: heights[c], width: w, height: h)
         }
@@ -79,7 +171,7 @@ struct MasonryLayout: Layout {
 
 /// Wraps chips onto new lines.
 struct FlowLayout: Layout {
-    var spacing: CGFloat = 5
+    var spacing: CGFloat = 5, lineSpacing: CGFloat = 2
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { place(proposal.width ?? .infinity, subviews).size }
 
@@ -91,7 +183,7 @@ struct FlowLayout: Layout {
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         let points = views.map { view in
             let s = view.sizeThatFits(.unspecified)
-            if x > 0, x + s.width > width { x = 0; y += line + spacing; line = 0 }
+            if x > 0, x + s.width > width { x = 0; y += line + lineSpacing; line = 0 }
             defer { x += s.width + spacing; line = max(line, s.height); widest = max(widest, x - spacing) }
             return CGPoint(x: x, y: y)
         }

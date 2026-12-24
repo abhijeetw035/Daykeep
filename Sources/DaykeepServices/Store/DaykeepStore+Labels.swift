@@ -39,7 +39,7 @@ extension DaykeepStore {
                 c.labelIDs.removeAll { $0 == id }
                 if c.laneLabelID == id {
                     // Its cards join that day's General card, or become it.
-                    if c.trashedAt == nil, let day = c.day, var general = try await repository.cards(in: day...day).map(\.card).first(where: { $0.laneLabelID == nil }) {
+                    if c.trashedAt == nil, let day = c.day, var general = try await repository.cards(in: day...day).map(\.card).first(where: { $0.kind == .day && $0.laneLabelID == nil }) {
                         general.body = [general.body, c.body].filter { !$0.isEmpty }.joined(separator: "\n")
                         general.archived = general.archived && c.archived
                         changes.append(.saveCard(general))

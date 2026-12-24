@@ -35,7 +35,7 @@ import Testing
                      CardWithTasks(t, [TaskItem(cardID: t.id, text: "deploy", priority: .high, originDay: today, createdAt: now)])]
         let p = plan(AppSettings(), [], [], board, backlog: 2)
         #expect(p.first?.body == "1 done, 1 left: open")
-        #expect(p.first { $0.kind == .morning(today.adding(days: 1)) }?.body == "1 task, 1 high priority. 3 in the Backlog. First: deploy")
+        #expect(p.first { $0.kind == .morning(today.adding(days: 1)) }?.body == "1 task, 1 high priority. 3 left over. First: deploy")
         #expect(!p.contains { LocalDate($0.date, calendar: cal).weekday.isWeekend })
         var weekend = AppSettings(); weekend.summaryDays = [.saturday]
         #expect(plan(weekend).allSatisfy { LocalDate($0.date, calendar: cal).weekday == .saturday } && !plan(weekend).isEmpty)

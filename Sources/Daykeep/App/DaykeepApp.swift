@@ -15,8 +15,8 @@ import SwiftUI
         Window("Daykeep", id: "main") { MainWindow().environment(delegate.container).environment(delegate.container.navigator) }
             .windowStyle(.hiddenTitleBar).defaultSize(width: 1180, height: 800)
             .commands { AppCommands(container: delegate.container) }
-        Window("Daykeep Help", id: "help") { HelpView() }.defaultSize(width: 820, height: 600).commandsRemoved()
-        Settings { SettingsView().environment(delegate.container) }
+        Window("Daykeep Help", id: "help") { HelpView().environment(delegate.container.navigator) }.defaultSize(width: 820, height: 600).commandsRemoved()
+        Settings { SettingsView().environment(delegate.container) }.windowResizability(.contentSize)
     }
 }
 
@@ -31,7 +31,7 @@ struct MainWindow: View {
             if closed { Color.clear }
             else if let store = container.store { RootView().environment(store) }
             else if let failure = container.failure { ContentUnavailableView("Daykeep couldn’t open your data", systemImage: "externaldrive.badge.xmark", description: Text(failure)).padding(40) }
-            else { ProgressView().frame(minWidth: 620, minHeight: 440) }
+            else { ProgressView().frame(minWidth: 700, minHeight: 500) }
         }
         .onAppear { container.showWindow = { [openWindow] in openWindow(id: "main"); NSApp.activate() } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in

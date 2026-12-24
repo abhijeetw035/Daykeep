@@ -13,7 +13,7 @@ cp "$BIN/Daykeep" "$APP/Contents/MacOS/"
 strip -Sx "$APP/Contents/MacOS/Daykeep"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 sed "s/@VERSION@/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
-cp -R Resources/Help "$APP/Contents/Resources/"
+cp -R Resources/Help Resources/Fonts "$APP/Contents/Resources/"
 codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 # Leave out extended attributes: unzip would turn them into files that break the signature.

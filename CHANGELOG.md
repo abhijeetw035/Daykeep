@@ -2,6 +2,39 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 2.4.0 - 2026-12-25
+
+A new design for every screen. Your data and features are the same.
+
+**New look**
+
+- Plain cards in soft colours, a new heading font, and matching light and dark themes. Today is yellow; other cards are white until you colour them. To keep colours by priority, turn on **Colour cards by priority** in Settings → General.
+- **Scheduled** replaces Reminders and Repeating. **Review** replaces Summaries. The Backlog is now called **Left over**.
+- Point at a task to move it, add a reminder or open More. Right-click gives the same menu everywhere.
+- Cards open over the board in their own colour. Return starts the next task and Tab makes a step.
+- Works in a narrow window: the sidebar shrinks to icons and the week uses two columns.
+
+**New**
+
+- Standup is a card on the Board that follows your tasks until you edit it. ⇧⌘C copies it.
+- Focus says why it chose each task (⇧⌘F).
+- Search has its own page and marks the words it found.
+- Snooze reminders from the Scheduled page: 10 minutes, 1 hour, this evening, tomorrow or any time.
+- Move a task to any card, make it a step, or link it to an issue, all from its menu.
+- `#work` adds a label you already have. The add field shows examples before you type.
+- Trash shows how many days each card has left, and asks before deleting forever.
+
+**Fixed**
+
+- One week could have two summaries with different numbers, and tasks finished late in the evening could be missing. Review counts from the tasks themselves.
+- Finished tasks beyond the fourth were hidden without saying so. Cards now say how many more there are.
+- Repeating tasks are listed with their next times, not only on the day they're due.
+- A message shown once after a week no longer comes back after 3 days; it waits a week.
+
+**Removed**
+
+- The narrow weekends setting, because all days on the week page are now the same size.
+
 ## 2.3.2 - 2026-12-25
 
 - Theme, Help and Settings are at the bottom of the sidebar. Before, they were only in the menu bar.

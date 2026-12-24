@@ -65,11 +65,11 @@ public struct ReminderPlanner: Sendable {
 
     private func morning(_ day: LocalDate, _ rules: [Rule], _ board: [CardWithTasks], _ backlog: Int) -> PlannedNotification {
         let open = board.filter { $0.card.day == day }.flatMap(\.open), repeats = rules.filter { RuleEngine.isDue($0, on: day) }.count
-        // What is still open today will be in the Backlog by then.
+        // What is still open today will be left over by then.
         let late = backlog + board.filter { ($0.card.day.map { $0 >= today && $0 < day }) ?? false }.flatMap(\.open).filter { $0.ruleID == nil }.count
         let count = open.count + repeats, high = open.filter { $0.priority == .high }.count
         var parts = [count == 0 ? "Nothing planned yet" : "\(count) task\(count == 1 ? "" : "s")" + (high > 0 ? ", \(high) high priority" : "")]
-        if late > 0 { parts.append("\(late) in the Backlog") }
+        if late > 0 { parts.append("\(late) left over") }
         if let top = open.max(by: { $0.priority < $1.priority }) { parts.append("First: \(top.text)") }
         return PlannedNotification(kind: .morning(day), date: day.at(settings.morningAt, calendar: calendar), title: "Good morning", body: parts.joined(separator: ". "))
     }

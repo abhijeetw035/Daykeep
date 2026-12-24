@@ -6,11 +6,11 @@ import Testing
 @testable import DaykeepServices
 
 /// Draws real screens in a window that is never shown. Set DAYKEEP_SNAPSHOTS to a folder to keep the pictures.
-@MainActor func render(_ name: String, dark: Bool = false, size: CGSize = CGSize(width: 1100, height: 760), _ view: some View) async throws {
+@MainActor func render(_ name: String, dark: Bool = false, size: CGSize = CGSize(width: 1100, height: 760), nav: Navigator = Navigator(), _ view: some View) async throws {
     let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).background(Palette.background))
+    let host = NSHostingView(rootView: view.environment(nav).daykeepText().frame(width: size.width, height: size.height).background(Palette.background))
     window.contentView = host; host.layoutSubtreeIfNeeded()
     for _ in 0..<12 { try await Task.sleep(for: .milliseconds(25)); host.layoutSubtreeIfNeeded() }
     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -36,67 +36,64 @@ import Testing
 
 @MainActor @Suite struct SnapshotTests {
     @Test func board() async throws {
-        let store = try await sampleStore()
-        try await render("board", BoardView { _ in }.environment(store))
-        try await render("board-dark", dark: true, BoardView { _ in }.environment(store))
+        let store = try await sampleStore(); store.add("Demo for the client @work"); store.add("Gym at 9pm @home"); store.add("Groceries @home tomorrow"); await store.settled(); store.notice = nil
+        for dark in [false, true] { try await render("board" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 1280, height: 900), RootView().environment(store)) }
+        try await render("board-small", size: CGSize(width: 760, height: 900), RootView().environment(store))
+        try await render("focus", size: CGSize(width: 380, height: 300), FocusPanel { _ in }.environment(store))
+        try await render("left-over", size: CGSize(width: 900, height: 600), LeftOverSheet {}.environment(store))
     }
 
-    @Test func editor() async throws {
-        let store = try await sampleStore(), id = try #require(store.board.first { $0.card.day == store.today }).id
-        try await render("editor", size: CGSize(width: 560, height: 520), CardEditor(id: id) {}.environment(store))
-    }
-
-    @Test func reminders() async throws {
-        let store = try await sampleStore(); store.add("Standup every weekday at 10:25am @work"); store.add("Rent every month on 31"); await store.settled(); store.notice = nil
-        try await render("reminders", size: CGSize(width: 800, height: 420), RemindersView { _ in }.environment(store))
-        try await render("repeating", size: CGSize(width: 800, height: 420), RepeatingView().environment(store))
-        try await render("rule", size: CGSize(width: 460, height: 380), RuleEditor(rule: store.rules[0]) {}.environment(store))
-    }
-
-    @Test func week() async throws {
-        let store = try await sampleStore(); store.add("Standup every weekday at 10:25am @work"); await store.settled(); store.notice = nil
-        try await render("week", WeekView { _ in }.environment(store))
-        try await render("focus", size: CGSize(width: 380, height: 260), FocusPanel { _ in }.environment(store))
-        try await render("standup", size: CGSize(width: 400, height: 380), StandupPanel().environment(store))
-    }
-
-    @Test func window() async throws {
-        let store = try await sampleStore()
-        try await render("window", RootView().environment(store).environment(Navigator()))
-        try await render("quickadd", size: CGSize(width: 560, height: 120), QuickAddView {}.environment(store))
-        let c = AppContainer()
-        for (name, view) in [("general", AnyView(GeneralSettings())), ("notifications", AnyView(NotificationSettings())), ("shortcuts", AnyView(ShortcutSettings())), ("data", AnyView(DataSettings()))] {
-            try await render("settings-\(name)", size: CGSize(width: 520, height: 380), view.environment(store).environment(c))
+    @Test func emptyPages() async throws {
+        let store = DaykeepStore(repository: try SQLiteRepository(url: nil)); store.start(); await store.settled()
+        for (name, page) in [("board", Page.board), ("week", .week), ("scheduled", .scheduled), ("review", .review), ("archive", .archive), ("trash", .trash)] {
+            let nav = Navigator(); nav.show(page); try await render("empty-\(name)", nav: nav, RootView().environment(store))
         }
+    }
+
+    @Test func openCard() async throws {
+        let store = try await sampleStore(), today = try #require(store.board.first { $0.card.day == store.today && $0.card.laneLabelID == nil }), nav = Navigator()
+        store.insert("Ask about the totals", after: today.tasks[0].id, asStep: true); await store.settled()
+        nav.editing = today.id
+        for dark in [false, true] { try await render("open-card" + (dark ? "-dark" : ""), dark: dark, nav: nav, RootView().environment(store)) }
+        let new = Navigator(); new.editing = store.newNote(); await store.settled(); try await render("open-card-new", nav: new, RootView().environment(store))
+    }
+
+    @Test func pages() async throws {
+        let store = try await sampleStore(); store.add("Standup every weekday at 10:25am @work"); store.add("Rent every month on 31"); store.add("Gym at 9pm @home"); await store.settled()
+        let old = store.newNote(); store.setText(old, title: "Old plan", body: "Kept for later"); store.setArchived(old, true); let gone = store.newNote(); store.setText(gone, title: "Not needed", body: ""); store.trash(gone); await store.settled(); store.notice = nil
+        for (name, page) in [("week", Page.week), ("scheduled", .scheduled), ("review", .review), ("archive", .archive), ("trash", .trash), ("label", .label(store.labels[0].id))] {
+            for dark in [false, true] { let nav = Navigator(); nav.show(page); try await render(name + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 1280, height: 900), nav: nav, RootView().environment(store)) }
+        }
+        let nav = Navigator(); nav.find(); nav.query = "plan"; try await render("search", nav: nav, RootView().environment(store))
+        try await render("rule", size: CGSize(width: 460, height: 330), RuleEditor(rule: store.rules[0], isNew: false, save: { _ in }) {}.environment(store))
+    }
+
+    @Test func smallWindows() async throws {
+        let store = try await sampleStore(); store.addLabel("home"); await store.settled(); store.notice = nil
+        let c = AppContainer()
+        try await render("quickadd", size: CGSize(width: 620, height: 110), QuickAddView {}.environment(store))
+        try await render("new-label", size: CGSize(width: 560, height: 480), LabelEditor(label: .new, isNew: true) {}.environment(store))
+        for (name, view) in [("general", AnyView(GeneralSettings())), ("notifications", AnyView(NotificationSettings())), ("labels", AnyView(LabelSettings())), ("automation", AnyView(AutomationSettings())), ("shortcuts", AnyView(ShortcutSettings())), ("data", AnyView(DataSettings())), ("about", AnyView(AboutSettings()))] {
+            try await render("settings-\(name)", size: CGSize(width: 660, height: 600), view.environment(store).environment(c))
+        }
+        try await render("help", size: CGSize(width: 640, height: 560), HelpPage(topic: HelpTopic.load()[1]))
     }
 
     @Test func aiScreens() async throws {
         struct Fake: AIProvider { func models() async throws -> [String] { ["example-model"] }; func answer(system: String, user: String) async throws -> Data { Data() } }
         final class Secrets: SecretStoring, @unchecked Sendable { func read() -> String? { nil }; func save(_: String?) throws {} }
         let store = try await sampleStore(), ai = AIController(store: store, secrets: Secrets()) { _, _ in Fake() }; store.ai = ai
-        try await render("settings-ai-off", size: CGSize(width: 520, height: 400), AISettings().environment(store))
+        try await render("settings-ai-off", size: CGSize(width: 660, height: 500), AISettings().environment(store))
         try await ai.connect("k"); await store.settled()
-        try await render("settings-ai-on", size: CGSize(width: 520, height: 400), AISettings().environment(store))
-        try await render("braindump", size: CGSize(width: 520, height: 400), BrainDumpView {}.environment(store))
-    }
-
-    @Test func design() async throws {
-        let store = try await sampleStore(); store.add("Demo for the client @work"); store.add("Standup every weekday at 10:25am @work"); store.add("Gym at 9pm @home"); await store.settled(); store.notice = nil
-        try await render("week2", WeekView { _ in }.environment(store)); try await render("week2-dark", dark: true, WeekView { _ in }.environment(store))
-        try await render("board2-dark", dark: true, BoardView { _ in }.environment(store))
-        try await render("help", size: CGSize(width: 640, height: 560), HelpPage(topic: HelpTopic.load()[1]))
-        try await render("about", size: CGSize(width: 520, height: 300), AboutSettings())
+        try await render("settings-ai-on", size: CGSize(width: 660, height: 500), AISettings().environment(store))
+        try await render("braindump", size: CGSize(width: 600, height: 400), BrainDumpView {}.environment(store))
     }
 
     @Test func words() { #expect(WordsField.split("Prod, urgent,, prod\n p0 ") == ["prod", "urgent", "p0"]) }
 
-    @Test func lanes() async throws {
-        let store = try await sampleStore(); store.add("Demo for the client @work"); store.add("Gym at 9pm @home"); store.add("Groceries @home tomorrow"); await store.settled(); store.notice = nil
-        try await render("lanes", BoardView { _ in }.environment(store))
-        try await render("week-lanes", WeekView { _ in }.environment(store))
-        try await render("label", size: CGSize(width: 420, height: 400), LabelEditor(label: store.labels[0], isNew: false) {}.environment(store))
-        try await render("settings-labels", size: CGSize(width: 520, height: 380), LabelSettings().environment(store))
-        try await render("settings-automation", size: CGSize(width: 520, height: 460), AutomationSettings().environment(store))
+    @Test func searchMarksEveryWord() {
+        let a = SearchMatch.mark("Plan the sprint plan", "plan spr")
+        #expect(a.runs.filter { $0.backgroundColor != nil }.count == 3 && String(a.characters) == "Plan the sprint plan")
     }
 
     @Test func issueLinks() {

@@ -7,7 +7,7 @@ Daykeep            SwiftUI views, menus, menu bar item, quick add panel, AppCont
    ↓
 DaykeepServices    DaykeepStore, SQLite storage, reminders, backups, v1 import, global shortcut
    ↓
-DaykeepDomain      Models, typing parser, priority, repeats, backlog, standup, focus, summaries
+DaykeepDomain      Models, typing parser, priority, repeats, left over, standup, focus, review
 ```
 
 `DaykeepDomain` may import `Foundation` only. `scripts/test.sh` fails if it imports anything else.
@@ -23,10 +23,11 @@ DaykeepDomain      Models, typing parser, priority, repeats, backlog, standup, f
 
 ## Rules worth knowing
 
-- **Tasks stay on their day.** The Backlog is worked out from open tasks on past days and never stored.
+- **Tasks stay on their day.** Left over is worked out (`BacklogBuilder`) from open tasks on past days and never stored.
 - **A day card exists only while something is on it.** Adding the first task creates it; removing the last deletes it, in the same undo step.
 - **Lanes.** A day has one General card and one card for each label in use. `Router` picks the lane by asking its steps in order: a typed label, then a label's keywords, then General. To add a way of routing, add a `RouteStep`.
-- **Repeats** make one task on each day they are due. `lastMade` stops a day getting two. A missed repeat doesn't go to the Backlog.
+- **Repeats** make one task on each day they are due. `lastMade` stops a day getting two. A missed repeat is never left over.
+- **Review is counted, not stored.** `WeekReview` is worked out from the tasks each time. Saved summaries only say which weeks to list, and stand in when a week's tasks are gone.
 - **Nothing polls.** Reminders are queued with macOS (the next 50). Day, clock and time zone changes and waking come from system notifications.
 - **Days are `LocalDate`**, not `Date`, so they don't move with the time zone.
 
@@ -50,6 +51,8 @@ At launch `DataStore` checks the file. A damaged one is moved aside and the late
 ## Colours, motion and help
 
 - `Palette` holds every colour. `PaletteTests` fails if text on any card would drop below WCAG AA.
+- `Heading` holds the heading sizes. The font is in `Resources/Fonts`, and the system font takes its place if the file is missing.
+- `KeepCard` is the card every page uses, `TaskLine` the task on it, and `TaskMenu` everything you can do with a task.
 - Animate with `.motion(value)`, which does nothing when Reduce Motion is on.
 - Help pages are the Markdown files in `Resources/Help`, in file name order. They support headings, bullets, two-column tables and inline styles. A test tries every example on the typing page in the real parser.
 
@@ -57,11 +60,13 @@ At launch `DataStore` checks the file. A damaged one is moved aside and the late
 
 `scripts/measure.sh` checks a built app on three years of data (1,100 cards, 11,000 tasks).
 
-| | Budget | 2.0.0 on an Apple Silicon Mac |
+| | Budget | 2.4.0 on an Apple Silicon Mac |
 |---|---|---|
-| Memory, window open | 60 MB | 57 MB |
+| Memory, window open | 60 MB | 59 MB |
 | Idle CPU | 0.5% | 0% |
-| Launch to first board | 500 ms | 130 ms (about 560 ms the first time after installing) |
-| Download | 10 MB | 2 MB |
+| Launch to first board | 500 ms | 140 ms (about 560 ms the first time after installing) |
+| Download | 10 MB | 3 MB |
+
+Memory is close to the budget, and rows are what cost it: a full board has about a hundred. That is why controls on a task are made only while you point at it, and why checkboxes on the Board are not real buttons.
 
 With the window closed the target was 30 MB and the app uses about 54 MB. The views are released, but macOS keeps the emptied pages with the app. An empty SwiftUI window alone uses about 25 MB.

@@ -2,7 +2,7 @@ import DaykeepDomain
 import Foundation
 
 extension DaykeepStore {
-    public func parse(_ text: String) -> ParsedInput { parser.parse(text, now: now, calendar: clock.calendar) }
+    public func parse(_ text: String) -> ParsedInput { parser.parse(text, now: now, calendar: clock.calendar, labels: labels.map(\.name)) }
 
     // MARK: Adding
 
@@ -39,20 +39,20 @@ extension DaykeepStore {
         let t = TaskItem(cardID: target.id, text: p.text, priority: p.priority ?? settings.priorityEngine.priority(for: p.text), priorityIsManual: p.priority != nil, blocker: p.blocker, labelIDs: ids,
                          remindAt: p.reminder(now: now, day: target.day, calendar: clock.calendar), originDay: target.day ?? today, createdAt: now)
         if target.id != given?.id, let d = target.day, d != shown {
-            notice = Notice(text: d < today ? "\(DayFormat.day(d, today: today)) has passed, so it’s in the Backlog" : "Added to \(DayFormat.relative(d, today: today))", canUndo: true)
+            notice = Notice(text: d < today ? "\(DayFormat.day(d, today: today)) has passed, so it’s in Left over" : "Added to \(DayFormat.relative(d, today: today))", canUndo: true)
         }
         return changes + [.saveCard(target), .saveTask(t)]
     }
 
     /// The day's card, or a new one that hasn't been saved yet.
     func dayCard(_ day: LocalDate, lane: UUID? = nil) async throws -> Card {
-        try await repository.cards(in: day...day).map(\.card).first { $0.laneLabelID == lane } ?? Card(kind: .day, day: day, laneLabelID: lane, createdAt: now)
+        try await repository.cards(in: day...day).map(\.card).first { $0.kind == .day && $0.laneLabelID == lane } ?? Card(kind: .day, day: day, laneLabelID: lane, createdAt: now)
     }
 
     func ensureLabel(_ raw: String) async throws -> (UUID, TaskLabel?) {
         let name = TaskLabel.clean(raw), all = try await repository.labels()
         if let l = all.first(where: { $0.name == name }) { return (l.id, nil) }
-        let l = TaskLabel(name: name, color: CardColor.allCases[all.count % (CardColor.allCases.count - 1)], countsAsWork: !TaskLabel.looksPersonal(name), order: (all.map(\.order).max() ?? 0) + 1)
+        let l = TaskLabel(name: name, color: CardColor.choices[1 + all.count % (CardColor.choices.count - 1)], countsAsWork: !TaskLabel.looksPersonal(name), order: (all.map(\.order).max() ?? 0) + 1)
         return (l.id, l)
     }
 
@@ -107,6 +107,18 @@ extension DaykeepStore {
         }
     }
 
+    /// Moves a task, with its open steps, onto a card without a date. `nil` makes a new card.
+    public func moveToCard(_ id: UUID, _ card: UUID?) {
+        act("Move Task", notice: "Task moved") { [self] in
+            guard let t = try await repository.task(id) else { return [] }
+            let target = try await card.asyncFlatMap { try await repository.card($0)?.card } ?? Card(kind: .note, createdAt: now)
+            guard target.id != t.cardID, let from = try await repository.card(t.cardID)?.card else { return [] }
+            var changes: [Change] = [.saveCard(target)]
+            for i in try await [id] + openSteps(of: t) { if var s = try await repository.task(i) { s.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar); changes.append(.saveTask(s)) } }
+            return changes
+        }
+    }
+
     /// Moves a task to another card of the same day. Its label changes with it.
     public func moveToLane(_ id: UUID, _ lane: UUID?) {
         act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in
@@ -124,13 +136,47 @@ extension DaykeepStore {
         }
     }
 
+    // MARK: Steps
+
+    /// Adds a step or a task right below another one, and returns its id.
+    @discardableResult public func insert(_ text: String, after id: UUID, asStep: Bool) -> UUID {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines), newID = UUID()
+        guard !text.isEmpty else { return newID }
+        act(asStep ? "Add Step" : "Add Task") { [self] in
+            guard let t = try await repository.task(id), let card = try await repository.card(t.cardID) else { return [] }
+            let parent = asStep ? t.parentID ?? t.id : t.parentID, new = TaskItem(id: newID, cardID: t.cardID, parentID: parent, text: text, priority: settings.priorityEngine.priority(for: text), labelIDs: t.labelIDs, originDay: card.card.day ?? today, createdAt: now)
+            var list = card.tasks
+            // Below the task it follows, and below that task's own steps.
+            let last = list.lastIndex { $0.id == id || (t.parentID == nil && $0.parentID == id) } ?? list.count - 1
+            list.insert(new, at: last + 1)
+            return Self.numbered(list, always: new.id)
+        }
+        return newID
+    }
+
+    /// Turns a task into a step of the one above it, or a step back into a task.
+    public func setStep(_ id: UUID, _ on: Bool) {
+        act(on ? "Make Step" : "Make Task") { [self] in
+            guard var t = try await repository.task(id), let card = try await repository.card(t.cardID), (t.parentID != nil) != on else { return [] }
+            guard on else { t.setParent(nil); return [.saveTask(t)] }
+            guard let i = card.tasks.firstIndex(where: { $0.id == id }), let above = card.tasks[..<i].last(where: { !$0.done }) else { return [] }
+            let parent = above.parentID ?? above.id
+            t.setParent(parent)
+            return [.saveTask(t)] + card.tasks.filter { $0.parentID == id }.map { var s = $0; s.setParent(parent); return .saveTask(s) }
+        }
+    }
+
+    static func numbered(_ list: [TaskItem], always: UUID? = nil) -> [Change] {
+        list.enumerated().compactMap { i, t in var t = t; let same = t.order == Double(i); t.order = Double(i); return same && t.id != always ? nil : .saveTask(t) }
+    }
+
     /// Puts a task just before another on the same card.
     public func reorder(_ id: UUID, before other: UUID) {
         act("Reorder Tasks") { [self] in
             guard let moved = try await repository.task(id), let card = try await repository.card(moved.cardID), card.tasks.contains(where: { $0.id == other }) else { return [] }
             var list = card.tasks.filter { $0.id != id }
             list.insert(moved, at: list.firstIndex { $0.id == other } ?? list.count)
-            return list.enumerated().compactMap { i, t in var t = t; let same = t.order == Double(i); t.order = Double(i); return same ? nil : .saveTask(t) }
+            return Self.numbered(list)
         }
     }
 }

@@ -1,10 +1,12 @@
 # Questions
 ## Where did my task go?
-If the text had a day in it, the task went to that day's card. If the day has passed, it's in the Backlog. Search finds it anywhere, including the Archive.
-## Why is my card white?
-Everything on it is done, or it has no tasks.
+If the text had a day in it, the task went to that day's card. If the day has passed, it's in Left over. Search finds it anywhere, including the Archive.
+## Can cards show priority with their colour, as before?
+Yes. Turn on **Colour cards by priority** in Settings → General. You can also give any card a colour yourself: point at it and press **Colour**.
+## Where did Reminders, Repeating and Summaries go?
+Reminders and repeating tasks are both on **Scheduled**. Summaries are now **Review**, with your older weeks at the bottom.
 ## Where do finished cards go?
-To the Archive, three days after their day. Change this in Settings → Automation.
+To Archive, three days after their day. Change this in Settings → Automation.
 ## Can I get something back from the Trash?
 Yes, for 7 days. Open Trash and choose Restore.
 ## Why did it choose that priority?

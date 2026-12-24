@@ -5,22 +5,74 @@ import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
+    enum Tab: String, CaseIterable, Identifiable {
+        case general = "General", notifications = "Notifications", labels = "Labels", automation = "Automation", ai = "AI", shortcuts = "Shortcuts", data = "Data", about = "About"
+        var id: Self { self }
+        var icon: String {
+            switch self { case .general: "slider.horizontal.3"; case .notifications: "bell"; case .labels: "tag"; case .automation: "bolt"; case .ai: "sparkle"; case .shortcuts: "keyboard"; case .data: "cylinder.split.1x2"; case .about: "info.circle" }
+        }
+    }
+
     @Environment(AppContainer.self) private var container
+    @State var tab = Tab.general
 
     var body: some View {
         if let store = container.store {
-            TabView {
-                GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
-                NotificationSettings().tabItem { Label("Notifications", systemImage: "bell") }
-                LabelSettings().tabItem { Label("Labels", systemImage: "tag") }
-                AutomationSettings().tabItem { Label("Automation", systemImage: "wand.and.stars") }
-                AISettings().tabItem { Label("AI", systemImage: "sparkles") }
-                ShortcutSettings().tabItem { Label("Shortcuts", systemImage: "keyboard") }
-                DataSettings().tabItem { Label("Data", systemImage: "externaldrive") }
-                AboutSettings().tabItem { Label("About", systemImage: "info.circle") }
-            }.environment(store).frame(width: 600)
+            HStack(spacing: 0) {
+                VStack(spacing: 2) { ForEach(Tab.allCases) { t in SettingsTab(tab: t, selected: t == tab) { tab = t } }; Spacer() }
+                    .padding(.top, 14).padding(.horizontal, 10).frame(width: 200).frame(maxHeight: .infinity).background(Palette.sidebar)
+                Group {
+                    switch tab {
+                    case .general: GeneralSettings(); case .notifications: NotificationSettings(); case .labels: LabelSettings(); case .automation: AutomationSettings()
+                    case .ai: AISettings(); case .shortcuts: ShortcutSettings(); case .data: DataSettings(); case .about: AboutSettings()
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .frame(width: 860, height: 600).background(Palette.background).daykeepText().environment(store)
         }
     }
+}
+
+private struct SettingsTab: View {
+    let tab: SettingsView.Tab, selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) { Image(systemName: tab.icon).frame(width: 20); Text(tab.rawValue).fontWeight(selected ? .semibold : .regular); Spacer() }.padding(.horizontal, 14).frame(minHeight: 36)
+                .background(selected ? Palette.selected : hovering ? Palette.hover : .clear, in: .capsule).contentShape(.capsule)
+        }.buttonStyle(.plain).onHover { hovering = $0 }.accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct SettingsPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView { VStack(alignment: .leading, spacing: 0) { Text(title).font(Heading.settings).padding(.bottom, 14).accessibilityAddTraits(.isHeader); content }.padding(EdgeInsets(top: 24, leading: 28, bottom: 28, trailing: 28)).frame(maxWidth: .infinity, alignment: .topLeading) }
+            .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// A name, a few words about it, and a control on the right.
+struct SettingRow<Control: View>: View {
+    let title: String, note: String, line: Bool
+    @ViewBuilder let control: Control
+    init(_ title: String, _ note: String = "", line: Bool = true, @ViewBuilder control: () -> Control) { self.title = title; self.note = note; self.line = line; self.control = control() }
+
+    var body: some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 1) { if !title.isEmpty { Text(title) }; if !note.isEmpty { Text(note).note().fixedSize(horizontal: false, vertical: true) } }.frame(maxWidth: .infinity, alignment: .leading)
+            control.fixedSize()
+        }.padding(.vertical, 8).frame(minHeight: 50).overlay(alignment: .top) { if line { Palette.line.frame(height: 1) } }
+    }
+}
+
+struct SettingToggle: View {
+    let title: String, note: String
+    @Binding var isOn: Bool
+    init(_ title: String, _ note: String = "", isOn: Binding<Bool>) { self.title = title; self.note = note; _isOn = isOn }
+    var body: some View { SettingRow(title, note) { Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden() } }
 }
 
 extension DaykeepStore {
@@ -32,20 +84,23 @@ struct GeneralSettings: View {
     @Environment(DaykeepStore.self) private var store
     @State private var atLogin = SMAppService.mainApp.status == .enabled
     @State private var problem: String?
+    @FocusState private var focused: Bool
 
     var body: some View {
-        Form {
-            Picker("Appearance", selection: store.setting(\.theme)) { ForEach(AppSettings.Theme.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) } }
-            Picker("Week starts on", selection: store.setting(\.weekStart)) { ForEach([Weekday.sunday, .monday, .saturday], id: \.self) { Text($0.long).tag($0) } }
-            Toggle("Narrow weekends on the week page", isOn: store.setting(\.compactWeekends))
-            Toggle("Open at login", isOn: Binding { atLogin } set: { on in
+        SettingsPage(title: "General") {
+            SettingRow("Theme") { Picker("Theme", selection: store.setting(\.theme)) { ForEach(AppSettings.Theme.allCases, id: \.self) { Text($0.title).tag($0) } }.labelsHidden() }
+            SettingRow("Start the week on") { Picker("Start the week on", selection: store.setting(\.weekStart)) { ForEach([Weekday.monday, .sunday, .saturday], id: \.self) { Text($0.long).tag($0) } }.labelsHidden() }
+            SettingToggle("Open Daykeep at login", problem ?? "", isOn: Binding { atLogin } set: { on in
                 do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; problem = nil } catch { problem = error.localizedDescription }
                 atLogin = SMAppService.mainApp.status == .enabled
             })
-            if let problem { Text(problem).font(.caption).foregroundStyle(Palette.high) }
-            TextField("Issue link", text: store.setting(\.issueBase), prompt: Text(verbatim: "https://github.com/you/repo/issues/"))
-            Text("Turns #1771 in a task into a link to this address.").font(.caption).foregroundStyle(Palette.soft)
-        }.formStyle(.grouped)
+            SettingToggle("Show Standup on the Board", isOn: store.setting(\.showsStandup))
+            SettingRow("Standup time", "Shown on the Standup card") { TimePicker(title: "Standup time", time: store.setting(\.standupAt)).labelsHidden() }
+            SettingToggle("Colour cards by priority", "Pink for high, yellow for mid, blue for low. Cards you coloured yourself stay as they are.", isOn: store.setting(\.colorsByPriority))
+            SettingRow("Issue link", "Turns #482 in a task into a link to this address") {
+                TextField("Issue link", text: store.setting(\.issueBase), prompt: Text(verbatim: "https://github.com/you/repo/issues/").foregroundStyle(Palette.soft)).focused($focused).modifier(FieldBox(focused: focused, height: 34, radius: 7)).frame(width: 300)
+            }
+        }
     }
 }
 
@@ -54,23 +109,18 @@ struct NotificationSettings: View {
     @Environment(AppContainer.self) private var container: AppContainer?
 
     var body: some View {
-        Form {
-            if store.settings.notifications, container?.reminders?.access == .denied { NotificationsOff() }
-            Toggle("Allow reminders and summaries", isOn: store.setting(\.notifications))
-            Section("Summaries") {
-                Toggle("Morning", isOn: store.setting(\.morningOn))
-                if store.settings.morningOn { TimePicker(title: "At", time: store.setting(\.morningAt)) }
-                Toggle("Evening", isOn: store.setting(\.eveningOn))
-                if store.settings.eveningOn { TimePicker(title: "At", time: store.setting(\.eveningAt)) }
-                LabeledContent("On") {
-                    HStack(spacing: 4) {
-                        ForEach([1, 2, 3, 4, 5, 6, 0].compactMap(Weekday.init(rawValue:)), id: \.self) { d in
-                            Toggle(d.short, isOn: Binding { store.settings.summaryDays.contains(d) } set: { on in store.updateSettings { if on { $0.summaryDays.insert(d) } else { $0.summaryDays.remove(d) } } }).toggleStyle(.button)
-                        }
-                    }
-                }
+        let denied = container?.reminders?.access == .denied
+        SettingsPage(title: "Notifications") {
+            if store.settings.notifications, denied { NotificationsOff().padding(.bottom, 16) }
+            SettingToggle("Reminders and summaries", denied ? "macOS isn’t allowing notifications from Daykeep" : "", isOn: store.setting(\.notifications))
+            Group {
+                SettingToggle("Morning summary", "What’s planned and what’s left over", isOn: store.setting(\.morningOn))
+                if store.settings.morningOn { SettingRow("Morning summary at", line: false) { TimePicker(title: "Morning summary at", time: store.setting(\.morningAt)).labelsHidden() } }
+                SettingToggle("Evening summary", "What’s done and what isn’t", isOn: store.setting(\.eveningOn))
+                if store.settings.eveningOn { SettingRow("Evening summary at", line: false) { TimePicker(title: "Evening summary at", time: store.setting(\.eveningAt)).labelsHidden() } }
+                SettingRow("Summaries on") { WeekdayPicker(days: store.settings.summaryDays) { d in store.updateSettings { $0.summaryDays = d } } }
             }.disabled(!store.settings.notifications)
-        }.formStyle(.grouped)
+        }
     }
 }
 
@@ -78,21 +128,19 @@ struct AutomationSettings: View {
     @Environment(DaykeepStore.self) private var store
 
     var body: some View {
-        Form {
-            Toggle("Set priority from the words in a task", isOn: store.setting(\.autoPriority))
+        SettingsPage(title: "Automation") {
+            SettingRow("Archive finished days") {
+                Picker("Archive finished days", selection: store.setting(\.archiveAfterDays)) { Text("After 1 day").tag(1); Text("After 3 days").tag(3); Text("After a week").tag(7); Text("After 2 weeks").tag(14); Text("Never").tag(0) }.labelsHidden()
+            }
+            SettingRow("Delete archived cards") { Picker("Delete archived cards", selection: store.setting(\.deleteAfterYears)) { Text("Never").tag(0); ForEach([1, 2, 5], id: \.self) { Text($0 == 1 ? "After a year" : "After \($0) years").tag($0) } }.labelsHidden() }
+            SettingToggle("Raise the priority of tasks that wait", isOn: store.setting(\.escalate))
+            SettingToggle("Set priority from the words in a task", isOn: store.setting(\.autoPriority))
             if store.settings.autoPriority {
-                Section("Words that set the priority") {
-                    WordsField(title: "High", words: store.setting(\.keywords.high))
-                    WordsField(title: "Low", words: store.setting(\.keywords.low))
-                    Button("Use the original words") { store.updateSettings { $0.keywords = .standard } }.disabled(store.settings.keywords == .standard)
-                }
+                SettingRow("High priority words", line: false) { WordsField(title: "High priority words", words: store.setting(\.keywords.high)).frame(width: 340) }
+                SettingRow("Low priority words", line: false) { WordsField(title: "Low priority words", words: store.setting(\.keywords.low)).frame(width: 340) }
+                SettingRow("", line: false) { Button("Use the original words") { store.updateSettings { $0.keywords = .standard } }.buttonStyle(BoxButton()).disabled(store.settings.keywords == .standard) }
             }
-            Toggle("Raise the priority of tasks that wait", isOn: store.setting(\.escalate))
-            Picker("Archive finished cards", selection: store.setting(\.archiveAfterDays)) {
-                Text("After 1 day").tag(1); Text("After 3 days").tag(3); Text("After a week").tag(7); Text("After 2 weeks").tag(14); Text("Never").tag(0)
-            }
-            Picker("Delete archived cards", selection: store.setting(\.deleteAfterYears)) { Text("Never").tag(0); ForEach([1, 2, 5], id: \.self) { Text($0 == 1 ? "After a year" : "After \($0) years").tag($0) } }
-        }.formStyle(.grouped)
+        }
     }
 }
 
@@ -102,13 +150,15 @@ struct ShortcutSettings: View {
     @State private var recording: Any?
 
     var body: some View {
-        Form {
-            Toggle("Quick add from any app", isOn: Binding { store.settings.quickAdd != nil } set: { on in store.updateSettings { $0.quickAdd = on ? .quickAdd : nil } })
+        SettingsPage(title: "Shortcuts") {
+            SettingToggle("Quick add, from any app", isOn: Binding { store.settings.quickAdd != nil } set: { on in store.updateSettings { $0.quickAdd = on ? .quickAdd : nil } })
             if let key = store.settings.quickAdd {
-                LabeledContent("Shortcut") { Button(recording == nil ? key.name : "Press the new shortcut…") { recording == nil ? start() : stop() } }
-                if container.hotkeyTaken { Text("Another app already uses \(key.name). Choose a different one.").font(.caption).foregroundStyle(Palette.high) }
+                SettingRow("Quick add shortcut", container.hotkeyTaken ? "Another app already uses \(key.name). Choose a different one." : "Click it, then press the new keys", line: false) { Button(recording == nil ? key.name : "Press the new shortcut…") { recording == nil ? start() : stop() }.buttonStyle(BoxButton()) }
             }
-        }.formStyle(.grouped).onDisappear(perform: stop)
+            ForEach([("New task", "⌘N"), ("New card", "⇧⌘N"), ("Search", "⌘F"), ("Focus", "⇧⌘F"), ("Brain dump", "⇧⌘D"), ("Copy standup", "⇧⌘C"), ("Board, Week, Scheduled, Review, Archive", "⌘1 to ⌘5"), ("Previous or next week", "⌘← ⌘→"), ("Undo", "⌘Z"), ("Hide the sidebar", "⌃⌘S")], id: \.0) { name, keys in
+                HStack { Text(name); Spacer(); Text(keys).padding(.horizontal, 9).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.outline) } }.frame(minHeight: 40).overlay(alignment: .top) { Palette.line.frame(height: 1) }.accessibilityElement(children: .combine)
+            }
+        }.onDisappear(perform: stop)
     }
 
     private func start() {
@@ -130,17 +180,13 @@ struct DataSettings: View {
     @Environment(AppContainer.self) private var container
 
     var body: some View {
-        Form {
-            Section("Backups") {
-                LabeledContent("Last backup", value: container.lastBackup.map { DayFormat.moment($0, today: store.today, calendar: store.clock.calendar) } ?? "None yet")
-                Text("Daykeep keeps one for each of the last 8 weeks.").font(.caption).foregroundStyle(Palette.soft)
-                HStack { Button("Back Up Now") { Task { await container.backUp(tell: true) } }; Button("Show in Finder") { container.showBackups() } }
-            }
-            Section("Move data") {
-                HStack { Button("Import…") { container.importFile() }; Button("Export…") { container.exportFile() }; if container.oldData != nil { Button("Import Version 1 Again") { container.importOldData() } } }
-                Text("Import adds what’s missing and never replaces what you have. It also reads version 1 backups.").font(.caption).foregroundStyle(Palette.soft)
-            }
-        }.formStyle(.grouped)
+        SettingsPage(title: "Data") {
+            SettingRow("Back up now", "Last backup: \(container.lastBackup.map { DayFormat.scheduled($0, today: store.today, calendar: store.clock.calendar) } ?? "none yet")") { Button("Back up") { Task { await container.backUp(tell: true) } }.buttonStyle(BoxButton()) }
+            SettingRow("Backups", "Daykeep keeps one for each of the last 8 weeks") { Button("Show in Finder") { container.showBackups() }.buttonStyle(BoxButton()) }
+            SettingRow("Export everything", "One file with all your cards, labels and settings") { Button("Export…") { container.exportFile() }.buttonStyle(BoxButton()) }
+            SettingRow("Import", "Adds what’s missing and never replaces what you have. It also reads backups.") { Button("Import…") { container.importFile() }.buttonStyle(BoxButton()) }
+            if container.oldData != nil { SettingRow("Data from version 1") { Button("Import again") { container.importOldData() }.buttonStyle(BoxButton()) } }
+        }
     }
 }
 
@@ -149,15 +195,16 @@ struct AboutSettings: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
-            Text("Daykeep").font(.title2.weight(.semibold))
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development")").foregroundStyle(Palette.soft)
-            HStack(spacing: 16) {
-                Button("Help") { openWindow(id: "help") }
-                Link("What’s new", destination: Self.repo.appending(path: "releases"))
-                Link("Source code", destination: Self.repo)
-            }.buttonStyle(.link).padding(.top, 6)
-        }.padding(30).frame(maxWidth: .infinity)
+        SettingsPage(title: "About") {
+            VStack(spacing: 6) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
+                Text("Daykeep").font(Heading.font(32, bold: true))
+                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development")").foregroundStyle(Palette.soft)
+            }.frame(maxWidth: .infinity).padding(.vertical, 24)
+            SettingRow("Help") { Button("Open") { openWindow(id: "help") }.buttonStyle(BoxButton()) }
+            SettingRow("What’s new") { Link("Read", destination: Self.repo.appending(path: "releases")).buttonStyle(BoxButton()) }
+            SettingRow("Source code") { Link("Show", destination: Self.repo).buttonStyle(BoxButton()) }
+            SettingRow("Heading font", "Bricolage Grotesque, SIL Open Font Licence") { Button("Licence") { if let f = Heading.folder { NSWorkspace.shared.open(f.appending(path: "OFL.txt")) } }.buttonStyle(BoxButton()) }
+        }
     }
 }

@@ -1,6 +1,17 @@
 import Foundation
 
-/// Builds the text to read out at a standup.
+/// What to say at a standup.
+public struct Standup: Equatable, Sendable {
+    public let done: [String], next: [String], blockers: [String]
+    public init(done: [String] = [], next: [String] = [], blockers: [String] = []) { self.done = done; self.next = next; self.blockers = blockers }
+
+    public var isEmpty: Bool { done.isEmpty && next.isEmpty && blockers.isEmpty }
+    public var sections: [(title: String, lines: [String])] {
+        [("Done", done.isEmpty ? ["Nothing ticked off yet"] : done), ("Next", next.isEmpty ? ["Nothing planned"] : next), ("Blockers", blockers.isEmpty ? ["None"] : blockers)]
+    }
+    public var text: String { sections.map { $0.title + "\n" + $0.lines.map { "• \($0)" }.joined(separator: "\n") }.joined(separator: "\n\n") }
+}
+
 public enum StandupBuilder {
     /// The last weekday before `day`, so Monday's standup covers Friday and the weekend.
     public static func previousWorkday(before day: LocalDate) -> LocalDate {
@@ -9,17 +20,15 @@ public enum StandupBuilder {
 
     /// - Parameters:
     ///   - completed: tasks finished since the previous working day.
-    ///   - planned: open tasks for today.
+    ///   - planned: open tasks for today. Steps are left out, their task says enough.
     ///   - blockers: every open blocked task.
-    public static func text(completed: [TaskItem], planned: [TaskItem], blockers: [TaskItem], today: LocalDate, calendar: Calendar = .current) -> String {
-        let doneToday = completed.filter { LocalDate($0.doneAt!, calendar: calendar) == today }.map { $0.text + " (done)" }
-        let before = completed.filter { LocalDate($0.doneAt!, calendar: calendar) < today }.map(\.text)
-        let last = previousWorkday(before: today)
-        return [
-            section(last == today.adding(days: -1) ? "Yesterday" : "Since \(last.weekday.short)", before, empty: "Nothing ticked off"),
-            section("Today", doneToday + planned.filter { !$0.blocker }.map(\.text), empty: "Planning the day"),
-            section("Blockers", blockers.map(\.text), empty: "None"),
-        ].joined(separator: "\n\n")
+    public static func build(completed: [TaskItem], planned: [TaskItem], blockers: [TaskItem]) -> Standup {
+        Standup(done: Tally.lines(completed.map(\.text)), next: Tally.lines(planned.filter { !$0.blocker && $0.parentID == nil }.map(\.text)), blockers: Tally.lines(blockers.map(\.text)))
+    }
+
+    /// The next one: today until its time has passed, then the next weekday.
+    public static func nextDay(now: TimeOfDay, at: TimeOfDay, today: LocalDate) -> LocalDate {
+        (0...7).lazy.map { today.adding(days: $0) }.first { !$0.weekday.isWeekend && ($0 != today || now <= at) } ?? today
     }
 
     /// Work tasks, and tasks without a label. One work label is enough.
@@ -27,9 +36,14 @@ public enum StandupBuilder {
         let own = labels.filter { task.labelIDs.contains($0.id) }
         return own.isEmpty || own.contains(where: \.countsAsWork)
     }
+}
 
-    private static func section(_ title: String, _ lines: [String], empty: String) -> String {
-        title + "\n" + (lines.isEmpty ? [empty] : lines).map { "• \($0)" }.joined(separator: "\n")
+/// Joins repeats of the same text: "Water the plants (twice)".
+public enum Tally {
+    public static func lines(_ texts: [String]) -> [String] {
+        var order: [String] = [], counts: [String: Int] = [:]
+        for t in texts { if counts[t] == nil { order.append(t) }; counts[t, default: 0] += 1 }
+        return order.map { t in let n = counts[t]!; return n == 1 ? t : n == 2 ? "\(t) (twice)" : "\(t) (\(n) times)" }
     }
 }
 
@@ -40,6 +54,16 @@ public enum FocusRanker {
             Double(t.priority.rawValue) * 10 + Double(min(max(t.originDay.days(until: today), 0), 10)) * 1.5 + ((t.remindAt.map { $0.timeIntervalSince(now) < 2 * 3600 } ?? false) ? 8 : 0)
         }
         return Array(tasks.filter { !$0.done && !$0.blocker }.sorted { (score($1), $0.createdAt) < (score($0), $1.createdAt) }.prefix(count))
+    }
+}
+
+extension FocusRanker {
+    /// Why a task is in the top three.
+    public static func reason(_ t: TaskItem, today: LocalDate, now: Date, calendar: Calendar = .current) -> String {
+        if let r = t.remindAt, r.timeIntervalSince(now) < 2 * 3600 { return r < now ? "Reminder has passed" : "Reminder at \(TimeOfDay(r, calendar: calendar).clock)" }
+        if t.priority == .high { return "High priority" }
+        let age = t.originDay.days(until: today)
+        return age > 0 ? "\(DayFormat.age(days: age)) old" : t.originDay > today ? "Planned for later" : "Planned for today"
     }
 }
 
@@ -57,7 +81,7 @@ public struct WeekSummary: Equatable, Sendable {
     public init(start: LocalDate, completed: [TaskItem], open: Int) {
         self.start = start; self.open = open; done = completed.count
         byPriority = Dictionary(grouping: completed, by: \.priority).mapValues(\.count)
-        highlights = completed.filter { $0.ruleID == nil }.sorted { ($1.priority, $0.doneAt!) < ($0.priority, $1.doneAt!) }.prefix(6).map(\.text)
+        highlights = completed.filter { $0.ruleID == nil }.sorted { ($1.priority, $0.doneAt!) < ($0.priority, $1.doneAt!) }.prefix(3).map(\.text)
     }
 
     public func title(today: LocalDate) -> String {
@@ -70,5 +94,32 @@ public struct WeekSummary: Equatable, Sendable {
         if let top = byPriority.max(by: { ($0.value, $0.key) < ($1.value, $1.key) }) { lines.append("Busiest priority: \(top.key.name) (\(top.value) done)") }
         if !highlights.isEmpty { lines += ["", "Highlights:"] + highlights.map { "• \($0)" } }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// One week, counted from the tasks themselves each time it is shown.
+public struct WeekReview: Equatable, Sendable {
+    public let start: LocalDate, done: Int, finished: [String], leftOver: [String], highlights: [String], byPriority: [Priority: Int]
+
+    public init(start: LocalDate, completed: [TaskItem], leftOver open: [TaskItem]) {
+        let s = WeekSummary(start: start, completed: completed, open: open.count)
+        self.start = start; done = s.done; highlights = s.highlights; byPriority = s.byPriority
+        finished = Tally.lines(completed.map(\.text)); leftOver = Tally.lines(open.map(\.text)); openCount = open.count
+    }
+
+    public let openCount: Int
+    public var isEmpty: Bool { done == 0 && openCount == 0 }
+    public var busiest: (priority: Priority, count: Int)? { byPriority.max { ($0.value, $0.key) < ($1.value, $1.key) }.map { ($0.key, $0.value) } }
+    public var short: String { "\(done) done" + (openCount == 0 ? "" : ", \(openCount) left over") }
+
+    public func text(today: LocalDate) -> String {
+        func part(_ title: String, _ lines: [String]) -> String? { lines.isEmpty ? nil : title + "\n" + lines.map { "• \($0)" }.joined(separator: "\n") }
+        return [DayFormat.week(start, today: today), part("\(done) done", finished), part("\(openCount) left over", leftOver)].compactMap { $0 }.joined(separator: "\n\n")
+    }
+
+    /// The first day of the week a saved summary is about. Its title starts with the day: "Week of 14–20 Dec".
+    public static func start(title: String, created: LocalDate, firstDay: Weekday) -> LocalDate? {
+        guard let m = title.firstMatch(of: /\d+/), let day = Int(m.0) else { return nil }
+        return (0...62).lazy.map { created.adding(days: -$0) }.first { $0.day == day }?.startOfWeek(firstDay: firstDay)
     }
 }

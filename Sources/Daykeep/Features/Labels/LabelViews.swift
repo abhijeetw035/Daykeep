@@ -2,96 +2,59 @@ import DaykeepDomain
 import DaykeepServices
 import SwiftUI
 
-struct LabelsSection: View {
-    @Environment(DaykeepStore.self) private var store
-    @State private var editing: TaskLabel?
-
-    var body: some View {
-        Section("Labels") {
-            ForEach(store.labels) { l in
-                Label { Text(l.name) } icon: { Circle().fill(Palette.fill(l.color)).strokeBorder(.primary.opacity(0.25)).frame(width: 12, height: 12) }
-                    .tag(Page.label(l.id))
-                    .contextMenu {
-                        Button("Edit…") { editing = l }
-                        Button("Delete", role: .destructive) { store.deleteLabel(l.id) }
-                    }
-            }
-            Button("New Label…", systemImage: "plus") { editing = TaskLabel(name: "", color: .fog) }.buttonStyle(.plain).foregroundStyle(Palette.soft)
-                // On one row, not the section: SwiftUI repeats a section's modifiers for every row, which opened one pop-up per row.
-                .sheet(item: $editing) { LabelEditor(label: $0, isNew: store.label($0.id) == nil) { editing = nil } }
-        }
-    }
-}
+extension TaskLabel { static var new: TaskLabel { TaskLabel(name: "", color: .fog) } }
 
 struct LabelEditor: View {
     @State var label: TaskLabel
     let isNew: Bool
     let close: () -> Void
     @Environment(DaykeepStore.self) private var store
+    @FocusState private var focused: Bool
 
     var body: some View {
-        Form {
-            TextField("Name", text: $label.name)
-            LabeledContent("Colour") { ColorSwatches(selected: $label.color) }
-            Section {
-                Toggle("Own card each day", isOn: $label.hasLane)
-                if label.hasLane { WordsField(title: "Words", words: $label.keywords, prompt: "gym, run, dentist") }
-            } footer: { if label.hasLane { Text("Tasks with one of these words go to this card on their own.").foregroundStyle(Palette.soft) } }
-            Toggle("Counts as work", isOn: $label.countsAsWork).help("Tasks with this label appear in your standup")
-        }
-        .formStyle(.grouped).frame(width: 420)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { store.updateLabel(label); close() }.disabled(TaskLabel.clean(label.name).isEmpty) }
-        }
+        VStack(alignment: .leading, spacing: 18) {
+            Text(isNew ? "New label" : "Edit label").font(Heading.window)
+            FormRow(title: "Name", width: 110) { TextField("Name", text: $label.name).focused($focused).modifier(FieldBox(focused: focused, height: 34, radius: 7)) }
+            FormRow(title: "Colour", width: 110) { ColorSwatches(selected: label.color, dots: true) { label.color = $0 } }
+            FormRow(title: "Words", width: 110) {
+                WordsField(title: "Words", words: $label.keywords, prompt: "plants, seeds, lawn")
+                Text(label.hasLane ? "New tasks with one of these words go to this label’s card. Put a comma between words." : "Words only work with “Own card” on.").note().fixedSize(horizontal: false, vertical: true)
+            }
+            FormRow(title: "Own card", width: 110) { Toggle("Give it its own card each day", isOn: $label.hasLane).toggleStyle(TrailingSwitch()).padding(.top, 5) }
+            FormRow(title: "Work", width: 110) { Toggle("Counts as work, so it goes in Standup", isOn: $label.countsAsWork).toggleStyle(TrailingSwitch()).padding(.top, 5) }
+            HStack {
+                Spacer()
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(BoxButton())
+                Button(isNew ? "Create label" : "Save") { store.updateLabel(label); close() }.keyboardShortcut(.defaultAction).buttonStyle(BoxButton(kind: .main)).disabled(TaskLabel.clean(label.name).isEmpty)
+            }
+        }.padding(26).frame(width: 560).background(Palette.background).daykeepText().onAppear { focused = isNew }
     }
 }
 
-struct ColorSwatches: View {
-    @Binding var selected: CardColor
-
-    var body: some View {
-        HStack(spacing: 5) {
-            ForEach(CardColor.allCases, id: \.self) { c in
-                Button { selected = c } label: {
-                    Circle().fill(Palette.fill(c)).strokeBorder(.primary.opacity(c == selected ? 0.9 : 0.2), lineWidth: c == selected ? 2 : 1).frame(width: 19, height: 19)
-                }.buttonStyle(.plain).help(c.rawValue.capitalized).accessibilityLabel(c.rawValue).accessibilityAddTraits(c == selected ? .isSelected : [])
-            }
-        }
-    }
-}
-
-/// Moves a task between the cards of one day.
-struct LaneMenu: View {
-    let task: TaskItem, lane: UUID?
-    @Environment(DaykeepStore.self) private var store
-
-    var body: some View {
-        let lanes = store.labels.filter { $0.hasLane && $0.id != lane }
-        if lane != nil || !lanes.isEmpty {
-            Menu("Move to Card") {
-                if lane != nil { Button("General") { store.moveToLane(task.id, nil) } }
-                ForEach(lanes) { l in Button(l.name) { store.moveToLane(task.id, l.id) } }
-            }
-        }
+/// A switch with its words after it.
+struct TrailingSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 14) { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch).labelsHidden(); configuration.label.accessibilityHidden(true) }
     }
 }
 
 struct LabelMenu: View {
     let selected: [UUID]
     let toggle: (UUID) -> Void
-    /// Set where a new label can be typed in the same place.
+    /// Set where a common label can be added in one step.
     var add: ((String) -> Void)?
+    var create: (() -> Void)?
     @Environment(DaykeepStore.self) private var store
 
     var body: some View {
-        Menu("Labels", systemImage: "tag") {
-            ForEach(store.labels) { l in Toggle(l.name, isOn: Binding { selected.contains(l.id) } set: { _ in toggle(l.id) }) }
+        Menu("Label", systemImage: "tag") {
+            ForEach(store.labels) { l in Toggle(l.title, isOn: Binding { selected.contains(l.id) } set: { _ in toggle(l.id) }) }
             if let add {
                 let ideas = ["work", "home", "errands"].filter { i in !store.labels.contains { $0.name == i } }
                 if !ideas.isEmpty { Divider() }
-                ForEach(ideas, id: \.self) { i in Button("Add “\(i)”") { add(i) } }
-            } else if store.labels.isEmpty { Text("Type @name in a task to make a label") }
+                ForEach(ideas, id: \.self) { i in Button("Add “\(i.capitalized)”") { add(i) } }
+            } else if store.labels.isEmpty, create == nil { Text("Type @name in a task to make a label") }
+            if let create { Divider(); Button("New Label…", action: create) }
         }
     }
 }

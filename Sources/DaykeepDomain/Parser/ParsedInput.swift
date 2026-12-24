@@ -26,11 +26,13 @@ public struct ParseState {
     public var rest: String
     public var found = ParsedInput()
     public let now: Date, calendar: Calendar
+    /// Names of the labels that exist.
+    public let labels: [String]
     public var today: LocalDate { LocalDate(now, calendar: calendar) }
 
-    init(_ raw: String, now: Date, calendar: Calendar) {
+    init(_ raw: String, now: Date, calendar: Calendar, labels: [String]) {
         // A space on each side lets every pattern look for " word ".
-        rest = " " + raw.replacingOccurrences(of: "\n", with: " ") + " "; self.now = now; self.calendar = calendar
+        rest = " " + raw.replacingOccurrences(of: "\n", with: " ") + " "; self.now = now; self.calendar = calendar; self.labels = labels
     }
 
     /// The groups of the first match, without changing the text.
@@ -77,8 +79,8 @@ public struct QuickParser: Sendable {
     let rules: [any ParseRule]
     public init(rules: [any ParseRule] = standard) { self.rules = rules }
 
-    public func parse(_ raw: String, now: Date, calendar: Calendar = .current) -> ParsedInput {
-        var s = ParseState(raw, now: now, calendar: calendar)
+    public func parse(_ raw: String, now: Date, calendar: Calendar = .current, labels: [String] = []) -> ParsedInput {
+        var s = ParseState(raw, now: now, calendar: calendar, labels: labels)
         for rule in rules { rule.apply(to: &s) }
         s.found.text = s.rest.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return s.found

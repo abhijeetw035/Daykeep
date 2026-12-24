@@ -40,6 +40,9 @@ public struct Notice: Equatable, Sendable {
     /// Set when a task has been added by hand often enough to repeat.
     public internal(set) var suggestion: RepeatSuggestion?
 
+    /// The standup as you edited it, until the day it was written on is over.
+    public internal(set) var standupEdit: String?
+
     var undoStack: [Step] = []
     var redoStack: [Step] = []
 
@@ -148,6 +151,7 @@ public struct Notice: Equatable, Sendable {
         enqueue { [self] in
             today = LocalDate(clock.now, calendar: clock.calendar)
             if let data = try await repository.value("settings"), let s = try? JSONDecoder().decode(AppSettings.self, from: data) { settings = s }
+            standupEdit = try await repository.value("standup").flatMap { try? JSONDecoder().decode(StandupEdit.self, from: $0) }.flatMap { $0.day == today ? $0.text : nil }
             try await repository.apply(try await morningChanges())
             try await reload()
             isReady = true
