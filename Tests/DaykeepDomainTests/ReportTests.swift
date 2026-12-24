@@ -11,11 +11,40 @@ import Testing
     }
 
     @Test func standup() {
-        let text = StandupBuilder.text(completed: [task("a", done: at(thu.adding(days: -1))), task("b", done: at(thu))], planned: [task("c"), task("d", blocker: true)], blockers: [task("d", blocker: true)], today: thu, calendar: cal)
-        #expect(text == "Yesterday\n• a\n\nToday\n• b (done)\n• c\n\nBlockers\n• d")
-        let mon = thu.adding(days: 4)
-        #expect(StandupBuilder.previousWorkday(before: mon) == LocalDate("2026-12-18"))
-        #expect(StandupBuilder.text(completed: [], planned: [], blockers: [], today: mon, calendar: cal) == "Since Fri\n• Nothing ticked off\n\nToday\n• Planning the day\n\nBlockers\n• None")
+        let s = StandupBuilder.build(completed: [task("a"), task("b"), task("a")], planned: [task("c"), task("d", blocker: true)], blockers: [task("d", blocker: true)])
+        #expect(s.text == "Done\n• a (twice)\n• b\n\nNext\n• c\n\nBlockers\n• d" && !s.isEmpty)
+        #expect(Standup().isEmpty && Standup().text == "Done\n• Nothing ticked off yet\n\nNext\n• Nothing planned\n\nBlockers\n• None")
+        #expect(StandupBuilder.previousWorkday(before: thu.adding(days: 4)) == LocalDate("2026-12-18"))
+    }
+
+    @Test func nextStandup() {
+        let at = TimeOfDay(9)!, fri = thu.adding(days: 1)
+        #expect(StandupBuilder.nextDay(now: TimeOfDay(8)!, at: at, today: thu) == thu && StandupBuilder.nextDay(now: TimeOfDay(10)!, at: at, today: thu) == fri)
+        #expect(StandupBuilder.nextDay(now: TimeOfDay(10)!, at: at, today: fri) == thu.adding(days: 4) && StandupBuilder.nextDay(now: TimeOfDay(8)!, at: at, today: thu.adding(days: 2)) == thu.adding(days: 4))
+    }
+
+    @Test func tally() { #expect(Tally.lines(["a", "b", "a", "c", "a", "c"]) == ["a (3 times)", "b", "c (twice)"]) }
+
+    @Test func issueNumbers() {
+        #expect(IssueNumber.split("Fix login #482") == ("Fix login", "482") && IssueNumber.split("Fix #482 today").number == nil && IssueNumber.split("Start on issue #12").text == "Start on issue #12" && IssueNumber.split("#12").number == nil)
+        #expect(IssueNumber.set("9", in: "Fix login #482") == "Fix login #9" && IssueNumber.set(nil, in: "Fix login #482") == "Fix login" && IssueNumber.set("9", in: "Fix login") == "Fix login #9")
+    }
+
+    @Test func labelsWithAHash() {
+        let p = QuickParser()
+        #expect(p.parse("mow #home", now: at(thu), calendar: cal, labels: ["home"]).labels == ["home"])
+        let r = p.parse("post in #general", now: at(thu), calendar: cal, labels: ["home"]); #expect(r.labels.isEmpty && r.text == "post in #general")
+    }
+
+    @Test func reviewedWeekIsFoundFromTheTitle() {
+        func start(_ t: String, _ made: String) -> LocalDate? { WeekReview.start(title: t, created: LocalDate(made)!, firstDay: .monday) }
+        #expect(start("Week of 14–18 Dec", "2026-12-18") == LocalDate("2026-12-14") && start("Week of 14–20 Dec", "2026-12-21") == LocalDate("2026-12-14") && start("Week of 28 Dec 2026–3 Jan", "2027-01-04") == LocalDate("2026-12-28") && start("Notes", "2026-12-18") == nil)
+    }
+
+    @Test func review() {
+        let r = WeekReview(start: thu.adding(days: -3), completed: [task("x", done: at(thu)), task("x", done: at(thu)), task("y", done: at(thu), .high)], leftOver: [task("z")])
+        #expect(r.short == "3 done, 1 left over" && r.finished == ["x (twice)", "y"] && r.busiest?.priority == .mid && !r.isEmpty)
+        #expect(r.text(today: thu) == "14 to 20 December\n\n3 done\n• x (twice)\n• y\n\n1 left over\n• z")
     }
 
     @Test func focus() {

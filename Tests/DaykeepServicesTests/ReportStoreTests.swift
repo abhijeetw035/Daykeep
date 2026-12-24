@@ -46,11 +46,39 @@ import Testing
         let a = try await add("a"); _ = try await add("b"); await nextDay(8); #expect(store.stale.count == 2)
         store.keep(a); await store.settled(); #expect(store.stale.map(\.text) == ["b"])
         store.snoozeStale(); await store.settled(); #expect(store.stale.isEmpty)
-        await nextDay(4); #expect(store.stale.map(\.text) == ["b"])
+        await nextDay(6); #expect(store.stale.isEmpty); await nextDay(2); #expect(store.stale.map(\.text).contains("b"))
     }
 
     @Test func standupUsesRealDays() async throws {
         store.toggle(try await add("shipped")); await store.settled(); await nextDay(1); _ = try await add("next up")
-        let s = await store.standup(); #expect(s.hasPrefix("Yesterday\n• shipped\n\nToday\n• next up"))
+        let s = await store.standup(); #expect(s.done == ["shipped"] && s.next == ["next up"])
+    }
+
+    @Test func anEditedStandupLastsForTheDay() async throws {
+        store.editStandup("mine"); await store.settled()
+        let again = DaykeepStore(repository: repo, clock: clock); again.start(); await again.settled(); #expect(again.standupEdit == "mine")
+        await nextDay(1); #expect(store.standupEdit == nil)
+    }
+
+    @Test func aWeekWithTwoSummariesShowsOnce() async throws {
+        store.toggle(try await add("late one")); await store.settled()
+        let made = clock.now
+        try await repo.apply(["Week of 14–18 Dec", "Week of 14–20 Dec"].map { .saveCard(Card(kind: .summary, title: $0, body: "Finished: 0 tasks", createdAt: made)) })
+        let weeks = await store.reviewedWeeks(); #expect(weeks.map(\.start) == [LocalDate("2026-12-14")!] && weeks[0].cards.count == 2)
+        let r = await store.review(of: LocalDate("2026-12-14")!); #expect(r.done == 1 && r.finished == ["late one"]) // counted now, not from the saved text
+        store.deleteSummaries(weeks[0].cards.map(\.id)); await store.settled()
+        let left = await store.reviewedWeeks(); #expect(left.isEmpty)
+        store.undo(); await store.settled(); let back = await store.reviewedWeeks(); #expect(back.count == 1)
+    }
+
+    @Test func stepsAndMovingBetweenCards() async throws {
+        let a = try await add("a"), b = store.insert("b", after: a, asStep: true); await store.settled()
+        #expect(store.board[0].tasks.first { $0.id == b }?.parentID == a)
+        store.setStep(b, false); await store.settled(); #expect(store.board[0].tasks.first { $0.id == b }?.parentID == nil)
+        store.setStep(b, true); await store.settled(); #expect(store.board[0].tasks.first { $0.id == b }?.parentID == a)
+        let note = store.newNote(); store.setText(note, title: "List", body: ""); store.moveToCard(a, note); await store.settled()
+        #expect(Set(store.board.first { $0.id == note }?.tasks.map(\.text) ?? []) == ["a", "b"]) // steps go along
+        store.setDay(note, store.today); await store.settled(); store.add("c"); await store.settled()
+        #expect(store.board.first { $0.id == note }?.tasks.contains { $0.text == "c" } == false) // still its own card
     }
 }

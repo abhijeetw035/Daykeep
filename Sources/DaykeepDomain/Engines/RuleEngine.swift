@@ -25,6 +25,16 @@ public enum RuleEngine {
         return when + (time.map { " at \($0.short)" } ?? "")
     }
 
+    /// "Every Friday, 10:00 am", for lists and task details.
+    public static func title(_ frequency: Rule.Frequency, time: TimeOfDay? = nil) -> String {
+        let when: String
+        if case .weekly(let days) = frequency, days.count == 1 { when = "Every \(days[0].long)" } else { let s = describe(frequency, time: nil); when = s.prefix(1).uppercased() + s.dropFirst() }
+        return when + (time.map { ", \($0.clock)" } ?? "")
+    }
+
+    /// The next day it falls on, from `day` on.
+    public static func next(_ rule: Rule, from day: LocalDate) -> LocalDate? { (0...366).lazy.map { day.adding(days: $0) }.first { isDue(rule, on: $0) } }
+
     private static func suffix(_ d: Int) -> String {
         if (11...13).contains(d % 100) { return "th" }
         return [1: "st", 2: "nd", 3: "rd"][d % 10] ?? "th"

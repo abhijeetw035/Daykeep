@@ -5,6 +5,7 @@ import SwiftUI
 struct WeekView: View {
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
+    @Environment(Navigator.self) private var nav
     /// Weeks from the current one, so the page follows the date by itself.
     @State private var offset = 0
     @State private var cards: [CardWithTasks] = []
@@ -15,180 +16,151 @@ struct WeekView: View {
 
     var body: some View {
         let days = (0..<7).map { start.adding(days: $0) }
-        VStack(alignment: .leading, spacing: 14) {
-            header
-            if let summary { WeekStrip(summary: summary) }
-            ScrollView {
-                WeekColumns(weights: days.map { store.settings.compactWeekends && $0.weekday.isWeekend && $0 != store.today ? 0.8 : 1 }) {
-                    ForEach(days, id: \.self) { day in DayColumn(day: day, cards: cards.filter { $0.card.day == day }, open: open) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 6) {
+                    header
+                    if let summary, summary.done > 0 { WeekLines(summary: summary) }
+                }
+                EqualGrid(columns: nav.compact ? 2 : 4) {
+                    ForEach(days, id: \.self) { day in DayCard(day: day, cards: cards.filter { $0.card.day == day }, open: open) }
+                    WeekLeftOver(open: open)
                 }.motion(cards)
-            }
+            }.padding(EdgeInsets(top: 28, leading: 28, bottom: 40, trailing: 32))
         }
-        .padding(20)
         .task(id: Key(start: start, revision: store.revision)) { (cards, summary) = await store.week(from: start) }
         .onChange(of: store.today) { offset = 0 }
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Text(summary?.title(today: store.today) ?? "Week").font(.title2.weight(.semibold))
+        HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                Text(DayFormat.week(start, today: store.today)).font(Heading.page).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                if let summary { let all = summary.done + summary.open; Text(all == 0 ? "Nothing planned" : "\(summary.done) of \(all) done").foregroundStyle(Palette.soft).lineLimit(1) }
+            }
             Spacer()
-            Button("Previous week", systemImage: "chevron.left") { offset -= 1 }.keyboardShortcut(.leftArrow).help("Previous week (⌘←)")
-            Button("Today") { offset = 0 }.disabled(offset == 0)
-            Button("Next week", systemImage: "chevron.right") { offset += 1 }.keyboardShortcut(.rightArrow).help("Next week (⌘→)")
-        }.labelStyle(.iconOnly)
+            if offset != 0 { Button { offset = 0 } label: { Text("This week").fontWeight(.semibold).lineLimit(1).fixedSize().padding(.horizontal, 16).frame(height: 44).background(Palette.selected, in: .capsule) }.buttonStyle(.plain) }
+            RoundButton(title: "Previous week (⌘←)", icon: "chevron.left") { offset -= 1 }.keyboardShortcut(.leftArrow)
+            RoundButton(title: "Next week (⌘→)", icon: "chevron.right") { offset += 1 }.keyboardShortcut(.rightArrow)
+        }.frame(minHeight: 44)
     }
 }
 
-/// How the week is going, in one line.
-struct WeekStrip: View {
+/// How the week is going: finished by priority, then highlights.
+struct WeekLines: View {
     let summary: WeekSummary
-
     var body: some View {
-        let total = summary.done + summary.open
-        HStack(alignment: .top, spacing: 26) {
-            number(summary.done, "done")
-            number(summary.open, "open")
-            VStack(alignment: .leading, spacing: 7) {
-                bar(total)
-                HStack(spacing: 10) {
-                    Text("Done:")
-                    ForEach(Priority.allCases.reversed(), id: \.self) { p in
-                        HStack(spacing: 4) { Circle().fill(Palette.dot(p)).frame(width: 7, height: 7); Text("\(summary.byPriority[p] ?? 0) \(p.name)") }
-                    }
-                }.font(.caption).foregroundStyle(Palette.soft)
-            }.padding(.top, 5)
-            if !summary.highlights.isEmpty {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Highlights").font(.caption.weight(.semibold)).foregroundStyle(Palette.soft)
-                    Text(summary.highlights.prefix(3).joined(separator: "  ·  ")).lineLimit(2)
-                }.padding(.top, 1)
-            }
-            Spacer(minLength: 0)
-        }.padding(14).background(Palette.raised, in: .rect(cornerRadius: 12))
-    }
-
-    /// The whole week, filled with what's done, coloured by priority.
-    private func bar(_ total: Int) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Priority.allCases.reversed(), id: \.self) { p in
-                Palette.dot(p).frame(width: total == 0 ? 0 : 190 * CGFloat(summary.byPriority[p] ?? 0) / CGFloat(total))
-            }
-            Spacer(minLength: 0)
-        }.frame(width: 190, height: 8).background(Palette.line).clipShape(.capsule).motion(summary.done)
-            .accessibilityElement(children: .ignore).accessibilityLabel("\(summary.done) of \(total) tasks done this week")
-    }
-
-    private func number(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) { Text("\(n)").font(.title.weight(.semibold)).monospacedDigit().contentTransition(.numericText()); Text(label).font(.caption).foregroundStyle(Palette.soft) }.accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 4) {
+            FlowLayout(spacing: 24, lineSpacing: 4) { Text("Finished by priority"); PriorityCounts(counts: summary.byPriority) }.foregroundStyle(Palette.soft)
+            if !summary.highlights.isEmpty { Text("\(Text("Highlights").fontWeight(.semibold))   \(Text(summary.highlights.joined(separator: ", ")).foregroundStyle(Palette.soft))").lineLimit(2) }
+        }
     }
 }
 
-/// Columns side by side, as tall as the tallest, with widths shared out by weight.
-struct WeekColumns: Layout {
-    let weights: [Double]
-    var spacing: CGFloat = 8, minHeight: CGFloat = 380
+struct PriorityCounts: View {
+    let counts: [Priority: Int]
+    var body: some View {
+        HStack(spacing: 24) { ForEach(Priority.allCases.reversed(), id: \.self) { p in HStack(spacing: 7) { PriorityDot(priority: p).accessibilityHidden(true); Text("\(counts[p] ?? 0) \(p.name)") } } }
+    }
+}
 
-    private func widths(_ total: CGFloat) -> [CGFloat] {
-        let free = max(0, total - spacing * CGFloat(weights.count - 1))
-        // In a small window, narrower columns would break words, so all days are equal.
-        let weights = free * (weights.min() ?? 1) / weights.reduce(0, +) < 125 ? weights.map { _ in 1 } : weights, sum = weights.reduce(0, +)
-        return weights.map { free * $0 / sum }
+/// Equal columns. Every card in a row is as tall as the tallest.
+struct EqualGrid: Layout {
+    let columns: Int
+    var spacing: CGFloat = 12, minHeight: CGFloat = 270
+
+    private func measure(_ width: CGFloat, _ views: Subviews) -> (w: CGFloat, rows: [CGFloat]) {
+        let w = max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+        return (w, stride(from: 0, to: views.count, by: columns).map { r in views[r..<min(r + columns, views.count)].map { $0.sizeThatFits(ProposedViewSize(width: w, height: nil)).height }.reduce(minHeight, max) })
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width ?? 900
-        return CGSize(width: w, height: zip(subviews, widths(w)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.reduce(minHeight, max))
+        let width = proposal.width ?? 1000, rows = measure(width, subviews).rows
+        return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        for (view, w) in zip(subviews, widths(bounds.width)) { view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: w, height: bounds.height)); x += w + spacing }
+        let (w, rows) = measure(bounds.width, subviews)
+        var y = bounds.minY
+        for (r, h) in rows.enumerated() {
+            for c in 0..<columns where r * columns + c < subviews.count { subviews[r * columns + c].place(at: CGPoint(x: bounds.minX + CGFloat(c) * (w + spacing), y: y), proposal: ProposedViewSize(width: w, height: h)) }
+            y += h + spacing
+        }
     }
 }
 
-struct DayColumn: View {
+private struct WeekCard<Content: View>: View {
+    let fill: CardColor
+    var targeted = false
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }.padding(EdgeInsets(top: 16, leading: 18, bottom: 8, trailing: 18)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Palette.fill(fill), in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(targeted ? Palette.accent : Palette.line, lineWidth: targeted ? 2 : 1) }.contentShape(.rect)
+    }
+}
+
+struct DayCard: View {
     let day: LocalDate, cards: [CardWithTasks]
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
     @State private var targeted = false
-    @State private var adding = 0
+    @State private var showsDone = false
 
     private var isToday: Bool { day == store.today }
-    private var repeats: [Rule] { day > store.today ? store.rules.filter { RuleEngine.isDue($0, on: day) } : [] }
+    private var isPast: Bool { day < store.today }
 
     var body: some View {
-        let tasks = cards.flatMap(\.tasks), done = tasks.filter(\.done).count
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(isToday ? "Today" : day.weekday.short).font(.caption.weight(.semibold)).foregroundStyle(isToday ? Color.primary : Palette.soft)
-                    Text("\(day.day)").font(.title2.weight(isToday ? .bold : .medium)).foregroundStyle(day < store.today ? Palette.soft : Color.primary)
-                }
-                Spacer(minLength: 0)
-                if !tasks.isEmpty { Text("\(done)/\(tasks.count)").font(.caption).monospacedDigit().foregroundStyle(Palette.soft).accessibilityLabel("\(done) of \(tasks.count) done") }
+        // What is unfinished on a past day is under Left over instead.
+        let shown = cards.map { c in (card: c.card, tasks: c.tasks.filter { t in (t.parentID == nil || !c.tasks.contains { $0.id == t.parentID }) && (!isPast || t.done || t.ruleID != nil) }) }
+        let left = shown.flatMap { c in c.tasks.filter { !$0.done }.map { ($0, c.card) } }, done = shown.flatMap { c in c.tasks.filter(\.done).map { ($0, c.card) } }
+        WeekCard(fill: isToday ? .sand : .white, targeted: targeted) {
+            HStack(alignment: .firstTextBaseline) { Text(isToday ? "Today" : day.weekday.short).font(Heading.day); Spacer(); Text("\(day.day)").font(.system(size: 16, weight: .medium)) }
+                .foregroundStyle(isPast ? Palette.soft : Palette.ink).padding(.bottom, 6).accessibilityElement(children: .ignore).accessibilityLabel(DayFormat.full(day, today: store.today)).accessibilityAddTraits(.isHeader)
+            ForEach(left, id: \.0.id) { line($0.0, $0.1) }
+            ForEach(day > store.today ? store.rules.filter { RuleEngine.isDue($0, on: day) } : []) { r in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(IssueNumber.split(r.text).text).font(.system(size: 16))
+                    FlowLayout(spacing: 12) { if let t = r.time { Detail(text: t.clock, icon: "bell") }; Detail(text: RuleEngine.title(r.frequency), icon: "repeat") }.note()
+                }.padding(.vertical, 8).help("Added by itself on the day")
             }
-            ForEach(cards) { card in
-                if let l = store.label(card.card.laneLabelID) { Chip(text: l.name, fill: Palette.fill(l.color)) }
-                ForEach(card.open + card.done) { WeekTask(task: $0, open: open).transition(.row) }
-            }
-            ForEach(repeats) { Label($0.text, systemImage: "repeat").font(.callout).foregroundStyle(Palette.soft).help("Will be added on the day") }
-            if tasks.isEmpty, repeats.isEmpty, day >= store.today { empty }
-            AddField(prompt: "Add", showsHints: false, focusTrigger: adding) { store.add($0, on: day) }.font(.callout).padding(.horizontal, 3)
+            if !isToday || showsDone { ForEach(done, id: \.0.id) { line($0.0, $0.1) } }
             Spacer(minLength: 0)
+            if !isPast { HStack(spacing: 18) { if isToday, !done.isEmpty { DoneToggle(count: done.count, shown: $showsDone) }; QuickAddRow(title: "Add a task to \(day.weekday.long)") { store.add($0, on: day) } } }
         }
-        .padding(9).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(targeted ? Palette.accent.opacity(0.22) : isToday ? Palette.accent.opacity(0.1) : Palette.raised, in: .rect(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isToday || targeted ? Palette.accent : .clear, lineWidth: 1.5) }
-        .contentShape(.rect)
         .dropDestination(for: String.self) { ids, _ in
             let ids = ids.compactMap(UUID.init(uuidString:))
+            guard !isPast, !ids.isEmpty else { return false }
             store.move(ids, to: day)
-            return !ids.isEmpty
-        } isTargeted: { targeted = $0 }
-        .motion(targeted)
+            return true
+        } isTargeted: { targeted = $0 && !isPast }
+        .accessibilityElement(children: .contain)
     }
 
-    private var empty: some View {
-        Button { adding += 1 } label: {
-            VStack(spacing: 5) { Image(systemName: "plus.circle"); Text("Plan something").font(.caption).multilineTextAlignment(.center) }
-                .foregroundStyle(Palette.soft).frame(maxWidth: .infinity, minHeight: 74)
-                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }.contentShape(.rect)
-        }.buttonStyle(.plain)
+    private func line(_ t: TaskItem, _ card: Card) -> some View {
+        // A label with its own card is named here, because one day card holds them all.
+        TaskLine(task: t, day: day, steps: steps(t), style: .week) { open(card.id) }.transition(.row)
     }
+
+    private func steps(_ t: TaskItem) -> (Int, Int) { let s = cards.flatMap(\.tasks).filter { $0.parentID == t.id }; return (s.filter(\.done).count, s.count) }
 }
 
-struct WeekTask: View {
-    let task: TaskItem
+struct WeekLeftOver: View {
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
+    @State private var showsAll = false
+    private static let limit = 8
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Checkbox(task: task) { store.toggle(task.id) }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(task.text).font(.callout).strikethrough(task.done).foregroundStyle(task.done ? Palette.soft : Color.primary).lineLimit(4)
-                if !task.done, let r = task.remindAt { Text(TimeOfDay(r, calendar: store.clock.calendar).short).font(.caption).foregroundStyle(Palette.soft) }
+        let tasks = store.backlog.flatMap(\.tasks).sorted { ($0.originDay, $0.order) < ($1.originDay, $1.order) }
+        WeekCard(fill: store.settings.leftOverColor) {
+            Text("Left over").font(Heading.day).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+            if tasks.isEmpty { Text("Nothing left over.").note() }
+            ForEach(showsAll ? tasks : Array(tasks.prefix(Self.limit))) { t in
+                TaskLine(task: t, day: nil, style: .week) { open(t.cardID) }
+                WordButton("Do today") { store.move([t.id], to: store.today) }.padding(.leading, 30).padding(.top, -8).accessibilityLabel("Do \(t.text) today")
             }
+            if tasks.count > Self.limit { WordButton(showsAll ? "Show fewer" : "\(tasks.count - Self.limit) more") { showsAll.toggle() } }
             Spacer(minLength: 0)
-        }
-        .padding(.vertical, 6).padding(.leading, 9).padding(.trailing, 5)
-        .background(task.done ? Color.clear : Palette.surface, in: .rect(cornerRadius: 8))
-        .overlay(alignment: .leading) { if !task.done { Capsule().fill(Palette.dot(task.priority)).frame(width: 3).padding(.vertical, 6).padding(.leading, 3).accessibilityLabel("\(task.priority.name) priority") } }
-        .contentShape(.rect).onTapGesture { open(task.cardID) }.draggable(task.id.uuidString)
-    }
-}
-
-struct MovePicker: View {
-    let id: UUID
-    let close: () -> Void
-    @Environment(DaykeepStore.self) private var store
-    @State private var date = Date()
-
-    var body: some View {
-        VStack(alignment: .trailing) {
-            DatePicker("Move to", selection: $date, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden()
-            Button("Move") { store.move([id], to: LocalDate(date, calendar: store.clock.calendar)); close() }.keyboardShortcut(.defaultAction)
-        }.padding(12)
+        }.accessibilityElement(children: .contain)
     }
 }

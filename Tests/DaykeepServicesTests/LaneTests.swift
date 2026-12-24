@@ -63,7 +63,7 @@ import Testing
 
     @Test func standupLeavesOutPersonalLabels() async throws {
         await add("ship @work"); await add("dentist @home"); await add("plain"); await add("both @home @work")
-        let s = await store.standup(); #expect(s.contains("ship") && s.contains("plain") && s.contains("both") && !s.contains("dentist"))
+        let s = await store.standup(); #expect(s.text.contains("ship") && s.text.contains("plain") && s.text.contains("both") && !s.text.contains("dentist"))
     }
 
     @Test func labelsFromVersion2_0StillOpen() throws {

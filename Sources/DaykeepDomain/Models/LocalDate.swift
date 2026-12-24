@@ -105,6 +105,9 @@ public struct TimeOfDay: Hashable, Comparable, Codable, Sendable {
     public var minutes: Int { hour * 60 + minute }
 
     /// "4pm", "10:25am"
+    /// "4:00 pm", for places where times are lined up.
+    public var clock: String { "\((hour + 11) % 12 + 1):\(minute < 10 ? "0" : "")\(minute) \(hour < 12 ? "am" : "pm")" }
+
     public var short: String {
         let h = hour % 12 == 0 ? 12 : hour % 12
         return "\(h)\(minute == 0 ? "" : String(format: ":%02d", minute))\(hour < 12 ? "am" : "pm")"

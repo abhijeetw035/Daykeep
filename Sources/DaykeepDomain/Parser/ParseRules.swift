@@ -17,10 +17,14 @@ struct PriorityRule: ParseRule {
 /// `@home`. Must start with a letter, so "@5pm" is still a time.
 struct LabelRule: ParseRule {
     func apply(to s: inout ParseState) {
-        while let name = s.cut(#"\s@(\p{L}[\p{L}\p{N}_-]{0,29})(?=\s)"#)?[1] {
-            let clean = TaskLabel.clean(name)
-            if !s.found.labels.contains(clean) { s.found.labels.append(clean) }
-        }
+        while let name = s.cut(#"\s@(\p{L}[\p{L}\p{N}_-]{0,29})(?=\s)"#)?[1] { add(name, &s) }
+        // `#` works for labels that exist. Any other word stays in the task, because it may be a chat channel.
+        for name in s.labels { while s.cut("\\s#\(NSRegularExpression.escapedPattern(for: name))(?=\\s)") != nil { add(name, &s) } }
+    }
+
+    private func add(_ name: String, _ s: inout ParseState) {
+        let clean = TaskLabel.clean(name)
+        if !s.found.labels.contains(clean) { s.found.labels.append(clean) }
     }
 }
 

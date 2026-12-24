@@ -28,7 +28,7 @@ import Observation
         guard let store = container.store else { return }
         let late = store.backlog.reduce(0) { $0 + $1.tasks.count }
         menu.addItem(info(store.openToday == 0 ? "Nothing left today" : "\(store.openToday) open today"))
-        if late > 0 { menu.addItem(info("\(late) in the Backlog")) }
+        if late > 0 { menu.addItem(info("\(late) left over")) }
         let next = store.board.flatMap(\.open).filter { ($0.remindAt ?? .distantPast) > store.clock.now }.sorted { $0.remindAt! < $1.remindAt! }.prefix(3)
         if !next.isEmpty { menu.addItem(.separator()) }
         for t in next {

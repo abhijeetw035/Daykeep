@@ -1,11 +1,15 @@
 # Getting started
-Type a task in the field at the top of the board and press Return. It goes on today's card.
-Each day has a card. Its colour is the highest priority still open: red, yellow or blue. When everything is ticked, the card turns white.
+Type a task in the field at the top of the Board and press Return. It goes on today's card.
+Each day has a card, and today's is yellow. When you tick a task it moves under **done** at the bottom of the card.
+A red dot means high priority and a blue ring means low. Tasks without a dot are in between.
 ## Around the window
-- **Board** has today, your Backlog, notes and what's coming up.
+- **Board** has today, what's left over, your standup, notes and what's coming up.
 - **Week** shows seven days side by side.
-- **Theme**, **Help** and **Settings** are at the bottom of the sidebar.
-- Click a card to open it. There you can edit tasks, add a note, and change priorities, reminders and labels.
-- Right-click a card or a Backlog task for its actions.
+- **Scheduled** lists reminders and repeating tasks.
+- **Review** looks back at a week.
+- **Theme**, **Help** and **Settings** are the three icons at the bottom of the sidebar.
+## Changing a task
+Point at a task for the arrow (move to tomorrow), the bell (add a reminder) and **More**. Right-clicking gives the same choices.
+Click a card to open it. Return starts the next task, and Tab turns a task into a step of the one above.
 ## If something goes wrong
 Press ⌘Z. It undoes any action, and ⇧⌘Z brings it back.

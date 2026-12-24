@@ -9,7 +9,17 @@ public enum Priority: Int, Codable, Comparable, CaseIterable, Sendable {
 }
 
 public enum CardColor: String, Codable, CaseIterable, Sendable {
-    case coral, peach, sand, mint, sage, fog, storm, dusk, blossom, clay, chalk, white
+    case coral, peach, sand, mint, sage, fog, storm, dusk, blossom, clay, chalk, white, lime
+
+    /// The 12 to choose from. The stored names are from version 1, so old cards keep a matching colour. `storm` is only on cards made before 2.4 and looks like `fog`.
+    public static let choices: [CardColor] = [.white, .sand, .coral, .dusk, .mint, .fog, .peach, .lime, .sage, .blossom, .clay, .chalk]
+
+    public var name: String {
+        switch self {
+        case .white: "White"; case .sand: "Yellow"; case .coral: "Pink"; case .dusk: "Lavender"; case .mint: "Green"; case .fog, .storm: "Blue"
+        case .peach: "Peach"; case .lime: "Lime"; case .sage: "Teal"; case .blossom: "Rose"; case .clay: "Sand"; case .chalk: "Grey"
+        }
+    }
 }
 
 /// How a card looks: its highest open priority, or done.
@@ -100,6 +110,8 @@ public struct TaskItem: Identifiable, Equatable, Codable, Sendable {
     public mutating func snoozeStale(until date: Date) { snoozedUntil = date }
     public mutating func keep(at now: Date) { touchedAt = now }
     public mutating func link(rule: UUID?) { ruleID = rule }
+    /// Makes it a step of another task, or a task of its own.
+    public mutating func setParent(_ id: UUID?) { parentID = id }
 
     /// Changes the card without touching anything else, when two cards are joined.
     public mutating func changeCard(_ id: UUID) { cardID = id }
@@ -141,9 +153,12 @@ public struct TaskLabel: Identifiable, Equatable, Codable, Sendable {
     /// Names that are clearly not work, so a new label starts with the right setting.
     public static func looksPersonal(_ name: String) -> Bool { ["home", "personal", "family", "errands", "shopping", "groceries", "gym", "health", "hobby"].contains(name) }
 
+    /// "side-project" is shown as "Side project".
+    public var title: String { let s = name.replacingOccurrences(of: "-", with: " "); return s.prefix(1).uppercased() + s.dropFirst() }
+
     /// Labels are typed as `@name`, so the stored name is what can be typed.
     public static func clean(_ raw: String) -> String {
-        String(raw.trimmingCharacters(in: .whitespaces).lowercased().drop { $0 == "@" }.map { $0.isWhitespace ? "-" : $0 }.prefix(30))
+        String(raw.trimmingCharacters(in: .whitespaces).lowercased().drop { $0 == "@" || $0 == "#" }.map { $0.isWhitespace ? "-" : $0 }.prefix(30))
     }
 }
 

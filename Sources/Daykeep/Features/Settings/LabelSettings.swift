@@ -7,26 +7,20 @@ struct LabelSettings: View {
     @State private var editing: TaskLabel?
 
     var body: some View {
-        Form {
-            Section {
-                if store.labels.isEmpty { Text("Type @name in a task to make a label, or add one here.").foregroundStyle(Palette.soft) }
-                ForEach(store.labels) { l in
-                    HStack {
-                        Circle().fill(Palette.fill(l.color)).strokeBorder(.primary.opacity(0.25)).frame(width: 14, height: 14)
-                        VStack(alignment: .leading, spacing: 2) { Text(l.name); Text(Self.describe(l)).font(.caption).foregroundStyle(Palette.soft).lineLimit(2) }
-                        Spacer()
-                        IconButton(title: "Edit", icon: "pencil") { editing = l }
-                        IconButton(title: "Delete", icon: "trash") { store.deleteLabel(l.id) }
-                    }
-                }
-                Button("New Label…") { editing = TaskLabel(name: "", color: .fog) }
+        SettingsPage(title: "Labels") {
+            if store.labels.isEmpty { Text("Type @name in a task to make a label, or add one here.").foregroundStyle(Palette.soft).padding(.bottom, 12) }
+            ForEach(store.labels) { l in
+                HStack(spacing: 14) {
+                    Dot(color: Palette.labelDot(l.color), size: 12); Text(l.title); Spacer()
+                    Text(Self.describe(l)).note().lineLimit(1)
+                    MoreMenu { Button("Edit Label…") { editing = l }; Button("Delete Label", role: .destructive) { store.deleteLabel(l.id) } }
+                }.frame(minHeight: 52).overlay(alignment: .top) { Palette.line.frame(height: 1) }
             }
-        }.formStyle(.grouped).sheet(item: $editing) { LabelEditor(label: $0, isNew: store.label($0.id) == nil) { editing = nil } }
+            Button("New label…") { editing = .new }.buttonStyle(BoxButton()).padding(.top, 8)
+        }.sheet(item: $editing) { LabelEditor(label: $0, isNew: store.label($0.id) == nil) { editing = nil } }
     }
 
-    static func describe(_ l: TaskLabel) -> String {
-        [l.hasLane ? "Own card each day" : "Stays on the General card", l.countsAsWork ? "in standup" : "not in standup", l.keywords.isEmpty ? nil : "words: \(l.keywords.joined(separator: ", "))"].compactMap { $0 }.joined(separator: " · ")
-    }
+    static func describe(_ l: TaskLabel) -> String { (l.hasLane ? "Own card" : "Shares the Today card") + (l.countsAsWork ? ", counts as work" : "") }
 }
 
 /// A list of words edited as text separated by commas.
@@ -38,7 +32,7 @@ struct WordsField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField(title, text: $text, prompt: Text(verbatim: prompt), axis: .vertical).lineLimit(1...5).focused($focused)
+        TextField(title, text: $text, prompt: Text(verbatim: prompt).foregroundStyle(Palette.soft), axis: .vertical).lineLimit(1...5).focused($focused).padding(.vertical, 7).modifier(FieldBox(focused: focused, height: 34, radius: 7))
             .onChange(of: words, initial: true) { if !focused { text = words.joined(separator: ", ") } }
             .onChange(of: text) { if focused { words = Self.split(text) } }
     }
