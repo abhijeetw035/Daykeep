@@ -28,6 +28,8 @@ struct AppCommands: Commands {
                 Button(item.0) { container.showWindow(); nav.page = item.1 }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
             }
             Divider()
+            if let store = container.store { AppearanceMenu().environment(store) }
+            Divider()
         }
         SidebarCommands()
         CommandGroup(replacing: .help) { Button("Daykeep Help") { openWindow(id: "help") }.keyboardShortcut("?") }

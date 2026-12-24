@@ -17,8 +17,9 @@ struct LabelsSection: View {
                     }
             }
             Button("New Label…", systemImage: "plus") { editing = TaskLabel(name: "", color: .fog) }.buttonStyle(.plain).foregroundStyle(Palette.soft)
+                // On one row, not the section: SwiftUI repeats a section's modifiers for every row, which opened one pop-up per row.
+                .sheet(item: $editing) { LabelEditor(label: $0, isNew: store.label($0.id) == nil) { editing = nil } }
         }
-        .sheet(item: $editing) { LabelEditor(label: $0, isNew: store.label($0.id) == nil) { editing = nil } }
     }
 }
 

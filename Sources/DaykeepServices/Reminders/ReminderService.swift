@@ -1,5 +1,6 @@
 import DaykeepDomain
 import Foundation
+import Observation
 
 public enum NotificationAccess: Sendable { case unknown, allowed, denied }
 
@@ -29,10 +30,14 @@ public final class NoNotifications: Notifying {
 
 /// Keeps the notifications macOS holds in step with the data. It never polls: it runs after a change,
 /// when the next reminder is due, and when the Mac wakes.
-@MainActor public final class ReminderService {
-    private let store: DaykeepStore, center: any Notifying
-    private var pending: Task<Void, Never>?, next: Task<Void, Never>?
-    private var queued: [PlannedNotification]?
+@MainActor @Observable public final class ReminderService {
+    /// Whether macOS lets Daykeep notify, as of the last refresh.
+    public private(set) var access = NotificationAccess.unknown
+    @ObservationIgnored private let store: DaykeepStore
+    @ObservationIgnored private let center: any Notifying
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var next: Task<Void, Never>?
+    @ObservationIgnored private var queued: [PlannedNotification]?
 
     public init(store: DaykeepStore, center: any Notifying) {
         self.store = store; self.center = center
@@ -50,8 +55,12 @@ public final class NoNotifications: Notifying {
         let now = store.clock.now
         let plans = ReminderPlanner(now: now, calendar: store.clock.calendar, settings: store.settings)
             .plan(reminders: reminders, rules: store.rules, board: store.board, backlog: store.backlog.reduce(0) { $0 + $1.tasks.count })
-        if plans != queued {
-            if !plans.isEmpty, await center.access() == .unknown { await center.requestAccess() }
+        var allowed = await center.access()
+        if !plans.isEmpty, allowed == .unknown { await center.requestAccess(); allowed = await center.access() }
+        // macOS drops what it is given while notifications are off, so everything is sent again once they are on.
+        let turnedOn = allowed == .allowed && access != .allowed
+        if access != allowed { access = allowed }
+        if plans != queued || turnedOn {
             await center.replaceQueue(with: plans)
             queued = plans
         }

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daykeep, Board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0;background:#fff}
+a{color:#2A1F3D}a:hover{color:#5B3F8C}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:#6B6577}
+input[type=checkbox]{accent-color:#2A1F3D}
+.quiet{opacity:0;transition:opacity .12s}
+.card:hover .quiet,.card:focus-within .quiet{opacity:1}
+@media (hover:none){.quiet{opacity:1}}
+:focus-visible{outline:2px solid #5B3F8C;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; background: #FFFFFF; color: #2A1F3D; font-family: -apple-system, BlinkMacSystemFont, Inter, sans-serif; font-size: 15px; line-height: 1.4">
+
+<nav aria-label="Main" style="flex: 1 0 204px; box-sizing: border-box; padding: 28px 12px 20px; background: #F7F5FA; display: flex; flex-direction: column; gap: 22px">
+<div style="padding: 0 14px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 21px; font-weight: 700">Daykeep</div>
+<div style="display: flex; flex-direction: column; gap: 2px"><a href="Main.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: #FFDF80; font-weight: 600; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="3" width="6" height="8" rx="1.5"></rect><rect x="11.500" y="3" width="5.500" height="5" rx="1.5"></rect><rect x="11.500" y="10.500" width="5.500" height="6.500" rx="1.5"></rect><rect x="3" y="13.500" width="6" height="3.500" rx="1.5"></rect></svg>Board</a><a href="Week.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="4" width="14" height="13" rx="2"></rect><path d="M3 8.500h14M7 2.500v3M13 2.500v3"></path></svg>Week</a><a href="Scheduled.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 14V9a5 5 0 0110 0v5l1.500 1h-13zM8.500 17.500h3"></path></svg>Scheduled</a><a href="Review.dc.html" style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: #2A1F3D; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 10.500l4 4 8-9"></path></svg>Review</a></div>
+<div style="display: flex; flex-direction: column"><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #2A1F3D; text-align: left"><span aria-hidden="true" style="width: 12px; height: 12px; margin: 0 4px; border-radius: 6px; background: #E98B80; flex: none"></span>others</button><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #5F5A6B; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="flex: none"><path d="M10 5v10M5 10h10"></path></svg>New label</button></div>
+<div style="margin-top: auto; display: flex; flex-direction: column"><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #5F5A6B; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="4" width="14" height="4" rx="1"></rect><path d="M4.500 8v8h11V8M8 11h4"></path></svg>Archive</button><button style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: none; color: #5F5A6B; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 6h12M8 6V4h4v2M5.500 6l.8 11h7.4l.8-11"></path></svg>Trash</button></div>
+</nav>
+
+<main style="flex: 999 1 480px; min-width: 0; box-sizing: border-box; padding: 24px 40px 48px 28px; display: flex; flex-direction: column; gap: 28px">
+<h1 style="position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%)">Board</h1>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px">
+<form onSubmit="{{add}}" style="flex: 1 1 280px; max-width: 600px">
+<input aria-label="Add a task for today" value="{{draft}}" onChange="{{type}}" placeholder="Add a task…" style="width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 18px; border: 1px solid #8D869B; border-radius: 12px; background: #FFFFFF; color: #2A1F3D; font: inherit; font-size: 16px">
+<div style="min-height: 22px; padding: 6px 18px 0; display: flex; gap: 14px; font-size: 14px; color: #5F5A6B"><sc-for list="{{ hints }}" as="h" hint-placeholder-count="0"><span>{{h.label}}</span></sc-for></div>
+</form>
+<div style="display: flex; gap: 20px"><button aria-label="Search" style="min-width: 44px; min-height: 48px; border: 0; background: none; color: #2A1F3D"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.500"></circle><path d="M12.8 12.8L17 17"></path></svg></button><button onClick="{{ toggleStand }}" aria-expanded="{{ showStand }}" style="min-height: 48px; padding: 0; border: 0; background: none; color: #2A1F3D">Standup</button></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px">
+<div style="flex: 1 1 280px; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 16px">
+<section class="card" style="box-sizing: border-box; padding: 18px 20px 6px; border: 1px solid rgba(42,31,61,0.16); border-radius: 12px; background: {{cToday.bg}}">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 21px; font-weight: 600">Today</h2><span style="font-size: 14px; color: #5F5A6B">Thu 24 Dec</span></div>
+<sc-for list="{{ open }}" as="t" hint-placeholder-count="4"><label style="display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box; min-height: 40px; padding: 8px 0; cursor: pointer"><input type="checkbox" checked="{{ t.isDone }}" onChange="{{ t.toggle }}" style="width: 18px; height: 18px; margin: 2px 0 0; flex: none"><span style="flex: 1; min-width: 0">{{t.text}}</span><sc-if value="{{ t.time }}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #5F5A6B">{{t.time}}</span></sc-if><sc-if value="{{ t.high }}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="High priority" style="width: 8px; height: 8px; margin-top: 8px; border-radius: 4px; background: #C2362B; flex: none"></span></sc-if></label></sc-for>
+<sc-if value="{{ noOpen }}" hint-placeholder-val="{{ false }}"><div style="padding: 8px 0; color: #5F5A6B">All done for today.</div></sc-if>
+<sc-if value="{{ showDone }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ done }}" as="t" hint-placeholder-count="1"><label style="display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box; min-height: 40px; padding: 8px 0; cursor: pointer"><input type="checkbox" checked="{{ t.isDone }}" onChange="{{ t.toggle }}" style="width: 18px; height: 18px; margin: 2px 0 0; flex: none"><span style="flex: 1; min-width: 0; text-decoration: line-through; color: #5F5A6B">{{t.text}}</span></label></sc-for></sc-if>
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px"><button onClick="{{ toggleDone }}" aria-expanded="{{ showDone }}" style="min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: #5F5A6B">{{doneLabel}}</button><button class="quiet" onClick="{{ cToday.next }}" aria-label="Change colour of this card" style="min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: #5F5A6B">Colour</button></div>
+</section>
+</div>
+<div style="flex: 1 1 280px; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{ hasLate }}" hint-placeholder-val="{{ true }}">
+<section class="card" style="box-sizing: border-box; padding: 18px 20px 6px; border: 1px solid rgba(42,31,61,0.16); border-radius: 12px; background: {{cLate.bg}}">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 21px; font-weight: 600">Left over</h2><span style="font-size: 14px; color: #5F5A6B">from Sat 19</span></div>
+<sc-for list="{{ late }}" as="t" hint-placeholder-count="3"><label style="display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box; min-height: 40px; padding: 8px 0; cursor: pointer"><input type="checkbox" checked="{{ t.isDone }}" onChange="{{ t.toggle }}" style="width: 18px; height: 18px; margin: 2px 0 0; flex: none"><span style="flex: 1; min-width: 0">{{t.text}}</span><span style="flex: none; font-size: 14px; color: #5F5A6B">{{t.age}} days</span></label></sc-for>
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px"><button onClick="{{ allToday }}" style="min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: #5F5A6B">Move to today</button><button class="quiet" onClick="{{ cLate.next }}" aria-label="Change colour of this card" style="min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: #5F5A6B">Colour</button></div>
+</section>
+</sc-if>
+<section class="card" style="box-sizing: border-box; padding: 18px 20px 6px; border: 1px solid rgba(42,31,61,0.16); border-radius: 12px; background: {{cFri.bg}}">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 21px; font-weight: 600">Fri 18 Dec</h2><span style="font-size: 14px; color: #5F5A6B">4 done</span></div>
+<label style="display: flex; align-items: flex-start; gap: 12px; padding: 8px 0"><input type="checkbox" checked style="width: 18px; height: 18px; margin: 2px 0 0; flex: none"><span style="text-decoration: line-through; color: #5F5A6B">can run local claude review</span></label><label style="display: flex; align-items: flex-start; gap: 12px; padding: 8px 0"><input type="checkbox" checked style="width: 18px; height: 18px; margin: 2px 0 0; flex: none"><span style="text-decoration: line-through; color: #5F5A6B">Get content for engineering standup before 9.30AM</span></label><label style="display: flex; align-items: flex-start; gap: 12px; padding: 8px 0"><input type="checkbox" checked style="width: 18px; height: 18px; margin: 2px 0 0; flex: none"><span style="text-decoration: line-through; color: #5F5A6B">Build Daykeep</span></label><label style="display: flex; align-items: flex-start; gap: 12px; padding: 8px 0"><input type="checkbox" checked style="width: 18px; height: 18px; margin: 2px 0 0; flex: none"><span style="text-decoration: line-through; color: #5F5A6B">Start dev of the issue #1823</span></label>
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px"><span></span><button class="quiet" onClick="{{ cFri.next }}" aria-label="Change colour of this card" style="min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: #5F5A6B">Colour</button></div>
+</section>
+</div>
+<div style="flex: 1 1 280px; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{ showStand }}" hint-placeholder-val="{{ false }}">
+<section class="card" style="box-sizing: border-box; padding: 18px 20px 6px; border: 1px solid rgba(42,31,61,0.16); border-radius: 12px; background: {{cStand.bg}}">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 21px; font-weight: 600">Standup</h2><span style="font-size: 14px; color: #5F5A6B">Fri, 9:30 am</span></div>
+<sc-for list="{{ standup }}" as="s" hint-placeholder-count="2"><div style="padding: 4px 0 8px"><h3 style="margin: 0 0 4px; font-size: 14px; font-weight: 600">{{s.title}}</h3><sc-for list="{{ s.items }}" as="i" hint-placeholder-count="2"><div style="padding: 2px 0">{{i.text}}</div></sc-for></div></sc-for>
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px"><button onClick="{{ copy }}" style="min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: #5F5A6B; color: #2A1F3D; font-weight: 600">{{copyLabel}}</button><button class="quiet" onClick="{{ cStand.next }}" aria-label="Change colour of this card" style="min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: #5F5A6B">Colour</button></div>
+</section>
+</sc-if>
+</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+  state = {
+    draft: '', showDone: false, showStand: true, colors: { cToday: 1, cLate: 2, cFri: 0, cStand: 3 }, copied: false,
+    tasks: [
+      { id: 1, text: 'Fix the bug', pri: 2, s: 'todo' },
+      { id: 2, text: 'production issues', pri: 2, s: 'todo' },
+      { id: 3, text: 'Review the latest lr', pri: 1, s: 'todo' },
+      { id: 4, text: 'schedule the Meet', pri: 1, s: 'todo' },
+      { id: 5, text: 'Schedule meets with other ppl', pri: 2, s: 'late', age: 13 },
+      { id: 6, text: 'Watch the video in the #general', pri: 2, s: 'late', age: 12 },
+      { id: 7, text: 'can run local claude review', pri: 2, s: 'late', age: 6 },
+      { id: 8, text: 'Get content for engineering standup before 9.30AM', pri: 1, s: 'done', from: 'todo' }
+    ]
+  };
+  parse(raw) {
+    const p = raw.match(/(?:^|\s)!([hml])\b/i);
+    const t = raw.match(/\bat (\d{1,2}(?::\d{2})?\s?(?:am|pm))\b/i);
+    let text = raw;
+    if (p) text = text.replace(p[0], ' ');
+    if (t) text = text.replace(t[0], ' ');
+    return { text: text.replace(/\s+/g, ' ').trim(), pri: p ? { h: 2, m: 1, l: 0 }[p[1].toLowerCase()] : 1, hasPri: !!p, time: t ? t[1].toLowerCase() : '' };
+  }
+  patch(id, c) { this.setState(st => ({ copied: false, tasks: st.tasks.map(t => t.id === id ? { ...t, ...c } : t) })); }
+  renderVals() {
+    const { tasks, draft, showDone, copied } = this.state;
+    const wrap = t => ({
+      ...t, isDone: t.s === 'done', high: t.pri === 2, blockLabel: t.blocked ? 'Unblock' : 'Blocked?',
+      toggle: () => this.patch(t.id, t.s === 'done' ? { s: t.from || 'todo' } : { s: 'done', from: t.s, blocked: false }),
+      block: () => this.patch(t.id, { blocked: !t.blocked }),
+      today: () => this.patch(t.id, { s: 'todo' }),
+      drop: () => this.setState(st => ({ tasks: st.tasks.filter(x => x.id !== t.id) }))
+    });
+    const all = tasks.map(wrap);
+    const open = all.filter(t => t.s === 'todo').sort((a, b) => b.pri - a.pri || (b.age || 0) - (a.age || 0));
+    const next = open.find(t => !t.blocked);
+    const rest = open.filter(t => t !== next);
+    const late = all.filter(t => t.s === 'late');
+    const done = all.filter(t => t.s === 'done');
+    const h = this.parse(draft);
+    const hints = [];
+    if (h.hasPri) hints.push({ label: ['Low', 'Medium', 'High'][h.pri] + ' priority' });
+    if (h.time) hints.push({ label: 'Reminder at ' + h.time });
+    const or = (l, e) => l.length ? l : [{ text: e }];
+    const standup = [
+      { title: 'Done', items: or(done, 'Nothing ticked off yet') },
+      { title: 'Next', items: or(open.filter(t => !t.blocked), 'Nothing planned') },
+      { title: 'Blockers', items: or(open.filter(t => t.blocked), 'None') }
+    ];
+    const PALETTE = ['#FFFFFF', '#FFEBA6', '#FBDDD7', '#E8E2F4', '#D9EEE3', '#D8E8F6'];
+    const cards = {};
+    Object.keys(this.state.colors).forEach(k => {
+      const i = this.state.colors[k];
+      cards[k] = { bg: PALETTE[i], next: () => this.setState(st => ({ colors: { ...st.colors, [k]: (i + 1) % PALETTE.length } })) };
+    });
+    return {
+      ...cards, open, noOpen: !open.length, showStand: this.state.showStand,
+      toggleStand: () => this.setState({ showStand: !this.state.showStand }),
+      draft, hints, noHints: !hints.length, showDone, rest, late, done, standup,
+      next: next ? { ...next, why: next.age ? 'it’s ' + next.age + ' days old' : next.high ? 'it’s high priority' : 'nothing is more urgent' } : {},
+      hasNext: !!next, noRest: !rest.length, hasLate: !!late.length,
+      openCount: open.length, summary: open.length + ' to do, ' + done.length + ' done',
+      doneLabel: showDone ? 'Hide done' : done.length + ' done',
+      copyLabel: copied ? 'Copied' : 'Copy',
+      type: e => this.setState({ draft: e.target.value }),
+      add: e => { e.preventDefault(); if (!h.text) return; this.setState(st => ({ draft: '', tasks: [...st.tasks, { id: Date.now(), text: h.text, pri: h.pri, time: h.time, s: 'todo' }] })); },
+      toggleDone: () => this.setState({ showDone: !showDone }),
+      allToday: () => this.setState(st => ({ tasks: st.tasks.map(t => t.s === 'late' ? { ...t, s: 'todo' } : t) })),
+      copy: async () => {
+        try { await navigator.clipboard.writeText(standup.map(s => s.title + '\n' + s.items.map(i => '• ' + i.text).join('\n')).join('\n\n')); this.setState({ copied: true }); } catch (e) {}
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
