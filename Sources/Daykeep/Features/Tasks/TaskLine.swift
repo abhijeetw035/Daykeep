@@ -57,7 +57,6 @@ struct TaskLine: View {
                 TaskText(text: split.text, issueBase: store.settings.issueBase).font(.system(size: task.parentID == nil ? 16 : 15)).strikethrough(task.done).foregroundStyle(task.done ? Palette.soft : Palette.ink).fixedSize(horizontal: false, vertical: true)
                 if !task.done, !TaskDetails.isEmpty(task, lane: lane, steps: steps?.all ?? 0, issue: split.number) { TaskDetails(task: task, day: day, lane: lane, steps: steps, issue: split.number) }
             }.frame(maxWidth: .infinity, alignment: .leading).onTapGesture(perform: open)
-            if active, let done = task.doneAt { Text(DayFormat.scheduled(done, today: store.today, calendar: store.clock.calendar)).note().lineLimit(1).fixedSize().accessibilityLabel(DayFormat.completed(done, today: store.today, calendar: store.clock.calendar)) }
             if active, !task.done { actions } // made only when needed: each control costs memory
             if style == .leftOver, !active { Text(DayFormat.age(days: task.originDay.days(until: store.today))).note().padding(.top, 1) }
             if task.priority != .mid, !(style == .leftOver && active) { PriorityDot(priority: task.priority).padding(.top, 6) }

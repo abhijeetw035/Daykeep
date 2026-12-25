@@ -183,8 +183,7 @@ struct TaskRow: View {
                         save(); store.setStep(task.id, task.parentID == nil); return .handled
                     }
                     .onChange(of: focused) { if !focused { save() } }.onDisappear(perform: save) }
-                if let done = task.doneAt { if active { Text(DayFormat.completed(done, today: store.today, calendar: store.clock.calendar)).note() } }
-                else if !TaskDetails.isEmpty(task, lane: lane, steps: 0, issue: issue) { TaskDetails(task: task, day: day, lane: lane, issue: issue) }
+                if !task.done, !TaskDetails.isEmpty(task, lane: lane, steps: 0, issue: issue) { TaskDetails(task: task, day: day, lane: lane, issue: issue) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if active {
                 HStack(spacing: 0) {

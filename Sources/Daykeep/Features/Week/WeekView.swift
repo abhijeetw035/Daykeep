@@ -123,9 +123,9 @@ struct DayCard: View {
                     FlowLayout(spacing: 12) { if let t = r.time { Detail(text: t.clock, icon: "bell") }; Detail(text: RuleEngine.title(r.frequency), icon: "repeat") }.note()
                 }.padding(.vertical, 8).help("Added by itself on the day")
             }
-            if !isToday || showsDone { ForEach(done, id: \.0.id) { line($0.0, $0.1) } }
+            if !isToday || unfolded(done.map(\.0)) { ForEach(done, id: \.0.id) { line($0.0, $0.1) } }
             Spacer(minLength: 0)
-            if !isPast { HStack(spacing: 18) { if isToday, !done.isEmpty { DoneToggle(count: done.count, shown: $showsDone) }; QuickAddRow(title: "Add a task to \(day.weekday.long)") { store.add($0, on: day) } } }
+            if !isPast { HStack(spacing: 18) { if isToday, !done.isEmpty { DoneToggle(count: done.count, shown: Binding { unfolded(done.map(\.0)) } set: { showsDone = $0; store.forgetMoved() }) }; QuickAddRow(title: "Add a task to \(day.weekday.long)") { store.add($0, on: day) } } }
         }
         .dropDestination(for: String.self) { ids, _ in
             let ids = ids.compactMap(UUID.init(uuidString:))
@@ -135,6 +135,9 @@ struct DayCard: View {
         } isTargeted: { targeted = $0 && !isPast }
         .accessibilityElement(children: .contain)
     }
+
+    /// A finished task moved here opens the list. Folded, it would seem to have vanished.
+    private func unfolded(_ done: [TaskItem]) -> Bool { showsDone || done.contains { store.justMoved.contains($0.id) } }
 
     private func line(_ t: TaskItem, _ card: Card) -> some View {
         // A label with its own card is named here, because one day card holds them all.

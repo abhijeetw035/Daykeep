@@ -93,11 +93,12 @@ Click a card to open it over the board. Changes save by themselves. Esc, **Close
 - Move to today, tomorrow, next week, any day, another card or a new card
 - Mark as blocked, link to an issue
 - Add a step, make it a step or a task, break into steps (with AI)
+- **Info**: when it was finished and added, and the day it was first planned for
 - Delete
 
 **Also useful**
 
-- Today lists high priority first. Finished tasks fold away under "2 done"; click it to see them, and point at one to see when it was done.
+- Today lists high priority first. Finished tasks fold away under "2 done"; click it to see them.
 - Point at a card for **Colour**, or right-click it for pin, labels, archive and delete.
 - Drag cards to rearrange them. Drop a task on a card, a day or a label to move it.
 - ⇧⌘N makes a card without a date, for notes and lists.
@@ -186,10 +187,14 @@ AI is off until you add your own [Groq](https://console.groq.com/keys) key in Se
 
 | Feature | What it does |
 |---|---|
-| Fill the gaps | Finds a day or time the parser missed, and can choose a label. It tells you what it set, and ⌘Z takes it back |
+| Find the day or time | When you add a task and the parser found none |
+| Choose a label | When you add a task without one |
+| Improve the wording (off at first) | Corrects spelling and makes a new task clearer. Numbers, links, issues and @names always stay |
 | Brain dump | Turns messy notes into tasks. You choose which to add |
 | Break into steps | Adds 2 to 7 steps under a task |
 | Make it natural | Rewrites your standup the way you'd say it |
+
+The first three are switches in Settings → AI. Each time, Daykeep tells you what changed, and ⌘Z takes it back.
 
 **What is sent to Groq:** the text being worked on, your label names with their words, and today's date. Your key is kept in the macOS keychain, never in backups or exports. If Groq is slow, busy or gives a bad answer, nothing changes.
 

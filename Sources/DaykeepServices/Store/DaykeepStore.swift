@@ -42,6 +42,8 @@ public struct Notice: Equatable, Sendable {
 
     /// The standup as you edited it, until the day it was written on is over.
     public internal(set) var standupEdit: String?
+    /// The tasks moved last, so the page can show where they went.
+    public internal(set) var justMoved: Set<UUID> = []
 
     var undoStack: [Step] = []
     var redoStack: [Step] = []

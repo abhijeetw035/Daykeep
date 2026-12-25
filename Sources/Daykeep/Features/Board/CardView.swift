@@ -25,7 +25,7 @@ struct CardView: View {
                 if !item.card.body.isEmpty { Text(item.card.body).lineLimit(10).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8) }
                 ForEach(showsAll ? left : Array(left.prefix(Self.limit))) { line($0) }
                 if left.isEmpty, isToday, !done.isEmpty { Text("All done for today.").foregroundStyle(Palette.soft).padding(.vertical, 8) }
-                if isToday ? showsDone : true {
+                if isToday ? unfolded(done) : true {
                     let room = isToday || showsAll ? done.count : max(0, min(Self.doneLimit, Self.limit - left.count))
                     ForEach(done.prefix(room)) { line($0) }
                     if !isToday { more(max(0, left.count - Self.limit) + max(0, done.count - min(Self.doneLimit, max(0, Self.limit - left.count)))) }
@@ -35,12 +35,15 @@ struct CardView: View {
                 if !item.card.labelIDs.isEmpty { FlowLayout(spacing: 12) { ForEach(item.card.labelIDs.compactMap(store.label)) { LabelTag(label: $0) } }.padding(.top, 6) }
             }
         } footer: {
-            if isToday, !done.isEmpty { DoneToggle(count: done.count, shown: $showsDone) }
+            if isToday, !done.isEmpty { DoneToggle(count: done.count, shown: Binding { unfolded(done) } set: { showsDone = $0; store.forgetMoved() }) }
         }
         .onTapGesture(perform: open).focusable(interactions: .activate).onKeyPress(.return) { open(); return .handled }
         .accessibilityElement(children: .contain).accessibilityLabel(CardTitle.text(item.card, today: store.today)).accessibilityAction(named: "Open", open).accessibilityActions { CardActions(item: item, open: open) }
         .contextMenu { CardActions(item: item, open: open) }
     }
+
+    /// A finished task moved here opens the list. Folded, it would seem to have vanished.
+    private func unfolded(_ done: [TaskItem]) -> Bool { showsDone || done.contains { store.justMoved.contains($0.id) } }
 
     private func line(_ t: TaskItem) -> some View {
         let steps = item.tasks.filter { $0.parentID == t.id }
