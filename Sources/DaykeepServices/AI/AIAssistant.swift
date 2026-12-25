@@ -7,21 +7,23 @@ public struct AIAssistant: Sendable {
     public init(provider: any AIProvider, today: LocalDate) { self.provider = provider; self.today = today }
 
     /// What a task says about when it is and what it belongs to.
-    public struct Reading: Equatable, Sendable { public var date: LocalDate?, time: TimeOfDay?, label: String? }
+    public struct Reading: Equatable, Sendable { public var date: LocalDate?, time: TimeOfDay?, label: String?, text: String? }
 
-    private struct RawReading: Decodable { var date: String?, time: String?, label: String? }
+    private struct RawReading: Decodable { var date: String?, time: String?, label: String?, text: String? }
     private struct RawTasks: Decodable { struct Item: Decodable { var text: String?, priority: String?, date: String?, time: String?, label: String? }; var tasks: [Item] }
     private struct RawSteps: Decodable { var steps: [String] }
     private struct RawText: Decodable { var text: String }
 
     private var when: String { "Today is \(today.weekday.long) \(today). Dates are yyyy-MM-dd and times are 24-hour HH:mm. Use null for anything the text doesn't say; never guess." }
 
-    public func read(_ text: String, labels: [TaskLabel]) async throws -> Reading {
+    /// - Parameter rewording: also ask for a tidier version of the text.
+    public func read(_ text: String, labels: [TaskLabel], rewording: Bool = false) async throws -> Reading {
         let raw = try await ask(RawReading.self, """
-        You read one to-do item and answer with JSON: {"date": string or null, "time": string or null, "label": string or null}. \(when) \
-        "label" is the best fit from this list, or null if none clearly fits: \(Self.describe(labels)).
+        You read one to-do item and answer with JSON: {"date": string or null, "time": string or null, "label": string or null\(rewording ? ", \"text\": string" : "")}. \(when) \
+        "label" is the best fit from this list, or null if none clearly fits: \(Self.describe(labels)).\
+        \(rewording ? " \"text\" is the same item with its spelling and grammar corrected, short and clear, in the same language. Keep its meaning, names, numbers, links and any words about when it is. Add nothing. If it is fine already, repeat it." : "")
         """, text)
-        return Reading(date: day(raw.date), time: time(raw.time), label: known(raw.label, labels))
+        return Reading(date: day(raw.date), time: time(raw.time), label: known(raw.label, labels), text: rewording ? Self.reworded(text, raw.text) : nil)
     }
 
     public func tasks(from text: String, labels: [TaskLabel]) async throws -> [ParsedInput] {
@@ -64,6 +66,12 @@ public struct AIAssistant: Sendable {
         return TimeOfDay(h, m)
     }
     private func known(_ s: String?, _ labels: [TaskLabel]) -> String? { s.map(TaskLabel.clean).flatMap { n in labels.contains { $0.name == n } ? n : nil } }
+    /// `nil` if nothing changed, or if the answer lost something that has to stay: a number, link, issue or @name.
+    private static func reworded(_ old: String, _ new: String?) -> String? {
+        guard let new = line(new), new != old, new.count <= old.count * 2 + 20 else { return nil }
+        let keep = old.split(whereSeparator: \.isWhitespace).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?()\"'")) }.filter { $0.contains { $0.isNumber || "#@/".contains($0) } }
+        return keep.allSatisfy(new.contains) ? new : nil
+    }
     private static func line(_ s: String?) -> String? {
         let t = (s ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return t.isEmpty ? nil : String(t.prefix(300))

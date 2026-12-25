@@ -65,6 +65,20 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
         store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await store.settled(); await add("quiet"); #expect(fake.asked.isEmpty)
     }
 
+    @Test func wordingChangesOnlyWhenAllowed() async throws {
+        await add("chek the bil", #"{"text":"Check the bill"}"#); #expect(fake.asked.last?.system.contains("spelling") == false)
+        _ = try await only("chek the bil") // off at first
+        store.updateSettings { $0.aiWording = true; $0.aiTimes = false; $0.aiLabels = false }; await store.settled()
+        await add("fix the logn bug #482", #"{"text":"Fix the login bug #482","date":"2026-12-20","label":"x"}"#)
+        let (_, card) = try await only("Fix the login bug #482"); #expect(card.day == today && store.notice?.text == "AI changed the wording to “Fix the login bug #482”")
+        store.undo(); await store.settled(); _ = try await only("fix the logn bug #482")
+    }
+
+    @Test(arguments: ["Fix the bug", "", "Fix #482 and then write a long report about it that nobody has asked for at any point in time"]) func aWordingThatLosesOrAddsTooMuchIsIgnored(_ answer: String) async throws {
+        store.updateSettings { $0.aiWording = true }; await store.settled()
+        await add("fix bug #482", "{\"text\":\"\(answer)\"}"); _ = try await only("fix bug #482")
+    }
+
     @Test func brainDumpAddsInOneStep() async throws {
         fake.answers = [.success(#"{"tasks":[{"text":" Email  Priya ","priority":"high","date":"2026-12-18","time":"09:30"},{"text":""},{"text":"Book room","date":"2026-12-18"},{"text":"Tidy","priority":"weird"}]}"#)]
         let found = try #require(await ai.run("", { try await $0.tasks(from: "notes", labels: []) }))

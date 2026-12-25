@@ -21,6 +21,8 @@ A new design for every screen. Your data and features are the same.
 - Search has its own page and marks the words it found.
 - Snooze reminders from the Scheduled page: 10 minutes, 1 hour, this evening, tomorrow or any time.
 - Move a task to any card, make it a step, or link it to an issue, all from its menu.
+- Settings → AI has a third switch, **Improve the wording**: corrects spelling and makes new tasks clearer. It is off until you turn it on.
+- **Info** in a task's menu says when it was finished, added and first planned for.
 - `#work` adds a label you already have. The add field shows examples before you type.
 - Trash shows how many days each card has left, and asks before deleting forever.
 
@@ -29,6 +31,7 @@ A new design for every screen. Your data and features are the same.
 - One week could have two summaries with different numbers, and tasks finished late in the evening could be missing. Review counts from the tasks themselves.
 - Finished tasks beyond the fourth were hidden without saying so. Cards now say how many more there are.
 - Repeating tasks are listed with their next times, not only on the day they're due.
+- A finished task dragged to today's card opens its list of finished tasks, so it doesn't seem to disappear.
 - A message shown once after a week no longer comes back after 3 days; it waits a week.
 
 **Removed**

@@ -28,9 +28,11 @@ struct AISettings: View {
                     }
                 }
                 if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger).padding(.bottom, 8) }
+                Text("When you add a task, AI may").font(Heading.day).padding(.top, 18).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                 Group {
-                    SettingToggle("Find a day or time Daykeep missed", "When you add a task", isOn: store.setting(\.aiTimes))
-                    SettingToggle("Choose a label", "When you add a task", isOn: store.setting(\.aiLabels))
+                    SettingToggle("Find the day or time", "Only when Daykeep didn’t find one in what you typed", isOn: store.setting(\.aiTimes))
+                    SettingToggle("Choose a label", "One of yours, if it clearly fits", isOn: store.setting(\.aiLabels))
+                    SettingToggle("Improve the wording", "Changes your text: corrects spelling and makes it clearer. ⌘Z brings your words back.", isOn: store.setting(\.aiWording))
                 }.disabled(!ai.isOn)
                 Text("When AI is on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. Nothing else is sent.").note().fixedSize(horizontal: false, vertical: true).padding(.top, 12)
             }.task { await ai.loadModels() }

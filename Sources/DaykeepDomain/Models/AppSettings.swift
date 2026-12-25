@@ -25,6 +25,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var aiModel = ""
     public var aiTimes = true
     public var aiLabels = true
+    /// Off at first, because it changes what you wrote.
+    public var aiWording = false
 
     public var showsStandup = true
     public var standupAt = TimeOfDay(9, 30)!
@@ -36,7 +38,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
     /// Finished cards older than this are deleted. 0 keeps them forever.
     public var deleteAfterYears = 0
 
-    private enum CodingKeys: String, CodingKey { case showsStandup, standupAt, colorsByPriority, leftOverColor, standupColor, deleteAfterYears, aiModel, aiTimes, aiLabels, theme, weekStart, autoPriority, keywords, escalate, archiveAfterDays, notifications, morningOn, morningAt, eveningOn, eveningAt, summaryDays, issueBase, quickAdd }
+    private enum CodingKeys: String, CodingKey { case showsStandup, standupAt, colorsByPriority, leftOverColor, standupColor, deleteAfterYears, aiModel, aiTimes, aiLabels, aiWording, theme, weekStart, autoPriority, keywords, escalate, archiveAfterDays, notifications, morningOn, morningAt, eveningOn, eveningAt, summaryDays, issueBase, quickAdd }
 
     public init() {}
 
@@ -48,7 +50,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         read(.archiveAfterDays, &archiveAfterDays); read(.notifications, &notifications); read(.morningOn, &morningOn); read(.morningAt, &morningAt)
         read(.eveningOn, &eveningOn); read(.eveningAt, &eveningAt); read(.summaryDays, &summaryDays); read(.issueBase, &issueBase)
         read(.showsStandup, &showsStandup); read(.standupAt, &standupAt); read(.colorsByPriority, &colorsByPriority); read(.leftOverColor, &leftOverColor); read(.standupColor, &standupColor); read(.deleteAfterYears, &deleteAfterYears)
-        read(.aiModel, &aiModel); read(.aiTimes, &aiTimes); read(.aiLabels, &aiLabels)
+        read(.aiModel, &aiModel); read(.aiTimes, &aiTimes); read(.aiLabels, &aiLabels); read(.aiWording, &aiWording)
         if c.contains(.quickAdd) { quickAdd = try? c.decode(Hotkey.self, forKey: .quickAdd) }
     }
 
@@ -59,7 +61,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         try c.encode(eveningOn, forKey: .eveningOn); try c.encode(eveningAt, forKey: .eveningAt); try c.encode(summaryDays, forKey: .summaryDays); try c.encode(issueBase, forKey: .issueBase)
         try c.encode(showsStandup, forKey: .showsStandup); try c.encode(standupAt, forKey: .standupAt); try c.encode(colorsByPriority, forKey: .colorsByPriority); try c.encode(leftOverColor, forKey: .leftOverColor); try c.encode(standupColor, forKey: .standupColor)
         try c.encode(deleteAfterYears, forKey: .deleteAfterYears)
-        try c.encode(aiModel, forKey: .aiModel); try c.encode(aiTimes, forKey: .aiTimes); try c.encode(aiLabels, forKey: .aiLabels)
+        try c.encode(aiModel, forKey: .aiModel); try c.encode(aiTimes, forKey: .aiTimes); try c.encode(aiLabels, forKey: .aiLabels); try c.encode(aiWording, forKey: .aiWording)
         try c.encode(quickAdd, forKey: .quickAdd) // written even when nil, so "off" isn't read as "missing"
     }
 
