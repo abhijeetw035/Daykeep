@@ -22,8 +22,9 @@ public enum StandupBuilder {
     ///   - completed: tasks finished since the previous working day.
     ///   - planned: open tasks for today. Steps are left out, their task says enough.
     ///   - blockers: every open blocked task.
-    public static func build(completed: [TaskItem], planned: [TaskItem], blockers: [TaskItem]) -> Standup {
-        Standup(done: Tally.lines(completed.map(\.text)), next: Tally.lines(planned.filter { !$0.blocker && $0.parentID == nil }.map(\.text)), blockers: Tally.lines(blockers.map(\.text)))
+    ///   - spent: seconds tracked for each task, if that should be said.
+    public static func build(completed: [TaskItem], planned: [TaskItem], blockers: [TaskItem], spent: [UUID: TimeInterval] = [:]) -> Standup {
+        Standup(done: Tally.lines(completed, spent: spent), next: Tally.lines(planned.filter { !$0.blocker && $0.parentID == nil }.map(\.text)), blockers: Tally.lines(blockers.map(\.text)))
     }
 
     /// The next one: today until its time has passed, then the next weekday.
@@ -31,8 +32,9 @@ public enum StandupBuilder {
         (0...7).lazy.map { today.adding(days: $0) }.first { !$0.weekday.isWeekend && ($0 != today || now <= at) } ?? today
     }
 
-    /// Work tasks, and tasks without a label. One work label is enough.
-    public static func isWork(_ task: TaskItem, labels: [TaskLabel]) -> Bool {
+    /// Work tasks, and tasks without a label. One work label is enough. `hidden` are texts you left out, in small letters.
+    public static func isWork(_ task: TaskItem, labels: [TaskLabel], hidden: Set<String> = []) -> Bool {
+        guard !hidden.contains(task.text.lowercased()) else { return false }
         let own = labels.filter { task.labelIDs.contains($0.id) }
         return own.isEmpty || own.contains(where: \.countsAsWork)
     }
@@ -40,6 +42,15 @@ public enum StandupBuilder {
 
 /// Joins repeats of the same text: "Water the plants (twice)".
 public enum Tally {
+    /// With the time they took together: "Fix the login (about 2h)".
+    public static func lines(_ tasks: [TaskItem], spent: [UUID: TimeInterval]) -> [String] {
+        var time: [String: TimeInterval] = [:]
+        for t in tasks { time[t.text, default: 0] += spent[t.id] ?? 0 }
+        var seen: Set<String> = []
+        let texts = tasks.map(\.text).filter { seen.insert($0).inserted }
+        return zip(texts, lines(tasks.map(\.text))).map { text, line in TimeSpent.about(time[text] ?? 0).map { "\(line) (\($0))" } ?? line }
+    }
+
     public static func lines(_ texts: [String]) -> [String] {
         var order: [String] = [], counts: [String: Int] = [:]
         for t in texts { if counts[t] == nil { order.append(t) }; counts[t, default: 0] += 1 }
@@ -101,13 +112,16 @@ public struct WeekSummary: Equatable, Sendable {
 public struct WeekReview: Equatable, Sendable {
     public let start: LocalDate, done: Int, finished: [String], leftOver: [String], highlights: [String], byPriority: [Priority: Int]
 
-    public init(start: LocalDate, completed: [TaskItem], leftOver open: [TaskItem]) {
+    public init(start: LocalDate, completed: [TaskItem], leftOver open: [TaskItem], spent: [UUID: TimeInterval] = [:], tracked: TimeInterval = 0) {
+        self.tracked = tracked
         let s = WeekSummary(start: start, completed: completed, open: open.count)
         self.start = start; done = s.done; highlights = s.highlights; byPriority = s.byPriority
-        finished = Tally.lines(completed.map(\.text)); leftOver = Tally.lines(open.map(\.text)); openCount = open.count
+        finished = Tally.lines(completed, spent: spent); leftOver = Tally.lines(open.map(\.text)); openCount = open.count
     }
 
     public let openCount: Int
+    /// Seconds on the timer that week.
+    public let tracked: TimeInterval
     public var isEmpty: Bool { done == 0 && openCount == 0 }
     public var busiest: (priority: Priority, count: Int)? { byPriority.max { ($0.value, $0.key) < ($1.value, $1.key) }.map { ($0.key, $0.value) } }
     public var short: String { "\(done) done" + (openCount == 0 ? "" : ", \(openCount) left over") }

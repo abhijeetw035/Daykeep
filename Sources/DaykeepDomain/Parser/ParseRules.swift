@@ -35,17 +35,43 @@ struct BlockerRule: ParseRule {
     }
 }
 
-/// "every weekday", "every mon and wed", "monthly"
+/// "every weekday", "every mon and wed", "monthly", "every 2 weeks", "last friday of the month", "3 days after done"
 struct RepeatRule: ParseRule {
+    private static let days = "\(anyDay)(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*&\\s*)\(anyDay))*"
+    private static let places = ["first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4, "last": -1]
+
+    private func list(_ s: String) -> [Weekday] { Array(Set(s.lowercased().replacingOccurrences(of: " and ", with: " ").split { !$0.isLetter }.compactMap { weekday(String($0)) })).sorted() }
+
+    /// Patterns with a number or a place in the month. They come first, because "every 2 weeks" starts like others.
+    private func counted(_ s: inout ParseState) -> Bool {
+        if let g = s.cut(#"\s(\d{1,3}|an?|the)\s(days?|weeks?)\s(?:after|once)\s(?:it(?:’|')?s\s|it is\s)?(?:done|finished|completed)(?=[\s,])"#) {
+            let n = (Int(g[1]!) ?? 1) * (g[2]!.lowercased().hasPrefix("w") ? 7 : 1)
+            s.found.frequency = .afterDone(days: min(max(n, 1), 365)); return true
+        }
+        if let g = s.cut("\\severy\\s(other|\\d{1,3})\\s?(days?|weeks?)(?:\\son\\s(\(Self.days)))?(?=[\\s,])") {
+            let n = min(max(g[1]!.lowercased() == "other" ? 2 : Int(g[1]!) ?? 1, 1), 365)
+            if g[2]!.lowercased().hasPrefix("d") { s.found.frequency = n == 1 ? .daily : .everyDays(n) }
+            else { let days = g[3].map(list) ?? [s.today.weekday]; s.found.frequency = n == 1 ? .weekly(days) : .everyWeeks(min(n, 52), days) }
+            return true
+        }
+        if let g = s.cut("\\severy\\sother\\s\(anyDay)(?=[\\s,])") { s.found.frequency = .everyWeeks(2, [weekday(g[1]!)!]); return true }
+        if let g = s.cut("\\s(?:every\\s|on\\s)?(?:the\\s)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s\(anyDay)\\sof\\s(?:the|every|each)\\smonth\\b")
+            ?? s.cut("\\s(?:every\\smonth|monthly)\\son\\s(?:the\\s)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s\(anyDay)(?=[\\s,])") {
+            s.found.frequency = .monthlyWeekday(Self.places[g[1]!.lowercased()]!, weekday(g[2]!)!); return true
+        }
+        if s.cut(#"\s(?:every month|monthly) on the last day\b"#) != nil || s.cut(#"\s(?:on )?the last day of (?:the|every|each) month\b"#) != nil { s.found.frequency = .monthly(day: 31); return true }
+        return false
+    }
+
     func apply(to s: inout ParseState) {
+        if counted(&s) { return }
         if s.cut(#"\s(every ?day|daily)\b"#) != nil { s.found.frequency = .daily }
         else if s.cut(#"\s(every ?weekday|weekdays)\b"#) != nil { s.found.frequency = .weekdays }
         else if s.cut(#"\s(weekly|every week)\b"#) != nil { s.found.frequency = .weekly([s.today.weekday]) }
         else if let d = s.cut(#"\s(?:monthly|every month)\s+on\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?(?=\s)"#)?[1].flatMap({ Int($0) }), (1...31).contains(d) { s.found.frequency = .monthly(day: d) }
         else if s.cut(#"\s(monthly|every month)\b"#) != nil { s.found.frequency = .monthly(day: s.today.day) }
-        else if let list = s.cut("\\severy\\s+(\(anyDay)(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*&\\s*)\(anyDay))*)\\b")?[1] {
-            let days = list.lowercased().replacingOccurrences(of: " and ", with: " ").split { !$0.isLetter }.compactMap { weekday(String($0)) }
-            s.found.frequency = .weekly(Array(Set(days)).sorted())
+        else if let list = s.cut("\\severy\\s+(\(Self.days))\\b")?[1] {
+            s.found.frequency = .weekly(self.list(list))
         }
     }
 }

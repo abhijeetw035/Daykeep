@@ -45,6 +45,14 @@ public struct Notice: Equatable, Sendable {
     /// The tasks moved last, so the page can show where they went.
     public internal(set) var justMoved: Set<UUID> = []
 
+    public internal(set) var templates: [Template] = []
+    /// Tasks you left out of Standup, by their text, so a repeat stays out too.
+    public internal(set) var standupHidden: Set<String> = []
+    /// Time spent on tasks, oldest first. The last one has no end while the timer runs.
+    public internal(set) var times: [TimeEntry] = []
+    /// Set when the timer ran while the Mac slept or Daykeep was closed, until you say whether that counts.
+    public internal(set) var timerGap: TimerGap?
+
     var undoStack: [Step] = []
     var redoStack: [Step] = []
 
@@ -53,6 +61,7 @@ public struct Notice: Equatable, Sendable {
     @ObservationIgnored private var queue: Task<Void, Never>?
     /// Set by the app when AI is available. Everything works without it.
     public var ai: AIController?
+    @ObservationIgnored private var didStart = false
     @ObservationIgnored var aiTask: Task<Void, Never>?
     @ObservationIgnored var didReload: (@MainActor () -> Void)?
     @ObservationIgnored let parser = QuickParser()
@@ -86,12 +95,37 @@ public struct Notice: Equatable, Sendable {
             if tidies { changes = try await tidy(changes) }
             guard !changes.isEmpty else { return }
             undoStack.append(Step(name: name, changes: try await repository.apply(changes)))
+            try await settingsMayHaveChanged(changes)
             if undoStack.count > 100 { undoStack.removeFirst() }
             redoStack = []
             if let text { notice = Notice(text: text, canUndo: true) }
             try await reload()
         }
     }
+
+    /// Several actions as one step, for when each has to see what the one before it saved. One undo takes them all back.
+    func together(_ name: String, notice text: @escaping @MainActor (Int) -> String?, _ parts: [@MainActor () async throws -> [Change]]) {
+        enqueue { [self] in
+            var back: [[Change]] = []
+            @MainActor func finish() async throws {
+                guard !back.isEmpty else { return }
+                undoStack.append(Step(name: name, changes: back.reversed().flatMap { $0 })); redoStack = []
+                if let t = text(back.count) { notice = Notice(text: t, canUndo: true) }
+                try await reload()
+            }
+            do { for part in parts { let c = try await tidy(try await part()); if !c.isEmpty { back.append(try await repository.apply(c)) } } }
+            catch { try await finish(); throw error } // what did get saved can still be undone
+            try await finish()
+        }
+    }
+
+    private func settingsMayHaveChanged(_ changes: [Change]) async throws {
+        guard changes.contains(where: { if case .setValue("settings", _) = $0 { true } else { false } }) else { return }
+        settings = try await repository.value("settings").flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()
+    }
+
+    /// Repeats whose next task comes only when the last one is done.
+    public var waiting: Set<UUID> { Set(rules.filter(\.waitsForDone).map(\.id)) }
 
     public var openToday: Int { board.filter { $0.card.day == today }.reduce(0) { $0 + $1.open.count } }
 
@@ -106,6 +140,7 @@ public struct Notice: Equatable, Sendable {
             let back = try await repository.apply(last.changes)
             self[keyPath: from].removeLast()
             self[keyPath: to].append(Step(name: last.name, changes: back))
+            try await settingsMayHaveChanged(last.changes)
             notice = nil
             try await reload()
         }
@@ -140,10 +175,13 @@ public struct Notice: Equatable, Sendable {
         let late = try await repository.openTasks(before: today)
         // Only assign what changed, so SwiftUI only redraws that.
         if loaded != board { board = loaded }
-        let groups = BacklogBuilder.groups(late.map { ($0.day, $0.task) }, today: today)
+        let r = try await repository.rules(); if r != rules { rules = r }
+        let groups = BacklogBuilder.groups(late.map { ($0.day, $0.task) }, today: today, waiting: waiting)
         if groups != backlog { backlog = groups }
         let l = try await repository.labels(); if l != labels { labels = l }
-        let r = try await repository.rules(); if r != rules { rules = r }
+        let hidden = Set(try await saved("standupHidden") as [String]); if hidden != standupHidden { standupHidden = hidden }
+        let made: [Template] = try await saved("templates"); if made != templates { templates = made }
+        let t: [TimeEntry] = try await saved("times"); if t != times { times = t }
         revision += 1
         didReload?()
     }
@@ -157,14 +195,19 @@ public struct Notice: Equatable, Sendable {
             try await repository.apply(try await morningChanges())
             try await reload()
             isReady = true
+            // Quitting stops the timer, so one still running means Daykeep or the Mac went down.
+            if !didStart, let r = running, timerGap == nil { timerGap = TimerGap(entry: r.id, from: r.start, closed: true) }
+            didStart = true
         }
     }
+
+    func saved<T: Decodable>(_ key: String) async throws -> [T] { try await repository.value(key).flatMap { try? JSONDecoder().decode([T].self, from: $0) } ?? [] }
 
     /// What happens on its own when a day starts: old finished cards are archived, waiting tasks rise in
     /// priority, and old trash is emptied. Unfinished tasks are not moved.
     func morningChanges() async throws -> [Change] {
         var changes: [Change] = []
-        let late = try await repository.openTasks(before: today)
+        let late = try await repository.openTasks(before: today), waiting = Set(try await repository.rules().filter(\.waitsForDone).map(\.id))
         if settings.escalate {
             let engine = settings.priorityEngine
             for var t in late.map(\.task) where t.ruleID == nil {
@@ -173,15 +216,22 @@ public struct Notice: Equatable, Sendable {
             }
         }
         if settings.archiveAfterDays > 0 {
-            let limit = today.adding(days: -settings.archiveAfterDays), waiting = Set(late.map(\.task).filter { $0.ruleID == nil }.map(\.cardID))
-            let old = try await repository.board(from: LocalDate("0001-01-01")!).filter { !$0.card.pinned && !waiting.contains($0.id) && $0.onlyMissedRepeatsOpen }
+            let limit = today.adding(days: -settings.archiveAfterDays), needed = Set(late.map(\.task).filter { !$0.isMissable(waiting) }.map(\.cardID))
+            let old = try await repository.board(from: LocalDate("0001-01-01")!).filter { !$0.card.pinned && !needed.contains($0.id) && $0.onlyMissedRepeatsOpen(waiting: waiting) }
             for c in old {
                 let finished = c.card.day.map { $0 < limit } ?? (c.tasks.isEmpty ? false : c.tasks.allSatisfy { $0.done && LocalDate($0.doneAt!, calendar: clock.calendar) < limit })
                 if finished { var card = c.card; card.archived = true; changes.append(.saveCard(card)) }
             }
         }
-        if settings.deleteAfterYears > 0 { changes += try await repository.finishedCards(before: today.adding(days: -365 * settings.deleteAfterYears)).map { .deleteCard($0) } }
-        for c in try await repository.trash() where now.timeIntervalSince(c.card.trashedAt!) > 7 * 86_400 { changes.append(.deleteCard(c.id)) }
+        if settings.archiveDays > 0 {
+            for id in try await repository.finishedCards(before: today.adding(days: -settings.archiveDays)) { if var c = try await repository.card(id)?.card, c.trashedAt == nil { c.trashedAt = now; changes.append(.saveCard(c)) } }
+        }
+        if settings.trashDays > 0 { for c in try await repository.trash() where now.timeIntervalSince(c.card.trashedAt!) > Double(settings.trashDays) * 86_400 { changes.append(.deleteCard(c.id)) } }
+        if try await repository.value("personalLabels") == nil {
+            // "Others" and the like counted as work before 3.0, which put them in Standup. Once only, so your own choice stays.
+            for var l in try await repository.labels() where l.countsAsWork && ["others", "other", "misc", "random"].contains(l.name) { l.countsAsWork = false; changes.append(.saveLabel(l)) }
+            changes.append(.setValue("personalLabels", Data("done".utf8)))
+        }
         return try await changes + repeatChanges() + summaryChanges()
     }
 

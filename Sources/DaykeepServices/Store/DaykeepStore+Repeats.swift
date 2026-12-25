@@ -20,17 +20,30 @@ extension DaykeepStore {
         }
     }
 
+    /// Clicking a notification counts as an answer, so it stops ringing again.
+    func noticed(_ id: UUID) {
+        enqueue { [self] in
+            guard var t = try await repository.task(id) else { return }
+            t.keep(at: now); try await repository.apply([.saveTask(t)]); try await reload()
+        }
+    }
+
     public func reminders() async -> [TaskItem] { (try? await repository.withReminders()) ?? [] }
 
     public func moveLeftoversToTomorrow() {
-        move(board.filter { $0.card.day == today }.flatMap(\.open).filter { $0.ruleID == nil }.map(\.id), to: today.adding(days: 1))
+        move(board.filter { $0.card.day == today }.flatMap(\.open).filter { !$0.isMissable(waiting) }.map(\.id), to: today.adding(days: 1))
     }
 
     // MARK: Repeats
 
     /// Today's tasks from repeats that are due.
     func repeatChanges() async throws -> [Change] {
-        let due = try await repository.rules().filter { RuleEngine.isDue($0, on: today) }
+        var due: [Rule] = []
+        for r in try await repository.rules() {
+            // One of these is always open. If it went missing with a deleted card, it starts again today.
+            if !r.waitsForDone { if RuleEngine.isDue(r, on: today) { due.append(r) } }
+            else if r.start <= today { let made = try await repository.tasks(rule: r.id); if made.allSatisfy(\.done) { due.append(r) } }
+        }
         guard !due.isEmpty else { return [] }
         let labels = try await repository.labels()
         var cards: [UUID?: Card] = [:], changes: [Change] = []
@@ -43,6 +56,22 @@ extension DaykeepStore {
         return cards.values.map { .saveCard($0) } + changes
     }
 
+    /// The next task of a repeat that comes back so many days after it's done.
+    func next(after t: TaskItem) async throws -> [Change] {
+        guard let id = t.ruleID, var rule = try await repository.rules().first(where: { $0.id == id }), case .afterDone(let days) = rule.frequency,
+              !(try await repository.tasks(rule: id)).contains(where: { !$0.done && $0.id != t.id }) else { return [] }
+        let day = today.adding(days: days)
+        var card = try await dayCard(day, lane: Router().lane(for: rule.text, labelIDs: rule.labelIDs, labels: try await repository.labels()))
+        card.archived = false; rule.lastMade = day
+        return [.saveRule(rule), .saveCard(card), .saveTask(task(from: rule, on: card))]
+    }
+
+    /// Unticking takes back the one that ticking made.
+    func takingBack(_ t: TaskItem, since: Date) async throws -> [Change] {
+        guard let id = t.ruleID, try await repository.rules().first(where: { $0.id == id })?.waitsForDone == true else { return [] }
+        return try await repository.tasks(rule: id).filter { !$0.done && $0.id != t.id && $0.createdAt >= since }.map { .deleteTask($0.id) }
+    }
+
     func task(from rule: Rule, on card: Card, offset: Double = 0) -> TaskItem {
         let day = card.day ?? today
         return TaskItem(cardID: card.id, text: rule.text, priority: rule.priority ?? settings.priorityEngine.priority(for: rule.text), priorityIsManual: rule.priority != nil, blocker: rule.blocker, labelIDs: rule.labelIDs + [card.laneLabelID].compactMap { $0 }.filter { !rule.labelIDs.contains($0) },
@@ -51,12 +80,12 @@ extension DaykeepStore {
 
     /// "Standup every weekday at 10:25am" typed into an add field.
     func addingRepeat(_ p: ParsedInput, _ frequency: Rule.Frequency, labelIDs: [UUID], labels: [TaskLabel]) async throws -> [Change] {
-        var rule = Rule(text: p.text, frequency: frequency, time: p.time, priority: p.priority, blocker: p.blocker, labelIDs: labelIDs, start: p.due ?? today)
-        let first = (0...366).lazy.map { rule.start.adding(days: $0) }.first { RuleEngine.occurs(rule, on: $0) } ?? rule.start
+        var rule = Rule(text: p.text, frequency: frequency, time: p.time, priority: p.priority, blocker: p.blocker, labelIDs: labelIDs, start: RuleEngine.start(frequency, from: p.due ?? today))
+        let first = rule.waitsForDone ? rule.start : (0...366).lazy.map { rule.start.adding(days: $0) }.first { RuleEngine.occurs(rule, on: $0) } ?? rule.start
         notice = Notice(text: "Repeats \(RuleEngine.describe(frequency, time: p.time))" + (first == today ? "" : ", from \(DayFormat.relative(first, today: today))"), canUndo: true)
-        guard first == today else { return [.saveRule(rule)] }
-        let card = try await dayCard(today, lane: Router().lane(for: p.text, labelIDs: labelIDs, labels: labels))
-        rule.lastMade = today
+        guard first == today || rule.waitsForDone else { return [.saveRule(rule)] }
+        let card = try await dayCard(first, lane: Router().lane(for: p.text, labelIDs: labelIDs, labels: labels))
+        rule.lastMade = first
         var t = task(from: rule, on: card)
         if let r = t.remindAt, r <= now { t.remind(at: nil, now: now) } // that time has gone for today
         return [.saveRule(rule), .saveCard(card), .saveTask(t)]
@@ -67,14 +96,27 @@ extension DaykeepStore {
         act("Repeat Task", notice: "Repeats \(RuleEngine.describe(frequency, time: nil))") { [self] in
             guard var t = try await repository.task(id) else { return [] }
             let day = try await repository.card(t.cardID)?.card.day ?? today
-            if let r = t.ruleID, var rule = try await repository.rules().first(where: { $0.id == r }) { rule.frequency = frequency; if let time { rule.time = time }; return [.saveRule(rule)] }
-            let rule = Rule(text: t.text, frequency: frequency, time: time ?? t.remindAt.map { TimeOfDay($0, calendar: clock.calendar) }, priority: t.priorityIsManual ? t.priority : nil, blocker: t.blocker, labelIDs: t.labelIDs, start: day, lastMade: day)
+            if let r = t.ruleID, var rule = try await repository.rules().first(where: { $0.id == r }) { let old = rule; rule.frequency = frequency; if let time { rule.time = time }; return [.saveRule(recounted(rule, from: old))] }
+            let rule = Rule(text: t.text, frequency: frequency, time: time ?? t.remindAt.map { TimeOfDay($0, calendar: clock.calendar) }, priority: t.priorityIsManual ? t.priority : nil, blocker: t.blocker, labelIDs: t.labelIDs, start: RuleEngine.start(frequency, from: day), lastMade: day)
             t.link(rule: rule.id)
             return [.saveRule(rule), .saveTask(t)]
         }
     }
 
-    public func saveRule(_ rule: Rule) { act("Edit Repeat") { [self] in try await repository.rules().contains(rule) ? [] : [.saveRule(rule)] } }
+    public func saveRule(_ rule: Rule) {
+        act("Edit Repeat") { [self] in
+            let all = try await repository.rules()
+            return all.contains(rule) ? [] : [.saveRule(all.first { $0.id == rule.id }.map { recounted(rule, from: $0) } ?? rule)]
+        }
+    }
+
+    /// "Every 2 weeks" counts from the day it was chosen, not from when the repeat was first made.
+    private func recounted(_ rule: Rule, from old: Rule) -> Rule {
+        guard rule.frequency != old.frequency else { return rule }
+        var r = rule
+        switch r.frequency { case .everyDays, .everyWeeks: r.start = RuleEngine.start(r.frequency, from: today); default: break }
+        return r
+    }
 
     /// Tasks already made stay, as ordinary tasks.
     public func deleteRule(_ id: UUID) {

@@ -13,10 +13,12 @@ import UserNotifications
         super.init()
         center.delegate = self
         let done = UNNotificationAction(identifier: NotificationAction.done.rawValue, title: "Done")
-        let snooze = UNNotificationAction(identifier: NotificationAction.snooze.rawValue, title: "Snooze 10 min")
+        let snooze = UNNotificationAction(identifier: NotificationAction.snooze.rawValue, title: "In 10 minutes")
+        let hour = UNNotificationAction(identifier: NotificationAction.snoozeHour.rawValue, title: "In 1 hour")
+        let morning = UNNotificationAction(identifier: NotificationAction.snoozeMorning.rawValue, title: "Tomorrow morning")
         let move = UNNotificationAction(identifier: NotificationAction.moveLeft.rawValue, title: "Move what’s left to tomorrow")
         center.setNotificationCategories([
-            UNNotificationCategory(identifier: "reminder", actions: [done, snooze], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "reminder", actions: [done, snooze, hour, morning], intentIdentifiers: []),
             UNNotificationCategory(identifier: "evening", actions: [move], intentIdentifiers: []),
         ])
     }
@@ -45,11 +47,11 @@ import UserNotifications
 
     private func request(_ plan: PlannedNotification, _ trigger: UNNotificationTrigger?) -> UNNotificationRequest {
         let c = UNMutableNotificationContent()
-        c.title = plan.title; c.body = plan.body; c.sound = .default
+        c.title = plan.title; c.body = plan.body; c.sound = plan.sound == .silent ? nil : plan.sound.file.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
         switch plan.kind {
-        case .task, .rule: c.categoryIdentifier = "reminder"
+        case .task, .rule, .again, .ruleAgain: c.categoryIdentifier = "reminder"
         case .evening: c.categoryIdentifier = "evening"
-        case .morning, .missed: break
+        case .morning, .missed, .review: break
         }
         return UNNotificationRequest(identifier: plan.id, content: c, trigger: trigger)
     }

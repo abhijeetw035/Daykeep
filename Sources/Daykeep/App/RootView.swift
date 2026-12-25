@@ -16,17 +16,26 @@ struct RootView: View {
             }.allowsHitTesting(!covered).accessibilityHidden(covered)
             if let id = nav.editing { CardEditor(id: id) { nav.editing = nil }.id(id).transition(.opacity) }
             else if case .leftOver? = nav.sheet { LeftOverSheet { nav.sheet = nil }.transition(.opacity) }
+            if nav.showsPalette { CommandPalette().transition(.opacity) }
             if covered { NoticeView().padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading) }
         }
-        .motion(covered).motion(nav.hidesSidebar).ignoresSafeArea()
+        .motion(covered).motion(nav.showsPalette).motion(nav.hidesSidebar).ignoresSafeArea()
         .overlay(alignment: .topLeading) { if !covered, nav.hidesSidebar { SidebarToggle().padding(.leading, 78).padding(.top, 2).ignoresSafeArea() } }
         .onGeometryChange(for: Bool.self) { $0.size.width < 900 } action: { nav.compact = $0 }
         .sheet(item: Binding { if case .leftOver? = nav.sheet { nil } else { nav.sheet } } set: { nav.sheet = $0 }) { s in
             switch s {
             case .brainDump: BrainDumpView { nav.sheet = nil }
             case .label(let l): LabelEditor(label: l, isNew: store.label(l.id) == nil) { nav.sheet = nil }
+            case .template(let t): TemplateEditor(template: t) { nav.sheet = nil }
+            case .weekly: WeeklyReview { nav.sheet = nil }
             case .leftOver: EmptyView()
             }
+        }
+        .alert(store.timerGap?.closed == true ? "The timer was still running" : "Count the time your Mac was asleep?", isPresented: Binding { store.timerGap != nil } set: { _ in }, presenting: store.timerGap) { gap in
+            Button("Don’t Count It") { store.answerGap(count: false) }
+            Button("Count It") { store.answerGap(count: true) }
+        } message: { gap in
+            Text(gap.closed ? "Daykeep closed unexpectedly. The timer started \(DayFormat.scheduled(gap.from, today: store.today, calendar: store.clock.calendar))." : "The timer ran for \(TimeSpent.exact(store.clock.now.timeIntervalSince(gap.from))) while nobody was here.")
         }
         .onChange(of: store.labels) { if case .label(let id) = nav.page, store.label(id) == nil { nav.page = .board } }
         .frame(minWidth: 700, minHeight: 500).daykeepText()

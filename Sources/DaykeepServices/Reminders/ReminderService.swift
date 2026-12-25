@@ -5,7 +5,7 @@ import Observation
 public enum NotificationAccess: Sendable { case unknown, allowed, denied }
 
 /// What the user did with a notification.
-public enum NotificationAction: String, Sendable { case open, done, snooze, moveLeft }
+public enum NotificationAction: String, Sendable { case open, done, snooze, snoozeHour, snoozeMorning, moveLeft }
 
 /// The part of macOS notifications that Daykeep uses.
 @MainActor public protocol Notifying: AnyObject {
@@ -87,19 +87,21 @@ public final class NoNotifications: Notifying {
 
     /// Carries out a notification button.
     public func handle(_ id: String, _ action: NotificationAction) async {
-        guard let kind = PlannedNotification.kind(id), action != .open else { return }
+        guard let kind = PlannedNotification.kind(id) else { return }
         store.start(); await store.settled() // the day may have changed, and a repeat's task may not exist yet
         var task: UUID?
         switch kind {
-        case .task(let t): task = t
-        case .rule(let r, let day): task = try? await store.repository.tasks(rule: r).first { $0.originDay == day }?.id
+        case .task(let t), .again(let t, _): task = t
+        case .rule(let r, let day), .ruleAgain(let r, let day, _): task = try? await store.repository.tasks(rule: r).first { $0.originDay == day }?.id
         default: break
         }
         switch action {
         case .done: if let task { store.complete(task) }
         case .snooze: if let task { store.setReminder(task, at: store.clock.now.addingTimeInterval(600)) }
+        case .snoozeHour: if let task { store.setReminder(task, at: store.clock.now.addingTimeInterval(3600)) }
+        case .snoozeMorning: if let task { store.setReminder(task, at: store.today.adding(days: 1).at(store.settings.morningAt, calendar: store.clock.calendar)) }
         case .moveLeft: store.moveLeftoversToTomorrow()
-        case .open: break
+        case .open: if let task { store.noticed(task) }
         }
         await store.settled()
     }

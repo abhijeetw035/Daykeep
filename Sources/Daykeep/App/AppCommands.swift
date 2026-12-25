@@ -9,31 +9,27 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Task") { container.showWindow(); nav.compose() }.keyboardShortcut("n")
-            Button("New Card") { if let s = container.store { container.showWindow(); nav.show(.board); nav.editing = s.newNote() } }.keyboardShortcut("n", modifiers: [.command, .shift])
+            item("New Task", .newTask); item("New Card", .newCard)
             Button("Quick Add…") { container.quickAdd() }
             Divider()
-            Button("Focus") { container.showWindow(); nav.show(.board); nav.showsFocus = true }.keyboardShortcut("f", modifiers: [.command, .shift])
-            Button("Brain Dump…") { container.showWindow(); nav.editing = nil; nav.sheet = .brainDump }.keyboardShortcut("d", modifiers: [.command, .shift]).disabled(container.store?.ai?.isOn != true)
-            Button("Copy Standup") { copyStandup() }.keyboardShortcut("c", modifiers: [.command, .shift])
+            item("Command Palette…", .palette); item("Focus", .focus); item(container.store?.running == nil ? "Start Timer" : "Stop Timer", .timer); item("Brain Dump…", .brainDump); item("Copy Standup", .copyStandup); item("Weekly Review…", .weeklyReview)
         }
         CommandGroup(replacing: .importExport) {
             Button("Import…") { container.importFile() }
             Button("Export…") { container.exportFile() }
+            Button("Export as Spreadsheet…") { container.exportSpreadsheet() }
             Button("Back Up Now") { Task { await container.backUp(tell: true) } }
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo \(container.store?.undoName ?? "")") { if !Self.text(\.canUndo, Selector(("undo:"))) { container.store?.undo() } }.keyboardShortcut("z")
             Button("Redo \(container.store?.redoName ?? "")") { if !Self.text(\.canRedo, Selector(("redo:"))) { container.store?.redo() } }.keyboardShortcut("z", modifiers: [.command, .shift])
         }
-        CommandGroup(after: .textEditing) { Button("Find…") { container.showWindow(); nav.find() }.keyboardShortcut("f") }
+        CommandGroup(after: .textEditing) { item("Find…", .find) }
         CommandGroup(replacing: .sidebar) {
-            ForEach(Array([("Board", Page.board), ("Week", .week), ("Scheduled", .scheduled), ("Review", .review), ("Archive", .archive)].enumerated()), id: \.offset) { i, item in
-                Button(item.0) { container.showWindow(); nav.show(item.1) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
-            }
+            item("Board", .board); item("Week", .week); item("Scheduled", .scheduled); item("Review", .review); item("Archive", .archive)
             Divider()
             if let store = container.store { AppearanceMenu().environment(store) }
-            Button(nav.hidesSidebar ? "Show Sidebar" : "Hide Sidebar") { nav.hidesSidebar.toggle() }.keyboardShortcut("s", modifiers: [.command, .control])
+item(nav.hidesSidebar ? "Show Sidebar" : "Hide Sidebar", .sidebar)
         }
         CommandGroup(replacing: .help) {
             Button("Daykeep Help") { openWindow(id: "help") }.keyboardShortcut("?")
@@ -42,9 +38,8 @@ struct AppCommands: Commands {
         }
     }
 
-    private func copyStandup() {
-        guard let store = container.store else { return }
-        Task { let live = await store.standup().text; StandupCard.copy(store.standupEdit ?? live); store.notice = Notice(text: "Standup copied", canUndo: false) }
+    private func item(_ title: String, _ action: AppAction) -> some View {
+        Button(title) { if let s = container.store { container.showWindow(); action.run(s, nav) } }.keyboardShortcut(action.shortcut(container.store?.settings)).disabled(!action.isAvailable(container.store))
     }
 
     /// While typing, ⌘Z belongs to the text field.

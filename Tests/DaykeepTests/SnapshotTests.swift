@@ -69,14 +69,28 @@ import Testing
     }
 
     @Test func smallWindows() async throws {
-        let store = try await sampleStore(); store.addLabel("home"); await store.settled(); store.notice = nil
+        let store = try await sampleStore(); store.addLabel("home"); store.saveTemplate(Template(name: "Release day", text: "Test the build !h\n  Run it once\nWrite notes tomorrow at 10am")); store.updateSettings { $0.reviewDay = .friday }; await store.settled(); store.notice = nil
         let c = AppContainer()
         try await render("quickadd", size: CGSize(width: 620, height: 110), QuickAddView {}.environment(store))
         try await render("new-label", size: CGSize(width: 560, height: 480), LabelEditor(label: .new, isNew: true) {}.environment(store))
-        for (name, view) in [("general", AnyView(GeneralSettings())), ("notifications", AnyView(NotificationSettings())), ("labels", AnyView(LabelSettings())), ("automation", AnyView(AutomationSettings())), ("shortcuts", AnyView(ShortcutSettings())), ("data", AnyView(DataSettings())), ("about", AnyView(AboutSettings()))] {
+        for (name, view) in [("general", AnyView(GeneralSettings())), ("notifications", AnyView(NotificationSettings())), ("labels", AnyView(LabelSettings())), ("templates", AnyView(TemplateSettings())), ("automation", AnyView(AutomationSettings())), ("shortcuts", AnyView(ShortcutSettings())), ("data", AnyView(DataSettings())), ("about", AnyView(AboutSettings()))] {
             try await render("settings-\(name)", size: CGSize(width: 660, height: 600), view.environment(store).environment(c))
         }
         try await render("help", size: CGSize(width: 640, height: 560), HelpPage(topic: HelpTopic.load()[1]))
+    }
+
+    @Test func version3() async throws {
+        let store = try await sampleStore(); store.saveTemplate(Template(name: "Release day", text: "Test the build !h\n  Run it once\nWrite notes tomorrow at 10am"))
+        store.startTimer(store.board.flatMap(\.open)[0].id); store.add("Water the plants 3 days after done"); store.add("Report last friday of the month at 9am"); await store.settled(); store.notice = nil
+        let palette = Navigator(); palette.showsPalette = true
+        try await render("palette", nav: palette, RootView().environment(store))
+        try await render("weekly", size: CGSize(width: 560, height: 320), WeeklyReview {}.environment(store))
+        try await render("template", size: CGSize(width: 560, height: 470), TemplateEditor(template: store.templates[0]) {}.environment(store))
+        try await render("time", size: CGSize(width: 360, height: 200), TimeEditor(task: store.board.flatMap(\.open)[0]) {}.environment(store))
+        try await render("rule-after", size: CGSize(width: 460, height: 380), RuleEditor(rule: Rule(text: "Water", frequency: .afterDone(days: 3), start: store.today), isNew: false, save: { _ in }) {}.environment(store))
+        try await render("rule-weekday", size: CGSize(width: 460, height: 380), RuleEditor(rule: Rule(text: "Report", frequency: .monthlyWeekday(-1, .friday), start: store.today), isNew: false, save: { _ in }) {}.environment(store))
+        let insights = try #require(Insights(completed: (0..<30).map { TaskItem(cardID: UUID(), text: "t", doneAt: store.today.adding(days: -$0 * 2).at(TimeOfDay(9)!), originDay: store.today.adding(days: -$0 * 2 - $0 % 3), createdAt: Date()) }, spent: [([], 9000)], labels: [], today: store.today, calendar: .current))
+        try await render("insights", size: CGSize(width: 1000, height: 380), InsightCards(insights: insights).padding(20))
     }
 
     @Test func aiScreens() async throws {

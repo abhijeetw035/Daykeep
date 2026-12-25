@@ -2,6 +2,44 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 3.0.0 - 2026-12-25
+
+**Repeats and reminders**
+
+- New repeats: `every 2 weeks`, `every 3 days`, `every other friday`, `last friday of the month`, and `3 days after done`, which comes back once you tick it.
+- Snooze a notification for 10 minutes, 1 hour or until tomorrow morning.
+- **Ring again** (off by default) repeats a reminder you ignore after 10, 20 and 30 minutes. Four new sounds to choose from.
+
+**Speed**
+
+- **Command palette (⌘K):** go anywhere, run any command, or change many tasks at once, such as `move all @work to friday`. It says how many first, and one ⌘Z undoes it.
+- **Templates:** save a list and add it by typing / in any add field.
+- Every shortcut can be changed or removed in Settings → Shortcuts.
+
+**Time and looking back**
+
+- **Timer:** start it from Focus or a task's menu. The menu bar shows the time, and Standup and Review say about how long things took.
+- **Weekly review:** go through what's left over with one key per task, see your week, then plan the next one. Daykeep can offer it on a day you choose.
+- **Insights** in Review: which labels slip, how long tasks wait, your best days, and time by label. They appear after about four weeks.
+
+**Standup**
+
+- Only work goes in. A label called others, misc or random no longer counts as work (you can change that for each label), and **Leave Out of Standup** in a task's menu keeps out a single task.
+- Click the text to edit it. Edits save by themselves; before, leaving the page without pressing Done lost them.
+
+**Data**
+
+- Trash keeps cards for 30 days instead of 7. Choose 1, 7, 30 or 90 days, or never, at the top of the page. Archive has the same choice and keeps everything until you change it.
+- Go back to any of the last 7 days or 8 weeks in Settings → Data. It can be undone.
+- Export every task as a spreadsheet.
+- A wrong Groq key now gets a message that says what to do.
+
+**Fixed**
+
+- Clicking a card on Scheduled or Archive left a blue box around it that didn't go away. Clicking on nothing now also takes the cursor out of a field.
+
+Widgets were planned too. In a test, macOS never ran a widget from an app without a paid Apple developer certificate, so they are left out for now.
+
 ## 2.4.0 - 2026-12-25
 
 A new design for every screen. Your data and features are the same.

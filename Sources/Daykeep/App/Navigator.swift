@@ -6,13 +6,19 @@ enum Page: Hashable { case board, week, scheduled, review, label(UUID), archive,
 
 /// Which page and card are open. Menus, notifications and views all go through it.
 @MainActor @Observable final class Navigator {
-    enum Sheet: Identifiable { case brainDump, leftOver, label(TaskLabel); var id: String { switch self { case .brainDump: "dump"; case .leftOver: "left"; case .label(let l): l.id.uuidString } } }
+    enum Sheet: Identifiable {
+        case brainDump, leftOver, weekly, label(TaskLabel), template(Template)
+        var id: String { switch self { case .brainDump: "dump"; case .leftOver: "left"; case .weekly: "weekly"; case .label(let l): l.id.uuidString; case .template(let t): t.id.uuidString } }
+    }
 
     var page: Page = .board { didSet { if page != oldValue { stopSearching() } } }
     var query = ""
     private(set) var searching = false
     var sheet: Sheet?
     var showsFocus = false
+    var showsPalette = false
+    /// Weeks from the current one on the Week page.
+    var weekOffset = 0
     var hidesSidebar = false
     /// The window is too narrow for the full sidebar and all the buttons.
     var compact = false

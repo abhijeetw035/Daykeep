@@ -41,7 +41,7 @@ struct LabelPage: View {
 
     /// Today, pinned, coming days, notes, then past days.
     private func sorted(_ all: [CardWithTasks]) -> [CardWithTasks] {
-        let s = BoardSections(all, today: store.today), known = Set((s.today + s.pinned + s.upcoming + s.others).map(\.id)), rest = s.others + all.filter { !known.contains($0.id) }
+        let s = BoardSections(all, today: store.today, waiting: store.waiting), known = Set((s.today + s.pinned + s.upcoming + s.others).map(\.id)), rest = s.others + all.filter { !known.contains($0.id) }
         return s.today + s.pinned + s.upcoming + rest.filter { $0.card.day == nil } + rest.filter { $0.card.day != nil }.sorted { $0.card.day! > $1.card.day! }
     }
 }
@@ -56,7 +56,7 @@ struct ArchivePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PageTitle(title: "Archive", note: cards?.isEmpty == false ? "Finished days move here by themselves." : "") {}
+                PageTitle(title: "Archive", note: cards?.isEmpty == false ? "Finished days move here by themselves." : "") { KeepMenu(archive: true) }
                 if cards?.isEmpty == true { EmptyPage(title: "Nothing archived", text: store.settings.archiveAfterDays == 0 ? "Archive a card and it moves here." : "Finished days move here by themselves after \(DayFormat.age(days: store.settings.archiveAfterDays)).") }
                 LazyVGrid(columns: grid, alignment: .leading, spacing: 16) { ForEach(cards ?? []) { c in ArchivedCard(item: c) { open(c.id) }.onAppear { if c.id == cards?.last?.id { more() } } } }
             }.page()
@@ -79,8 +79,24 @@ private struct ArchivedCard: View {
     var body: some View {
         CardPreview(item: item, note: item.done.isEmpty ? "" : "\(item.done.count) done") {
             if hovering || focused { WordButton("Put back on Board") { store.setArchived(item.id, false) }; Spacer(minLength: 0); WordButton("Delete") { store.trash(item.id) } }
-        }.onHover { hovering = $0 }.focusable().focused($focused).onTapGesture(perform: open).contextMenu { CardActions(item: item, open: open) }.accessibilityAction(named: "Open", open).accessibilityActions { CardActions(item: item, open: open) }
+        }.onHover { hovering = $0 }.keyboardFocus($focused).onTapGesture(perform: open).contextMenu { CardActions(item: item, open: open) }.accessibilityAction(named: "Open", open).accessibilityActions { CardActions(item: item, open: open) }
     }
+}
+
+/// How long cards stay in Archive or Trash.
+struct KeepMenu: View {
+    let archive: Bool
+    var worded = true
+    @Environment(DaykeepStore.self) private var store
+
+    private static func name(_ d: Int) -> String { d == 0 ? "Never" : d % 365 == 0 ? d == 365 ? "After a year" : "After \(d / 365) years" : "After \(DayFormat.age(days: d))" }
+
+    private var picker: some View {
+        let key: WritableKeyPath<AppSettings, Int> & Sendable = archive ? \.archiveDays : \.trashDays, now = store.settings[keyPath: key]
+        let usual = archive ? [30, 90, 365, 730] : [1, 7, 30, 90]
+        return Picker(archive ? "Delete old finished days" : "Delete cards in Trash", selection: store.setting(key)) { ForEach((usual + (now == 0 || usual.contains(now) ? [] : [now])).sorted() + [0], id: \.self) { Text(Self.name($0)).tag($0) } }
+    }
+    var body: some View { HStack(spacing: 8) { if worded { Text("Delete").foregroundStyle(Palette.soft) }; picker.labelsHidden().fixedSize() }.help(archive ? "Older finished days move to Trash" : "Cards that have been in Trash this long are deleted for good") }
 }
 
 struct TrashPage: View {
@@ -92,8 +108,8 @@ struct TrashPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PageTitle(title: "Trash", note: cards?.isEmpty == false ? "Cards in Trash are deleted after 7 days." : "") { if let cards, !cards.isEmpty { Button("Empty Trash") { deleting = cards }.buttonStyle(BoxButton()) } }
-                if cards?.isEmpty == true { EmptyPage(title: "Trash is empty", text: "Cards you delete stay here for 7 days.") }
+                PageTitle(title: "Trash") { KeepMenu(archive: false); if let cards, !cards.isEmpty { Button("Empty Trash") { deleting = cards }.buttonStyle(BoxButton()) } }
+                if cards?.isEmpty == true { EmptyPage(title: "Trash is empty", text: store.settings.trashDays == 0 ? "Cards you delete stay here until you empty it." : "Cards you delete stay here for \(DayFormat.age(days: store.settings.trashDays)).") }
                 LazyVGrid(columns: grid, alignment: .leading, spacing: 16) {
                     ForEach(cards ?? []) { c in
                         CardPreview(item: c, note: left(c)) { WordButton("Restore", strong: true) { store.restore(c.id) }; WordButton("Delete forever", danger: true) { deleting = [c] } }
@@ -109,7 +125,8 @@ struct TrashPage: View {
     }
 
     private func left(_ c: CardWithTasks) -> String {
-        let days = max(0, 7 - Int(store.clock.now.timeIntervalSince(c.card.trashedAt ?? store.clock.now) / 86_400))
+        guard store.settings.trashDays > 0 else { return c.card.trashedAt.map { "Deleted \(DayFormat.relative(LocalDate($0, calendar: store.clock.calendar), today: store.today))" } ?? "" }
+        let days = max(0, store.settings.trashDays - Int(store.clock.now.timeIntervalSince(c.card.trashedAt ?? store.clock.now) / 86_400))
         return days == 0 ? "Last day" : "\(DayFormat.age(days: days)) left"
     }
 }

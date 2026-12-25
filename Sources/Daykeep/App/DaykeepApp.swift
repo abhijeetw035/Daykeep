@@ -41,8 +41,7 @@ struct MainWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { if Self.isMain($0.object), ($0.object as? NSWindow)?.isVisible == true { closed = false } }
     }
 
-    private static func isMain(_ window: Any?) -> Bool { (window as? NSWindow)?.identifier?.rawValue.hasPrefix("main") == true
-    }
+    static func isMain(_ window: Any?) -> Bool { (window as? NSWindow)?.identifier?.rawValue.hasPrefix("main") == true }
 }
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -50,13 +49,28 @@ struct MainWindow: View {
 
     func applicationDidFinishLaunching(_: Notification) {
         Task { await container.open() }
+        // SwiftUI leaves the cursor, or the focus outline, where it was when you click on nothing.
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated { Self.leaveFocus(event) }
+            return event
+        }
         // The day can change at midnight, on waking, or when the clock or time zone changes.
         for name in [.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange] as [Notification.Name] {
             NotificationCenter.default.addObserver(self, selector: #selector(timeChanged), name: name, object: nil)
         }
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(timeChanged), name: NSWorkspace.didWakeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
     }
 
+    private static func leaveFocus(_ event: NSEvent) {
+        guard let w = event.window, MainWindow.isMain(w), let view = w.firstResponder as? NSView, view !== w.contentView else { return }
+        // While a field is edited, the focus belongs to a text view that works for it.
+        let owner = (view as? NSTextView).flatMap { $0.isFieldEditor ? $0.delegate as? NSView : nil } ?? view
+        if !owner.convert(owner.bounds, to: nil).insetBy(dx: -12, dy: -12).contains(event.locationInWindow) { w.makeFirstResponder(nil) }
+    }
+
+    @objc nonisolated private func willSleep() { MainActor.assumeIsolated { container.sleptAt = Date() } }
+    @objc nonisolated private func woke() { Task { @MainActor in if let at = container.sleptAt { container.sleptAt = nil; container.store?.slept(from: at) }; await container.timeChanged() } }
     @objc nonisolated private func timeChanged() { Task { @MainActor in await container.timeChanged() } }
 
     /// Notifications may have been turned on or off in System Settings in the meantime.

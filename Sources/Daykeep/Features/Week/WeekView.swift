@@ -7,7 +7,7 @@ struct WeekView: View {
     @Environment(DaykeepStore.self) private var store
     @Environment(Navigator.self) private var nav
     /// Weeks from the current one, so the page follows the date by itself.
-    @State private var offset = 0
+    private var offset: Int { nav.weekOffset }
     @State private var cards: [CardWithTasks] = []
     @State private var summary: WeekSummary?
     private struct Key: Equatable { let start: LocalDate, revision: Int }
@@ -29,8 +29,10 @@ struct WeekView: View {
             }.padding(EdgeInsets(top: 28, leading: 28, bottom: 40, trailing: 32))
         }
         .task(id: Key(start: start, revision: store.revision)) { (cards, summary) = await store.week(from: start) }
-        .onChange(of: store.today) { offset = 0 }
+        .onChange(of: store.today) { nav.weekOffset = 0 }
     }
+
+    private func keys(_ a: AppAction) -> String { a.hotkey(store.settings).map { " (\($0.name))" } ?? "" }
 
     private var header: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -39,9 +41,9 @@ struct WeekView: View {
                 if let summary { let all = summary.done + summary.open; Text(all == 0 ? "Nothing planned" : "\(summary.done) of \(all) done").foregroundStyle(Palette.soft).lineLimit(1) }
             }
             Spacer()
-            if offset != 0 { Button { offset = 0 } label: { Text("This week").fontWeight(.semibold).lineLimit(1).fixedSize().padding(.horizontal, 16).frame(height: 44).background(Palette.selected, in: .capsule) }.buttonStyle(.plain) }
-            RoundButton(title: "Previous week (⌘←)", icon: "chevron.left") { offset -= 1 }.keyboardShortcut(.leftArrow)
-            RoundButton(title: "Next week (⌘→)", icon: "chevron.right") { offset += 1 }.keyboardShortcut(.rightArrow)
+            if offset != 0 { Button { nav.weekOffset = 0 } label: { Text("This week").fontWeight(.semibold).lineLimit(1).fixedSize().padding(.horizontal, 16).frame(height: 44).background(Palette.selected, in: .capsule) }.buttonStyle(.plain) }
+            RoundButton(title: "Previous week\(keys(.previousWeek))", icon: "chevron.left") { nav.weekOffset -= 1 }.keyboardShortcut(AppAction.previousWeek.shortcut(store.settings))
+            RoundButton(title: "Next week\(keys(.nextWeek))", icon: "chevron.right") { nav.weekOffset += 1 }.keyboardShortcut(AppAction.nextWeek.shortcut(store.settings))
         }.frame(minHeight: 44)
     }
 }
@@ -111,7 +113,7 @@ struct DayCard: View {
 
     var body: some View {
         // What is unfinished on a past day is under Left over instead.
-        let shown = cards.map { c in (card: c.card, tasks: c.tasks.filter { t in (t.parentID == nil || !c.tasks.contains { $0.id == t.parentID }) && (!isPast || t.done || t.ruleID != nil) }) }
+        let shown = cards.map { c in (card: c.card, tasks: c.tasks.filter { t in (t.parentID == nil || !c.tasks.contains { $0.id == t.parentID }) && (!isPast || t.done || t.isMissable(store.waiting)) }) }
         let left = shown.flatMap { c in c.tasks.filter { !$0.done }.map { ($0, c.card) } }, done = shown.flatMap { c in c.tasks.filter(\.done).map { ($0, c.card) } }
         WeekCard(fill: isToday ? .sand : .white, targeted: targeted) {
             HStack(alignment: .firstTextBaseline) { Text(isToday ? "Today" : day.weekday.short).font(Heading.day); Spacer(); Text("\(day.day)").font(.system(size: 16, weight: .medium)) }

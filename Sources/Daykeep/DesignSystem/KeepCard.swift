@@ -27,7 +27,7 @@ struct KeepCard<Content: View, Footer: View>: View {
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.cardLine) }
         .overlay(alignment: .bottomTrailing) {
             if active, let recolor {
-                WordButton("Colour") { choosing = true }.padding(.horizontal, 8).background(Palette.fill(fill), in: .capsule).padding(.trailing, 12).padding(.bottom, footed ? 12 : 2)
+                WordButton("Colour") { choosing = true }.frame(height: footed ? nil : 18).padding(.horizontal, 8).background(Palette.fill(fill), in: .capsule).padding(.trailing, 12).padding(.bottom, footed ? 12 : 2)
                     .popover(isPresented: $choosing) { ColorSwatches(selected: fill, dots: false) { recolor($0); choosing = false }.padding(16) }
             }
         }
@@ -37,6 +37,13 @@ struct KeepCard<Content: View, Footer: View>: View {
 
 extension KeepCard where Footer == EmptyView {
     init(fill: CardColor, recolor: ((CardColor) -> Void)? = nil, @ViewBuilder content: () -> Content) { self.init(fill: fill, recolor: recolor, content: content) { EmptyView() } }
+}
+
+extension View {
+    /// Reachable with Tab, with a rounded outline instead of the square blue box. A click doesn't mark it.
+    func keyboardFocus(_ on: FocusState<Bool>.Binding, radius: CGFloat = 12) -> some View {
+        focusable(interactions: .activate).focused(on).focusEffectDisabled().overlay { if on.wrappedValue { RoundedRectangle(cornerRadius: radius).strokeBorder(Palette.accent, lineWidth: 2).allowsHitTesting(false) } }
+    }
 }
 
 /// A card's title with something small on the right.

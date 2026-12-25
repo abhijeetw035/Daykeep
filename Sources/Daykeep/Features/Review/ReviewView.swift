@@ -8,7 +8,10 @@ struct ReviewView: View {
     @State private var start: LocalDate?
     @State private var review: WeekReview?
     @State private var older: [(week: WeekReview, cards: [CardWithTasks])] = []
+    @State private var insights: Insights?
+    @State private var loaded = false
     @State private var copied = false
+    @Environment(Navigator.self) private var nav
     private struct Key: Equatable { let start: LocalDate?, revision: Int }
 
     /// The last full week, until you choose another.
@@ -25,6 +28,9 @@ struct ReviewView: View {
                     // Its tasks were deleted since, so what was written down then is all there is.
                     else if let old = saved.first { KeepCard(fill: .white) { Text(old.card.body).textSelection(.enabled) }.frame(maxWidth: 440) }
                     else { EmptyPage(title: "Nothing to review", text: r.start == thisWeek ? "Finish a few tasks and they show up here." : "No tasks were finished or left over that week.") }
+                    if let insights {
+                        VStack(alignment: .leading, spacing: 14) { Text("Insights, last \(Insights.weeks) weeks").font(Heading.card).accessibilityAddTraits(.isHeader); InsightCards(insights: insights) }
+                    } else if loaded { Text("Insights appear here after about four weeks and \(Insights.leastTasks) finished tasks.").note() }
                     let list = older.filter { $0.week.start != r.start }
                     if !list.isEmpty { weeks(list) }
                 }
@@ -37,6 +43,7 @@ struct ReviewView: View {
             var list: [(WeekReview, [CardWithTasks])] = []
             for w in await store.reviewedWeeks().prefix(26) { list.append((await store.review(of: w.start), w.cards)) }
             if !Task.isCancelled { review = r; older = list; copied = false }
+            let i = await store.insights(); if !Task.isCancelled { insights = i; loaded = true }
         }
     }
 
@@ -44,13 +51,14 @@ struct ReviewView: View {
         HStack(spacing: 8) {
             Text(DayFormat.week(shown, today: store.today)).font(Heading.page).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
             Spacer()
+            Button("Weekly review") { nav.sheet = .weekly }.buttonStyle(BoxButton()).fixedSize()
             if let r = review, !r.isEmpty {
                 Button(copied ? "Copied" : "Copy") { copy(r) }.buttonStyle(BoxButton())
                 let saved = older.first { $0.week.start == r.start }?.cards.map(\.id) ?? []
                 MoreMenu(size: 36) { Button("Copy as Text") { copy(r) }; if !saved.isEmpty { Divider(); Button("Delete This Summary", role: .destructive) { store.deleteSummaries(saved) } } }
             }
-            RoundButton(title: "Previous week (⌘←)", icon: "chevron.left") { start = shown.adding(days: -7) }.keyboardShortcut(.leftArrow)
-            RoundButton(title: "Next week (⌘→)", icon: "chevron.right") { start = shown.adding(days: 7) }.keyboardShortcut(.rightArrow).disabled(shown >= thisWeek).opacity(shown >= thisWeek ? 0.4 : 1)
+            RoundButton(title: "Previous week", icon: "chevron.left") { start = shown.adding(days: -7) }.keyboardShortcut(AppAction.previousWeek.shortcut(store.settings))
+            RoundButton(title: "Next week", icon: "chevron.right") { start = shown.adding(days: 7) }.keyboardShortcut(AppAction.nextWeek.shortcut(store.settings)).disabled(shown >= thisWeek).opacity(shown >= thisWeek ? 0.4 : 1)
         }.frame(minHeight: 44)
     }
 
@@ -61,6 +69,7 @@ struct ReviewView: View {
             if r.done > 0 { list("\(r.done) done", r.finished, .mint) }
             if r.openCount > 0 { list("\(r.openCount) left over", r.leftOver, .coral) }
             if !r.highlights.isEmpty { list("Highlights", r.highlights, .sand) }
+            if let t = TimeSpent.about(r.tracked) { KeepCard(fill: .dusk) { VStack(alignment: .leading, spacing: 6) { CardHead(title: "Time") {}; Text("\(t.prefix(1).uppercased() + t.dropFirst()) on the timer") } } }
             if let b = r.busiest {
                 KeepCard(fill: .fog) { VStack(alignment: .leading, spacing: 6) { CardHead(title: "Busiest priority") {}; Text("\(b.priority.name.capitalized), \(b.count) of \(r.done) done"); PriorityCounts(counts: r.byPriority).note() } }
             }

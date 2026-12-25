@@ -37,7 +37,8 @@ struct QuickAddView: View {
         VStack(alignment: .leading, spacing: 10) {
             TextField("Add a task", text: $text, prompt: Text("Add a task…").foregroundStyle(Palette.soft)).font(.system(size: 16)).focused($focused).modifier(FieldBox(focused: focused)).onSubmit(add)
             HStack(alignment: .top, spacing: 14) {
-                if !text.trimmingCharacters(in: .whitespaces).isEmpty { HintLine(input: store.parse(text)) }
+                if text.hasPrefix("/") { TemplateHint(text: text) { text = "/\($0.command)"; add() } }
+                else if !text.trimmingCharacters(in: .whitespaces).isEmpty { HintLine(input: store.parse(text)) }
                 Spacer(minLength: 0)
                 key("Return", "Add"); key("Esc", "Close")
             }.padding(.horizontal, 18).frame(minHeight: 28, alignment: .top)
@@ -46,7 +47,7 @@ struct QuickAddView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { if $0.object is QuickAddPanel { focused = true } }
     }
 
-    private func add() { if !text.trimmingCharacters(in: .whitespaces).isEmpty { store.add(text); text = "" }; close() }
+    private func add() { if !text.trimmingCharacters(in: .whitespaces).isEmpty { store.add(TemplateHint.chosen(text, store)); text = "" }; close() }
 
     private func key(_ name: String, _ what: String) -> some View {
         HStack(spacing: 7) { Text(name).padding(.horizontal, 8).padding(.vertical, 2).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.outline) }; Text(what) }.note().fixedSize().accessibilityElement(children: .combine)

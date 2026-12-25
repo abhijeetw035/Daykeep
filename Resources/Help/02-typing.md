@@ -9,6 +9,9 @@ Daykeep reads the day, time, priority and label from what you type. What it unde
 | `in 30 min`, `in 2 hours` | A reminder |
 | `2pm-3pm` | A reminder at 2pm, with the range kept in the text |
 | `every day`, `every weekday`, `every mon and wed` | A repeating task |
+| `every 2 weeks`, `every 3 days`, `every other friday` | A repeating task, counted from the first day |
+| `last friday of the month` | A repeating task |
+| `3 days after done` | Comes back three days after you tick it |
 | `@work` | A label, created if it's new |
 | `#work` | The same, for a label you already have |
 | `waiting on Priya` | Marks the task as blocked |

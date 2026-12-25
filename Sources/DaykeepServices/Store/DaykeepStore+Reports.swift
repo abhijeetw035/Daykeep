@@ -14,9 +14,22 @@ extension DaykeepStore {
 
     public func standup() async -> Standup {
         let since = start(of: StandupBuilder.previousWorkday(before: today)), done = (try? await repository.completed(from: since, to: .distantFuture)) ?? []
-        let work = { [labels] (t: TaskItem) in StandupBuilder.isWork(t, labels: labels) }
+        let work = { [labels, standupHidden] (t: TaskItem) in StandupBuilder.isWork(t, labels: labels, hidden: standupHidden) }
         let notes = board.filter { $0.card.day == nil }.flatMap(\.open).filter { $0.priority == .high }
-        return StandupBuilder.build(completed: done.filter(work), planned: (board.filter { $0.card.day == today }.flatMap(\.open) + notes).filter(work), blockers: workable.filter(\.blocker).filter(work))
+        let spent = settings.showsTime ? TimeSpent.byTask(times, in: since..<max(now, since.addingTimeInterval(1)), now: now) : [:]
+        return StandupBuilder.build(completed: done.filter(work), planned: (board.filter { $0.card.day == today }.flatMap(\.open) + notes).filter(work), blockers: workable.filter(\.blocker).filter(work), spent: spent)
+    }
+
+    public func isWork(_ t: TaskItem) -> Bool { StandupBuilder.isWork(t, labels: labels) }
+    public func isLeftOut(_ t: TaskItem) -> Bool { standupHidden.contains(t.text.lowercased()) }
+
+    /// Leaves every task with this text out of Standup, or puts it back.
+    public func leaveOut(_ t: TaskItem, _ on: Bool) {
+        act(on ? "Leave Out of Standup" : "Put Back in Standup", notice: on ? "Left out of Standup" : "Back in Standup") { [self] in
+            var all = Set(try await saved("standupHidden") as [String])
+            if on { all.insert(t.text.lowercased()) } else { all.remove(t.text.lowercased()) }
+            return [.setValue("standupHidden", try JSONEncoder().encode(all.sorted()))]
+        }
     }
 
     /// Keeps your own version for today. `nil` goes back to the one that follows your tasks.
@@ -52,7 +65,16 @@ extension DaykeepStore {
         let last = min(after, today).adding(days: -1)
         let open = ((try? await repository.openTasks(before: LocalDate("9999-12-31")!)) ?? []).map(\.task)
         let later = after > today ? [] : (try? await repository.completed(from: self.start(of: after), to: .distantFuture)) ?? []
-        return WeekReview(start: start, completed: done, leftOver: (open + later).filter { $0.ruleID == nil && $0.originDay <= last }.sorted { ($0.originDay, $0.order) < ($1.originDay, $1.order) })
+        let spent = settings.showsTime ? TimeSpent.byTask(times, in: self.start(of: start)..<self.start(of: after), now: now) : [:]
+        return WeekReview(start: start, completed: done, leftOver: (open + later).filter { [waiting] in !$0.isMissable(waiting) && $0.originDay <= last }.sorted { ($0.originDay, $0.order) < ($1.originDay, $1.order) }, spent: spent, tracked: spent.values.reduce(0, +))
+    }
+
+    /// `nil` until there is enough to go on.
+    public func insights() async -> Insights? {
+        let from = self.start(of: today.adding(days: -7 * Insights.weeks)), done = (try? await repository.completed(from: from, to: .distantFuture)) ?? []
+        var spent: [(labels: [UUID], seconds: TimeInterval)] = []
+        for (id, s) in TimeSpent.byTask(times, in: from..<max(now, from.addingTimeInterval(1)), now: now) { if let t = try? await repository.task(id) { spent.append((t.labelIDs, s)) } }
+        return Insights(completed: done, spent: spent, labels: labels, today: today, calendar: clock.calendar)
     }
 
     /// Weeks with a saved summary, newest first. Two summaries of one week count once.
@@ -77,7 +99,7 @@ extension DaykeepStore {
         let last = today.startOfWeek(firstDay: settings.weekStart).adding(days: -7), key = "summary", mark = Data(last.description.utf8)
         if let made = try await repository.value(key).flatMap({ LocalDate(String(decoding: $0, as: UTF8.self)) }), made >= last { return [] }
         let done = try await repository.completed(from: start(of: last), to: start(of: last.adding(days: 7)))
-        let open = try await repository.openTasks(before: last.adding(days: 7)).filter { $0.task.ruleID == nil }.count
+        let open = try await repository.openTasks(before: last.adding(days: 7)).filter { [waiting] in !$0.task.isMissable(waiting) }.count
         guard !done.isEmpty else { return [.setValue(key, mark)] }
         let s = WeekSummary(start: last, completed: done, open: open)
         return [.saveCard(Card(kind: .summary, title: s.title(today: today), body: s.body, createdAt: now)), .setValue(key, mark)]

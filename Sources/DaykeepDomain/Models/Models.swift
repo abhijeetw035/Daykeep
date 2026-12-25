@@ -96,6 +96,8 @@ public struct TaskItem: Identifiable, Equatable, Codable, Sendable {
     }
 
     public var done: Bool { doneAt != nil }
+    /// From a repeat that comes back by date, so an unfinished one is just missed.
+    public func isMissable(_ waiting: Set<UUID>) -> Bool { ruleID.map { !waiting.contains($0) } ?? false }
 
     public mutating func complete(at now: Date) { doneAt = now; touchedAt = now }
     public mutating func reopen(at now: Date) { doneAt = nil; touchedAt = now }
@@ -151,7 +153,7 @@ public struct TaskLabel: Identifiable, Equatable, Codable, Sendable {
     }
 
     /// Names that are clearly not work, so a new label starts with the right setting.
-    public static func looksPersonal(_ name: String) -> Bool { ["home", "personal", "family", "errands", "shopping", "groceries", "gym", "health", "hobby"].contains(name) }
+    public static func looksPersonal(_ name: String) -> Bool { ["others", "other", "misc", "random", "life", "chores", "fun", "home", "personal", "family", "errands", "shopping", "groceries", "gym", "health", "hobby"].contains(name) }
 
     /// "side-project" is shown as "Side project".
     public var title: String { let s = name.replacingOccurrences(of: "-", with: " "); return s.prefix(1).uppercased() + s.dropFirst() }
@@ -167,7 +169,16 @@ public struct Rule: Identifiable, Equatable, Codable, Sendable {
         case daily, weekdays
         case weekly([Weekday])
         case monthly(day: Int)
+        /// Every so many days or weeks, counted from the rule's first day.
+        case everyDays(Int), everyWeeks(Int, [Weekday])
+        /// "The last Friday of the month". 1 to 4, or -1 for the last.
+        case monthlyWeekday(Int, Weekday)
+        /// So many days after the last one was ticked. Only one is open at a time.
+        case afterDone(days: Int)
     }
+
+    /// The next one comes when this one is done, not on a date.
+    public var waitsForDone: Bool { if case .afterDone = frequency { true } else { false } }
 
     public let id: UUID
     public var text: String
@@ -195,6 +206,7 @@ public struct CardWithTasks: Identifiable, Equatable, Codable, Sendable {
     public var open: [TaskItem] { tasks.filter { !$0.done } }
     public var done: [TaskItem] { tasks.filter(\.done).sorted { $0.doneAt! > $1.doneAt! } }
     /// A missed repeat is just missed, so it doesn't keep an old card around.
-    public var onlyMissedRepeatsOpen: Bool { open.allSatisfy { $0.ruleID != nil } }
+    /// `waiting` are repeats that come back only once they are done. Those are never just missed.
+    public func onlyMissedRepeatsOpen(waiting: Set<UUID> = []) -> Bool { open.allSatisfy { $0.isMissable(waiting) } }
     public var tone: CardTone { CardTone(tasks) }
 }

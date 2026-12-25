@@ -20,34 +20,45 @@ struct StandupCard: View {
                 if draft != nil {
                     TextEditor(text: Binding { draft ?? "" } set: { draft = $0 }).font(.system(size: 14)).scrollContentBackground(.hidden).focused($focused).padding(8).frame(height: 230)
                         .background(Palette.background, in: .rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? Palette.accent : Palette.outline) }
-                } else if let edit = store.standupEdit { Text(edit).lineSpacing(3).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                else if standup.isEmpty { Text("Fills in as you add and tick tasks.").foregroundStyle(Palette.soft).padding(.vertical, 4) }
-                else {
-                    ForEach(standup.sections, id: \.title) { s in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(s.title).font(.system(size: 14, weight: .semibold))
-                            ForEach(s.lines, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
-                        }.padding(.top, 4).padding(.bottom, 8).textSelection(.enabled)
-                    }
-                }
+                } else { Button(action: begin) { words.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).accessibilityHint("Edits the standup") }
             }
         } footer: { footer }
+        // Saved a moment after typing stops, and when leaving the page.
+        .task(id: draft) { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { save() } }.onDisappear(perform: save)
         .task(id: store.revision) { standup = await store.standup(); copied = false }
         .accessibilityElement(children: .contain).accessibilityLabel("Standup")
+    }
+
+    @ViewBuilder private var words: some View {
+        if let edit = store.standupEdit { Text(edit).lineSpacing(3).multilineTextAlignment(.leading) }
+        else if standup.isEmpty { Text("Fills in as you add and tick tasks.").foregroundStyle(Palette.soft).padding(.vertical, 4) }
+        else {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(standup.sections, id: \.title) { s in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(s.title).font(.system(size: 14, weight: .semibold))
+                        ForEach(s.lines, id: \.self) { Text($0).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                    }.padding(.top, 4).padding(.bottom, 8)
+                }
+            }
+        }
     }
 
     @ViewBuilder private var footer: some View {
         if draft == nil {
             WordButton(copied ? "Copied" : "Copy", strong: true) { Self.copy(store.standupEdit ?? standup.text); copied = true }
-            WordButton("Edit") { draft = store.standupEdit ?? standup.text; focused = true }
+            WordButton("Edit", action: begin)
             if store.standupEdit != nil { WordButton("Undo edits") { store.editStandup(nil) } }
         } else {
-            WordButton("Done", strong: true) { store.editStandup(draft == standup.text ? nil : draft); draft = nil; original = nil }
+            WordButton("Done", strong: true) { save(); draft = nil; original = nil }
             if store.ai?.isOn == true { WordButton(store.ai?.busy != nil ? "Rewriting…" : original == nil ? "Make it natural" : "Try again", action: rewrite).disabled(store.ai?.busy != nil) }
             Spacer(minLength: 0)
             if let original { WordButton("Go back to list") { draft = original; self.original = nil } } else { WordButton("Undo edits") { store.editStandup(nil); draft = nil } }
         }
     }
+
+    private func begin() { draft = store.standupEdit ?? standup.text; focused = true }
+    private func save() { if let draft { store.editStandup(draft == standup.text ? nil : draft) } }
 
     /// The day and time of the next standup.
     private var when: String {
@@ -76,8 +87,9 @@ struct FocusPanel: View {
                     Checkbox(task: t) { store.toggle(t.id) }.padding(.top, 1)
                     VStack(alignment: .leading, spacing: 1) { Text(IssueNumber.split(t.text).text).font(.system(size: 16)); Text(FocusRanker.reason(t, today: store.today, now: store.clock.now, calendar: store.clock.calendar)).note() }
                     Spacer(minLength: 0)
+                    TimerButton(task: t.id)
                 }.padding(.vertical, 6).contentShape(.rect).onTapGesture { open(t.cardID) }
             }
-        }.padding(EdgeInsets(top: 18, leading: 20, bottom: 14, trailing: 20)).frame(width: 330, alignment: .leading).motion(store.focus).daykeepText()
+        }.padding(EdgeInsets(top: 18, leading: 20, bottom: 14, trailing: 20)).frame(width: 360, alignment: .leading).motion(store.focus).daykeepText()
     }
 }
