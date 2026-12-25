@@ -27,7 +27,7 @@ struct KeepCard<Content: View, Footer: View>: View {
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.cardLine) }
         .overlay(alignment: .bottomTrailing) {
             if active, let recolor {
-                WordButton("Colour") { choosing = true }.padding(.horizontal, 8).background(Palette.fill(fill), in: .capsule).padding(.trailing, 12).padding(.bottom, footed ? 12 : 0)
+                WordButton("Colour") { choosing = true }.padding(.horizontal, 8).background(Palette.fill(fill), in: .capsule).padding(.trailing, 12).padding(.bottom, footed ? 12 : 2)
                     .popover(isPresented: $choosing) { ColorSwatches(selected: fill, dots: false) { recolor($0); choosing = false }.padding(16) }
             }
         }

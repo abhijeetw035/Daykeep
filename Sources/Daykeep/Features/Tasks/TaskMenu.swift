@@ -41,7 +41,14 @@ struct TaskMenu: View {
             } else { Button("Make It a Task") { store.setStep(task.id, false) } }
             Divider()
         }
+        Menu("Info") { ForEach(info, id: \.self) { Text($0) } }
+        Divider()
         Button("Delete", role: .destructive) { store.deleteTask(task.id) }
+    }
+
+    private var info: [String] {
+        func at(_ d: Date) -> String { DayFormat.scheduled(d, today: store.today, calendar: store.clock.calendar) }
+        return (task.doneAt.map { ["Finished: \(at($0))"] } ?? []) + ["Added: \(at(task.createdAt))", "First planned for: \(DayFormat.relative(task.originDay, today: store.today))"]
     }
 
     @ViewBuilder private var moves: some View {

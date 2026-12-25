@@ -7,10 +7,11 @@ extension DaykeepStore {
         guard let assistant = ai?.assistant, parsed.frequency == nil, task.ruleID == nil else { return }
         let wantsTime = settings.aiTimes && parsed.due == nil && parsed.time == nil && parsed.delay == nil
         let lanes = labels.filter(\.hasLane), wantsLabel = settings.aiLabels && task.labelIDs.isEmpty && !lanes.isEmpty
-        guard wantsTime || wantsLabel else { return }
+        let wantsWording = settings.aiWording
+        guard wantsTime || wantsLabel || wantsWording else { return }
         aiTask = Task { [weak self] in
-            guard let r = try? await assistant.read(task.text, labels: wantsLabel ? lanes : []), let self else { return }
-            self.apply(AIAssistant.Reading(date: wantsTime ? r.date : nil, time: wantsTime ? r.time : nil, label: wantsLabel ? r.label : nil), to: task)
+            guard let r = try? await assistant.read(task.text, labels: wantsLabel ? lanes : [], rewording: wantsWording), let self else { return }
+            self.apply(AIAssistant.Reading(date: wantsTime ? r.date : nil, time: wantsTime ? r.time : nil, label: wantsLabel ? r.label : nil, text: r.text), to: task)
         }
     }
 
@@ -29,9 +30,11 @@ extension DaykeepStore {
             var p = ParsedInput(); p.due = r.date; p.time = r.time
             if let when = p.reminder(now: now, day: target.day, calendar: clock.calendar), when > now { t.remind(at: when, now: now); said.insert(DayFormat.moment(when, today: today, calendar: clock.calendar), at: 0) }
             else if let d = r.date, d != from.day { said.insert(DayFormat.relative(d, today: today), at: 0) }
+            if let text = r.text { t.rename(text, at: now) }
             guard t != old else { return [] }
             target.archived = false
-            notice = Notice(text: "AI set “\(t.text.prefix(40))” to \(said.joined(separator: ", "))", canUndo: true)
+            let name = "“\(t.text.prefix(40))”"
+            notice = Notice(text: said.isEmpty ? "AI changed the wording to \(name)" : "AI set \(name) to \(said.joined(separator: ", "))", canUndo: true)
             return [.saveCard(target), .saveTask(t)]
         }
     }

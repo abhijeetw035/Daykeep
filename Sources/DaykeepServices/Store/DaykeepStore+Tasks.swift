@@ -88,6 +88,7 @@ extension DaykeepStore {
 
     public func move(_ ids: [UUID], to day: LocalDate) {
         guard !ids.isEmpty else { return }
+        justMoved = Set(ids)
         let text = "\(ids.count == 1 ? "Moved" : "\(ids.count) tasks moved") to \(DayFormat.relative(day, today: today))"
         act("Move Task", notice: text) { [self] in
             var targets: [UUID?: Card] = [:], changes: [Change] = []
@@ -109,6 +110,7 @@ extension DaykeepStore {
 
     /// Moves a task, with its open steps, onto a card without a date. `nil` makes a new card.
     public func moveToCard(_ id: UUID, _ card: UUID?) {
+        justMoved = [id]
         act("Move Task", notice: "Task moved") { [self] in
             guard let t = try await repository.task(id) else { return [] }
             let target = try await card.asyncFlatMap { try await repository.card($0)?.card } ?? Card(kind: .note, createdAt: now)
@@ -120,7 +122,10 @@ extension DaykeepStore {
     }
 
     /// Moves a task to another card of the same day. Its label changes with it.
+    public func forgetMoved() { justMoved = [] }
+
     public func moveToLane(_ id: UUID, _ lane: UUID?) {
+        justMoved = [id]
         act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in
             guard let t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day == nil || from.laneLabelID != lane else { return [] }
             var target = try await dayCard(from.day ?? today, lane: lane)
