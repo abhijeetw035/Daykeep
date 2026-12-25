@@ -64,13 +64,13 @@ extension DaykeepStore {
 public struct BoardSections: Equatable, Sendable {
     public var pinned: [CardWithTasks] = [], today: [CardWithTasks] = [], others: [CardWithTasks] = [], upcoming: [CardWithTasks] = []
 
-    public init(_ cards: [CardWithTasks], today day: LocalDate) {
+    public init(_ cards: [CardWithTasks], today day: LocalDate, waiting: Set<UUID> = []) {
         for c in cards {
             if c.card.pinned { pinned.append(c) }
             else if c.card.day == day { today.append(c) }
             else if let d = c.card.day, d > day { upcoming.append(c) }
             // What is unfinished on an earlier day shows in Left over instead.
-            else if c.card.day == nil || c.onlyMissedRepeatsOpen { others.append(c) }
+            else if c.card.day == nil || c.onlyMissedRepeatsOpen(waiting: waiting) { others.append(c) }
         }
         upcoming.sort { $0.card.day! < $1.card.day! }
     }

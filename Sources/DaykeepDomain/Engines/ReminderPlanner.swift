@@ -1,10 +1,10 @@
 import Foundation
 
 public struct PlannedNotification: Equatable, Sendable, Identifiable {
-    public enum Kind: Equatable, Sendable { case task(UUID), rule(UUID, LocalDate), morning(LocalDate), evening(LocalDate), missed }
+    public enum Kind: Equatable, Sendable { case task(UUID), rule(UUID, LocalDate), morning(LocalDate), evening(LocalDate), missed, again(UUID, Int), ruleAgain(UUID, LocalDate, Int), review(LocalDate) }
 
-    public let kind: Kind, date: Date, title: String, body: String
-    public init(kind: Kind, date: Date, title: String, body: String) { self.kind = kind; self.date = date; self.title = title; self.body = body }
+    public let kind: Kind, date: Date, title: String, body: String, sound: ReminderSound
+    public init(kind: Kind, date: Date, title: String, body: String, sound: ReminderSound = .standard) { self.kind = kind; self.date = date; self.title = title; self.body = body; self.sound = sound }
 
     public var id: String { Self.id(kind) }
     public static func id(_ kind: Kind) -> String {
@@ -14,6 +14,9 @@ public struct PlannedNotification: Equatable, Sendable, Identifiable {
         case .morning(let d): "morning:\(d)"
         case .evening(let d): "evening:\(d)"
         case .missed: "missed"
+        case .again(let t, let n): "again:\(t):\(n)"
+        case .ruleAgain(let r, let d, let n): "ruleagain:\(r):\(d):\(n)"
+        case .review(let d): "review:\(d)"
         }
     }
 
@@ -25,6 +28,9 @@ public struct PlannedNotification: Equatable, Sendable, Identifiable {
         case ("morning", 2): return LocalDate(p[1]).map { .morning($0) }
         case ("evening", 2): return LocalDate(p[1]).map { .evening($0) }
         case ("missed", _): return .missed
+        case ("again", 3): if let t = UUID(uuidString: p[1]), let n = Int(p[2]) { return .again(t, n) }
+        case ("ruleagain", 4): if let r = UUID(uuidString: p[1]), let d = LocalDate(p[2]), let n = Int(p[3]) { return .ruleAgain(r, d, n) }
+        case ("review", 2): return LocalDate(p[1]).map { .review($0) }
         default: break
         }
         return nil
@@ -36,6 +42,8 @@ public struct PlannedNotification: Equatable, Sendable, Identifiable {
 public struct ReminderPlanner: Sendable {
     /// macOS may limit how many notifications wait at once. The queue is topped up on every change.
     public static let limit = 50
+    /// Minutes after an ignored reminder that it rings again.
+    static let again = [10, 20, 30]
     let now: Date, calendar: Calendar, settings: AppSettings
     private var today: LocalDate { LocalDate(now, calendar: calendar) }
 
@@ -47,20 +55,39 @@ public struct ReminderPlanner: Sendable {
     public func plan(reminders: [TaskItem], rules: [Rule], board: [CardWithTasks], backlog: Int) -> [PlannedNotification] {
         guard settings.notifications else { return [] }
         var out = reminders.compactMap { t in
-            t.done ? nil : t.remindAt.map { PlannedNotification(kind: .task(t.id), date: $0, title: t.text, body: t.blocker ? "Blocked" : "Reminder") }
+            t.done ? nil : t.remindAt.map { PlannedNotification(kind: .task(t.id), date: $0, title: t.text, body: t.blocker ? "Blocked" : "Reminder", sound: settings.sound) }
         }
         // A repeat's task is only made on its day, so its next reminders are queued from the rule.
         for rule in rules {
             guard let time = rule.time else { continue }
             for day in (0...7).map({ today.adding(days: $0) }) where RuleEngine.isDue(rule, on: day) {
-                out.append(PlannedNotification(kind: .rule(rule.id, day), date: day.at(time, calendar: calendar), title: rule.text, body: "Repeats \(RuleEngine.describe(rule.frequency, time: nil))"))
+                out.append(PlannedNotification(kind: .rule(rule.id, day), date: day.at(time, calendar: calendar), title: rule.text, body: "Repeats \(RuleEngine.describe(rule.frequency, time: nil))", sound: settings.sound))
             }
         }
         for day in (0...7).map({ today.adding(days: $0) }) where settings.summaryDays.contains(day.weekday) {
             if settings.morningOn { out.append(morning(day, rules, board, backlog)) }
             if settings.eveningOn, let e = evening(day, board) { out.append(e) }
         }
-        return Array(out.filter { $0.date > now }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }.prefix(Self.limit))
+        if let d = settings.reviewDay, let day = (0...7).lazy.map({ today.adding(days: $0) }).first(where: { $0.weekday == d && $0.at(settings.reviewAt, calendar: calendar) > now }) {
+            out.append(PlannedNotification(kind: .review(day), date: day.at(settings.reviewAt, calendar: calendar), title: "Weekly review", body: "Go through what’s left over, see your week and plan the next one."))
+        }
+        let queue = out.filter { $0.date > now }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }.prefix(Self.limit)
+        guard settings.ringAgain else { return Array(queue) }
+        // Extra rings only take places nothing else needs, the nearest reminders first.
+        let extra = rings(reminders, queue: Array(queue)).filter { $0.date > now }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }.prefix(Self.limit - queue.count)
+        return (queue + extra).sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+    }
+
+    /// More rings for reminders to come, and for ones that rang and were ignored. Touching the task in any way stops them.
+    private func rings(_ tasks: [TaskItem], queue: [PlannedNotification]) -> [PlannedNotification] {
+        func more(_ title: String, _ date: Date, _ kind: (Int) -> PlannedNotification.Kind) -> [PlannedNotification] {
+            Self.again.enumerated().map { i, m in PlannedNotification(kind: kind(i + 1), date: date.addingTimeInterval(Double(m) * 60), title: title, body: "Reminder from \(TimeOfDay(date, calendar: calendar).short)", sound: settings.sound) }
+        }
+        let known = tasks.filter { !$0.done && $0.touchedAt <= $0.remindAt ?? .distantPast }.flatMap { t in more(t.text, t.remindAt!) { .again(t.id, $0) } }
+        return known + queue.flatMap { p -> [PlannedNotification] in
+            guard case .rule(let r, let d) = p.kind else { return [] }
+            return more(p.title, p.date) { .ruleAgain(r, d, $0) }
+        }
     }
 
     private func morning(_ day: LocalDate, _ rules: [Rule], _ board: [CardWithTasks], _ backlog: Int) -> PlannedNotification {

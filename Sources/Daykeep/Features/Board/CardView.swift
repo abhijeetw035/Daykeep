@@ -10,6 +10,7 @@ struct CardView: View {
     @Environment(DaykeepStore.self) private var store
     @State private var showsDone = false
     @State private var showsAll = false
+    @FocusState private var focused: Bool
     private static let limit = 8, doneLimit = 4
 
     private var isToday: Bool { item.card.day == store.today }
@@ -37,7 +38,7 @@ struct CardView: View {
         } footer: {
             if isToday, !done.isEmpty { DoneToggle(count: done.count, shown: Binding { unfolded(done) } set: { showsDone = $0; store.forgetMoved() }) }
         }
-        .onTapGesture(perform: open).focusable(interactions: .activate).onKeyPress(.return) { open(); return .handled }
+        .onTapGesture(perform: open).keyboardFocus($focused).onKeyPress(.return) { open(); return .handled }
         .accessibilityElement(children: .contain).accessibilityLabel(CardTitle.text(item.card, today: store.today)).accessibilityAction(named: "Open", open).accessibilityActions { CardActions(item: item, open: open) }
         .contextMenu { CardActions(item: item, open: open) }
     }
@@ -72,6 +73,7 @@ struct CardActions: View {
     let item: CardWithTasks
     let open: () -> Void
     @Environment(DaykeepStore.self) private var store
+    @Environment(Navigator.self) private var nav
 
     var body: some View {
         let c = item.card
@@ -82,6 +84,7 @@ struct CardActions: View {
             ForEach(CardColor.choices, id: \.self) { k in Toggle(k.name, isOn: Binding { c.color == k } set: { _ in store.setColor(item.id, k) }) }
         }
         LabelMenu(selected: c.labelIDs, toggle: { store.toggleLabel($0, onCard: item.id) })
+        if !item.tasks.isEmpty { Button("Save as Template…") { nav.sheet = .template(Template(name: c.title, tasks: item.tasks, labels: store.labels, lane: c.laneLabelID, calendar: store.clock.calendar)) } }
         Button(c.archived ? "Put Back on Board" : "Archive") { store.setArchived(item.id, !c.archived) }
         Divider()
         Button("Delete", role: .destructive) { store.trash(item.id) }

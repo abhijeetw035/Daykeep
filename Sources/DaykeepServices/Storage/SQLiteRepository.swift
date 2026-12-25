@@ -101,7 +101,7 @@ public actor SQLiteRepository: TaskRepository {
 
     public func everything() throws -> Archive {
         let cards = try load("1")
-        return Archive(cards: cards.map(\.card), tasks: cards.flatMap(\.tasks), labels: try labels(), rules: try rules(), settings: try value("settings"))
+        return Archive(cards: cards.map(\.card), tasks: cards.flatMap(\.tasks), labels: try labels(), rules: try rules(), settings: try value("settings"), templates: try value("templates"), times: try value("times"))
     }
 
     // MARK: Writing

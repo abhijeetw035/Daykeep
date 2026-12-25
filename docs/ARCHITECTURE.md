@@ -26,10 +26,15 @@ DaykeepDomain      Models, typing parser, priority, repeats, left over, standup,
 - **Tasks stay on their day.** Left over is worked out (`BacklogBuilder`) from open tasks on past days and never stored.
 - **A day card exists only while something is on it.** Adding the first task creates it; removing the last deletes it, in the same undo step.
 - **Lanes.** A day has one General card and one card for each label in use. `Router` picks the lane by asking its steps in order: a typed label, then a label's keywords, then General. To add a way of routing, add a `RouteStep`.
-- **Repeats** make one task on each day they are due. `lastMade` stops a day getting two. A missed repeat is never left over.
+- **Repeats** make one task on each day they are due. `lastMade` stops a day getting two. A missed repeat is never left over, except one that comes back after it's done: its next task is made by ticking the last.
 - **Review is counted, not stored.** `WeekReview` is worked out from the tasks each time. Saved summaries only say which weeks to list, and stand in when a week's tasks are gone.
 - **Nothing polls.** Reminders are queued with macOS (the next 50). Day, clock and time zone changes and waking come from system notifications.
 - **Days are `LocalDate`**, not `Date`, so they don't move with the time zone.
+
+- **Templates and times** are JSON values next to the settings (`templates`, `times`), so undo, backups and exports cover them without a new table.
+- **`together`** runs several actions as one undo step, for when each has to see what the last one saved. `act` is for everything else.
+- **`AppAction`** lists every command once. Menus, the command palette and the shortcut settings all read it.
+- **Restoring a backup is an action.** It works out the changes between now and then, so it can be undone.
 
 ## AI
 
@@ -60,12 +65,12 @@ At launch `DataStore` checks the file. A damaged one is moved aside and the late
 
 `scripts/measure.sh` checks a built app on three years of data (1,100 cards, 11,000 tasks).
 
-| | Budget | 2.4.0 on an Apple Silicon Mac |
+| | Budget | 3.0.0 on an Apple Silicon Mac |
 |---|---|---|
-| Memory, window open | 60 MB | 59 MB |
+| Memory, window open | 60 MB | 57 MB |
 | Idle CPU | 0.5% | 0% |
-| Launch to first board | 500 ms | 140 ms (about 560 ms the first time after installing) |
-| Download | 10 MB | 3 MB |
+| Launch to first board | 500 ms | 150 ms (about 560 ms the first time after installing) |
+| Download | 10 MB | 4 MB |
 
 Memory is close to the budget, and rows are what cost it: a full board has about a hundred. That is why controls on a task are made only while you point at it, and why checkboxes on the Board are not real buttons.
 

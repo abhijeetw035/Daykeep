@@ -1,8 +1,8 @@
 # Daykeep: complete guide
 
-This describes version 2.4.0.
+This describes version 3.0.0.
 
-**Contents:** [What it is](#what-it-is) · [Install](#install) · [The window](#the-window) · [Adding tasks](#adding-tasks) · [Priorities](#priorities) · [Cards](#cards) · [Left over](#left-over) · [Labels](#labels) · [Reminders and repeats](#reminders-and-repeating-tasks) · [Week](#week) · [Focus, Standup, Review](#focus-standup-and-review) · [Search, Archive, Trash](#search-archive-and-trash) · [Menu bar and quick add](#menu-bar-and-quick-add) · [AI](#ai-optional) · [Settings](#settings) · [Data and backups](#data-backups-and-privacy) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Limits](#known-limits) · [How it's built](#how-its-built)
+**Contents:** [What it is](#what-it-is) · [Install](#install) · [The window](#the-window) · [Adding tasks](#adding-tasks) · [Priorities](#priorities) · [Cards](#cards) · [Left over](#left-over) · [Labels](#labels) · [Reminders and repeats](#reminders-and-repeating-tasks) · [Week](#week) · [Focus, Standup, Review](#focus-standup-and-review) · [Commands, templates, timer](#commands-templates-and-timer) · [Search, Archive, Trash](#search-archive-and-trash) · [Menu bar and quick add](#menu-bar-and-quick-add) · [AI](#ai-optional) · [Settings](#settings) · [Data and backups](#data-backups-and-privacy) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Limits](#known-limits) · [How it's built](#how-its-built)
 
 ## What it is
 
@@ -56,6 +56,10 @@ Example: `Review PR #1771 !h tomorrow at 4pm @work` makes a high-priority task o
 | `2pm-3pm` | A reminder at 2pm; the range stays in the text |
 | `every day`, `every weekday`, `every mon and wed` | A repeating task |
 | `weekly`, `monthly`, `every month on the 5th` | A repeating task |
+| `every 2 weeks`, `every 3 days`, `every other friday`, `every 2 weeks on mon and wed` | A repeating task, counted from the first day |
+| `last friday of the month`, `first monday of the month` | A repeating task |
+| `3 days after done`, `a week after done` | Comes back that long after you tick it |
+| `/release-day` | Adds a template you saved |
 | `@home` | A label, created if it's new |
 | `#home` | The same, but only for a label you already have |
 | `waiting on Sam`, `blocked by`, `depends on` | Marks the task as blocked; the words stay |
@@ -91,6 +95,7 @@ Click a card to open it over the board. Changes save by themselves. Esc, **Close
 
 - Edit, priority, reminder, repeat, label
 - Move to today, tomorrow, next week, any day, another card or a new card
+- Start or stop the timer, correct the time
 - Mark as blocked, link to an issue
 - Add a step, make it a step or a task, break into steps (with AI)
 - **Info**: when it was finished and added, and the day it was first planned for
@@ -134,7 +139,9 @@ A label you type always beats a word match. Tasks with neither go on the day's m
 
 Reminders are handed to macOS in advance, so they ring even when Daykeep is closed.
 
-- Each has two buttons: **Done** and **Snooze 10 min**.
+- Each has four buttons: **Done**, **In 10 minutes**, **In 1 hour** and **Tomorrow morning** (the time of your morning summary).
+- **Ring again** (off by default) repeats one you ignore after 10, 20 and 30 minutes. Clicking it or changing the task stops it.
+- Choose the Mac's sound, one of four others, or none.
 - The **Scheduled** page lists reminders on the left and repeating tasks on the right, whatever comes next first. Point at one to snooze it (10 minutes, 1 hour, this evening, tomorrow or any time) or edit it.
 - If your Mac was off, Daykeep lists what you missed the next time it opens.
 - Moving a task to another day moves its reminder too.
@@ -146,10 +153,11 @@ Reminders are handed to macOS in advance, so they ring even when Daykeep is clos
 
 ### Repeating tasks
 
-A task can repeat every day, every weekday, on chosen days, or once a month. Type it, or use **Repeat** in a task's menu.
+A task can repeat every day, every weekday, on chosen days, every few days or weeks, once a month by date or by weekday, or some days after it's done. Type it, or use **Repeat** in a task's menu.
 
 - The task is added on each day it's due, with its time, priority and labels.
 - Edit or stop them on the **Scheduled** page. Stopping keeps tasks already made.
+- One that comes back after it's done has only one open at a time. Unfinished, it waits in Left over. Unticking takes the next one back, and deleting skips to it.
 - A task set for the 31st uses the last day of shorter months.
 - If you add the same task by hand on 3 different days, Daykeep may offer to repeat it.
 
@@ -166,14 +174,22 @@ Seven equal days, always opening on the current week, with Left over as the eigh
 ## Focus, Standup and Review
 
 - **Focus (⇧⌘F)** suggests three tasks to do now and says why. It weighs priority first, then how long a task has waited and whether a reminder is due within 2 hours. Blocked tasks are left out.
-- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. It follows your tasks until you edit it, and your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. The Standup button above the Board hides the card.
+- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. It follows your tasks until you edit it: click the text, and it saves by itself. Your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. New labels such as home, others or misc don't count as work. **Leave Out of Standup** in a task's menu keeps out one task, or a repeat for good. The Standup button above the Board hides the card.
 - **Review** shows a week: tasks done, left over, highlights and the busiest priority, counted from your tasks each time. Copy it as text, or open an older week from the list below.
+- **Weekly review** goes through what's left over: **T** today, **N** next week, **D** drop, **S** skip. Then it shows your week and opens the next one to plan. Stop anywhere; what you decided is done. It can be offered on a day and time you choose.
+- **Insights** in Review cover the last 12 weeks: which labels finish late, the average wait, your best days, and time by label. They need about four weeks and 20 finished tasks.
+
+## Commands, templates and timer
+
+- **Command palette (⌘K):** type a page, label, card, task or command. It also changes many tasks at once: `move left over to tomorrow`, `move all @work to friday`, `move today to monday`, `finish today`, `archive done`. It says how many tasks first, and one ⌘Z undoes it all. Repeating tasks stay on their day.
+- **Templates:** saved lists. Make one in Settings → Templates, or right-click a card and choose **Save as Template**. Type / in any add field to use it. Lines take the usual shortcuts, and a line that starts with a space is a step.
+- **Timer (⇧⌘T):** start it from Focus or a task's menu. One runs at a time, and the menu bar shows how long. Ticking the task or quitting stops it. After your Mac sleeps, Daykeep asks whether to count that time. **Edit Time** in the task's menu corrects it. Standup and Review round to a quarter of an hour, and you can turn that off.
 
 ## Search, Archive and Trash
 
 - **Search (⌘F)** looks through titles, notes and tasks, including archived cards, and marks the words it found.
-- **Archive:** finished cards move here after 3 days. You can choose 1, 3, 7 or 14 days, or never. Pinned cards and cards with waiting tasks stay.
-- **Trash:** deleted cards can be restored for 7 days, then they are removed for good. Each says how many days it has left. A single deleted task doesn't go to Trash; use ⌘Z.
+- **Archive:** finished cards move here after 3 days. You can choose 1, 3, 7 or 14 days, or never. Pinned cards and cards with waiting tasks stay. Archived days are kept forever, unless you choose a time at the top of the page; then they move to Trash.
+- **Trash:** deleted cards can be restored for 30 days, then they are removed for good. Each says how many days it has left. At the top of the page you can choose 1, 7, 30 or 90 days, or never. A single deleted task doesn't go to Trash; use ⌘Z.
 
 ## Menu bar and quick add
 
@@ -204,13 +220,14 @@ Open with ⌘, or from the bottom of the sidebar.
 
 | Tab | Options |
 |---|---|
-| General | System, light or dark theme; first day of the week; open at login; the Standup card and its time; colour cards by priority; issue link |
-| Notifications | Reminders on or off; morning and evening summaries, their times and days |
+| General | System, light or dark theme; first day of the week; open at login; the Standup card and its time; say how long things took; colour cards by priority; issue link |
+| Notifications | Reminders on or off; sound; ring again; morning and evening summaries, their times and days; when to offer the weekly review |
+| Templates | Create, edit and delete templates |
 | Labels | Create, edit and delete labels |
 | Automation | Priority from words, and the words; raise waiting tasks; when to archive; when to delete old archived cards (off by default) |
 | AI | Groq key, model, and what AI may do when you add a task |
-| Shortcuts | Quick add on or off, and its keys; a list of the others |
-| Data | Back up now, show backups, import, export, import version 1 again |
+| Shortcuts | Change or remove any shortcut; quick add on or off |
+| Data | Back up now, show or restore backups, import, export, spreadsheet, import version 1 again |
 | About | Version, help, what's new, source code, font licence |
 
 ## Data, backups and privacy
@@ -221,8 +238,10 @@ Open with ⌘, or from the bottom of the sidebar.
 | Backups | `~/Documents/Daykeep Backups` |
 | Groq key | macOS keychain |
 
-- There is one backup per week, updated each day and when you quit. The last 8 weeks are kept.
+- There is a backup for each of the last 7 days and the last 8 weeks, updated each day and when you quit.
+- **Restore a backup** in Settings → Data puts everything back as it was. ⌘Z undoes it, and what you had is saved in the Backups folder first.
 - If the data file is damaged, Daykeep restores the latest backup by itself and keeps the damaged file.
+- **Export as Spreadsheet** saves every task as a row, for Numbers, Excel or Google Sheets.
 - **Export** saves everything as a JSON file. **Import** adds what is missing and never replaces what you have.
 - To move to another Mac, export here and import there.
 - There are no accounts, tracking or ads.
@@ -232,10 +251,12 @@ Open with ⌘, or from the bottom of the sidebar.
 | Keys | Action |
 |---|---|
 | ⌥⇧Space | Quick add from any app |
+| ⌘K | Command palette |
 | ⌘N | New task |
 | ⇧⌘N | New card |
 | ⌘F | Search |
 | ⇧⌘F | Focus |
+| ⇧⌘T | Start or stop the timer |
 | ⇧⌘D | Brain dump, when AI is on |
 | ⇧⌘C | Copy the standup |
 | ⌘1 to ⌘5 | Board, Week, Scheduled, Review, Archive |
@@ -245,6 +266,8 @@ Open with ⌘, or from the bottom of the sidebar.
 | ⌘, | Settings |
 | ⌘? | Help |
 | ⌘Q | Quit |
+
+All but ⌘Z, ⌘,, ⌘? and ⌘Q can be changed in Settings → Shortcuts.
 
 ## Troubleshooting
 
@@ -259,6 +282,7 @@ Open with ⌘, or from the bottom of the sidebar.
 
 - Only for Apple Silicon Macs. There is no phone app, and no sync between Macs.
 - The app isn't notarized by Apple, so the first launch needs an extra step.
+- No widgets: macOS didn't run them without a paid developer certificate.
 - With the window closed it still uses about 54 MB of memory; the goal was 30 MB.
 - AI has been tested against a stand-in server, not yet with a real Groq key.
 
@@ -292,3 +316,4 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](../CHANGELOG.m
 | 2.2 | Optional AI |
 | 2.3 | New week page, dark theme and Help |
 | 2.4 | New design for every screen |
+| 3.0 | Command palette, templates, timer, weekly review, more repeats, restore |

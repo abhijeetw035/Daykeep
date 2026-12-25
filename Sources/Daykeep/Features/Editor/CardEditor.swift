@@ -146,13 +146,14 @@ struct NewTaskRow: View {
             Image(systemName: "plus").foregroundStyle(Palette.soft).frame(width: 18, height: 20)
             VStack(alignment: .leading, spacing: 4) {
                 TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Palette.soft)).textFieldStyle(.plain).font(.system(size: indent ? 15 : 16)).focused($focused)
-                    .onSubmit { if text.trimmingCharacters(in: .whitespaces).isEmpty { leave() } else { add(text); text = "" }; focused = true }
+                    .onSubmit { if text.trimmingCharacters(in: .whitespaces).isEmpty { leave() } else { add(starts ? text : TemplateHint.chosen(text, store)); text = "" }; focused = true }
                     .onKeyPress(keys: [.tab], phases: .down) { press in
                         guard let toggleStep, press.modifiers.contains(.shift) == indent else { return .ignored }
                         toggleStep(); return .handled
                     }
                     .onExitCommand { if text.isEmpty { leave(); focused = false } else { text = "" } }
-                if !starts, !text.trimmingCharacters(in: .whitespaces).isEmpty { HintLine(input: store.parse(text)) }
+                if !starts, text.hasPrefix("/") { TemplateHint(text: text) { add("/\($0.command)"); text = "" } }
+                else if !starts, !text.trimmingCharacters(in: .whitespaces).isEmpty { HintLine(input: store.parse(text)) }
             }
         }.padding(.vertical, 8).padding(.leading, indent ? 30 : 0)
             .onAppear { if starts { focused = true } }.onChange(of: focused) { if !focused, starts, text.isEmpty { leave() } }

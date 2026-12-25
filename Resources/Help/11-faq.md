@@ -6,9 +6,9 @@ Yes. Turn on **Colour cards by priority** in Settings → General. You can also 
 ## Where did Reminders, Repeating and Summaries go?
 Reminders and repeating tasks are both on **Scheduled**. Summaries are now **Review**, with your older weeks at the bottom.
 ## Where do finished cards go?
-To Archive, three days after their day. Change this in Settings → Automation.
+To Archive, three days after their day. Change this in Settings → Automation. They stay in Archive forever, unless you choose a time at the top of the Archive page. After that they move to Trash.
 ## Can I get something back from the Trash?
-Yes, for 7 days. Open Trash and choose Restore.
+Yes, for 30 days. Open Trash and choose Restore. At the top of Trash you can keep cards for 1, 7, 30 or 90 days, or forever.
 ## Why did it choose that priority?
 A word in the task matched your list in Settings → Automation. Add `!l` to a task to choose yourself.
 ## Does it work offline?

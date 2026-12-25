@@ -42,7 +42,7 @@ import Testing
     }
 
     @Test func idsRoundTrip() {
-        for k in [PlannedNotification.Kind.task(UUID()), .rule(UUID(), today), .morning(today), .evening(today), .missed] { #expect(PlannedNotification.kind(PlannedNotification.id(k)) == k) }
+        for k in [PlannedNotification.Kind.task(UUID()), .rule(UUID(), today), .morning(today), .evening(today), .missed, .again(UUID(), 2), .ruleAgain(UUID(), today, 3), .review(today)] { #expect(PlannedNotification.kind(PlannedNotification.id(k)) == k) }
         #expect(PlannedNotification.kind("junk") == nil)
     }
 

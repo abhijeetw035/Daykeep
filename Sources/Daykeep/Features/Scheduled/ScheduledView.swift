@@ -35,6 +35,7 @@ struct ScheduledView: View {
         let c = store.clock.calendar
         func next(_ r: Rule) -> Date {
             if let t = tasks.first(where: { $0.ruleID == r.id })?.remindAt { return t }
+            if r.waitsForDone { return r.lastMade?.at(r.time ?? TimeOfDay(0)!, calendar: c) ?? .distantFuture }
             return RuleEngine.next(r, from: store.today)?.at(r.time ?? TimeOfDay(0)!, calendar: c) ?? .distantFuture
         }
         return store.rules.map { ($0, next($0)) }.sorted { ($0.1, $0.0.text) < ($1.1, $1.0.text) }.map(\.0)
@@ -84,7 +85,7 @@ struct ScheduledCard: View {
         }
         .padding(EdgeInsets(top: 16, leading: 20, bottom: 12, trailing: 14)).frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.fill(.dusk), in: .rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.cardLine) }
-        .contentShape(.rect).onHover { hovering = $0 }.focusable().focused($focused).contextMenu { menu }
+        .contentShape(.rect).onHover { hovering = $0 }.keyboardFocus($focused).contextMenu { menu }
         .popover(isPresented: $editing, arrowEdge: .bottom) {
             if let rule { RuleEditor(rule: rule, isNew: false, save: { store.saveRule($0) }, delete: { store.deleteRule(rule.id) }) { editing = false } }
             else if let task { ReminderEditor(task: task) { editing = false } }

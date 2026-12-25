@@ -49,8 +49,9 @@ struct AddField: View {
             TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Palette.soft)).font(.system(size: 16)).focused($focused).modifier(FieldBox(focused: focused)).onSubmit(submit)
                 .onExitCommand { if text.isEmpty { focused = false } else { text = "" } }.onChange(of: focusTrigger) { focused = true }
             Group {
-                if !text.trimmingCharacters(in: .whitespaces).isEmpty { HintLine(input: store.parse(text)) }
-                else if focused, teaches { FlowLayout(spacing: 16, lineSpacing: 4) { ForEach(["!h !m !l priority", "at 4pm", "every friday", "tomorrow", "@\(store.labels.first?.name ?? "home") label"], id: \.self) { Text(verbatim: $0) } }.note() }
+                if text.hasPrefix("/") { TemplateHint(text: text) { text = "/\($0.command)"; submit() } }
+                else if !text.trimmingCharacters(in: .whitespaces).isEmpty { HintLine(input: store.parse(text)) }
+                else if focused, teaches { FlowLayout(spacing: 16, lineSpacing: 4) { ForEach(["!h !m !l priority", "at 4pm", "every friday", "tomorrow", "@\(store.labels.first?.name ?? "home") label"] + (store.templates.isEmpty ? [] : ["/ template"]), id: \.self) { Text(verbatim: $0) } }.note() }
                 else { Color.clear.frame(height: 1) }
             }.padding(.horizontal, 18).frame(minHeight: 18, alignment: .topLeading) // always there, so the page doesn't jump
         }.frame(maxWidth: 600, alignment: .leading)
@@ -58,7 +59,7 @@ struct AddField: View {
 
     private func submit() {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        add(text); text = ""; focused = true
+        add(TemplateHint.chosen(text, store)); text = ""; focused = true
     }
 }
 

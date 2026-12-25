@@ -4,12 +4,12 @@ import SwiftUI
 
 extension Rule.Frequency {
     /// The usual choices for something that happens on `day`.
-    static func common(for day: LocalDate) -> [Rule.Frequency] { [.daily, .weekdays, .weekly([day.weekday]), .monthly(day: day.day)] }
+    static func common(for day: LocalDate) -> [Rule.Frequency] { [.daily, .weekdays, .weekly([day.weekday]), .everyWeeks(2, [day.weekday]), .monthly(day: day.day), .afterDone(days: 3)] }
     var title: String { RuleEngine.title(self) }
 }
 
 struct RuleEditor: View {
-    enum Kind: String, CaseIterable, Identifiable { case daily = "Every day", weekdays = "Every weekday", weekly = "Every week", monthly = "Every month"; var id: Self { self } }
+    enum Kind: String, CaseIterable, Identifiable { case daily = "Every day", weekdays = "Every weekday", weekly = "Every week", monthly = "Every month", everyDays = "Every few days", everyWeeks = "Every few weeks", weekday = "On a weekday each month", afterDone = "Some days after it’s done"; var id: Self { self } }
 
     @State var rule: Rule
     let isNew: Bool
@@ -25,6 +25,22 @@ struct RuleEditor: View {
             FormRow(title: "Repeat") { Picker("Repeat", selection: kind) { ForEach(Kind.allCases) { Text($0.rawValue).tag($0) } }.labelsHidden().padding(.top, 5) }
             if case .weekly(let days) = rule.frequency {
                 FormRow(title: "On") { WeekdayPicker(days: Set(days)) { new in if !new.isEmpty { rule.frequency = .weekly(new.sorted()) } }.padding(.top, 5) }
+            }
+            if case .everyDays(let n) = rule.frequency { FormRow(title: "Every") { Stepper("\(n) days", value: Binding { n } set: { rule.frequency = .everyDays($0) }, in: 2...365).padding(.top, 6) } }
+            if case .everyWeeks(let n, let days) = rule.frequency {
+                FormRow(title: "Every") { Stepper("\(n) weeks", value: Binding { n } set: { rule.frequency = .everyWeeks($0, days) }, in: 2...52).padding(.top, 6) }
+                FormRow(title: "On") { WeekdayPicker(days: Set(days)) { new in if !new.isEmpty { rule.frequency = .everyWeeks(n, new.sorted()) } }.padding(.top, 5) }
+            }
+            if case .monthlyWeekday(let n, let w) = rule.frequency {
+                FormRow(title: "On the") {
+                    HStack {
+                        Picker("Which", selection: Binding { n } set: { rule.frequency = .monthlyWeekday($0, w) }) { ForEach([1, 2, 3, 4, -1], id: \.self) { Text(RuleEngine.ordinal($0)).tag($0) } }
+                        Picker("Weekday", selection: Binding { w } set: { rule.frequency = .monthlyWeekday(n, $0) }) { ForEach([1, 2, 3, 4, 5, 6, 0].compactMap(Weekday.init(rawValue:)), id: \.self) { Text($0.long).tag($0) } }
+                    }.labelsHidden().fixedSize().padding(.top, 5)
+                }
+            }
+            if case .afterDone(let n) = rule.frequency {
+                FormRow(title: "After") { Stepper(n == 1 ? "1 day" : "\(n) days", value: Binding { n } set: { rule.frequency = .afterDone(days: $0) }, in: 1...365).padding(.top, 6); Text("The next one is made when you tick this one.").note() }
             }
             if case .monthly(let d) = rule.frequency {
                 FormRow(title: "On") {
@@ -49,9 +65,10 @@ struct RuleEditor: View {
 
     private var kind: Binding<Kind> {
         Binding {
-            switch rule.frequency { case .daily: .daily; case .weekdays: .weekdays; case .weekly: .weekly; case .monthly: .monthly }
+            switch rule.frequency { case .daily: .daily; case .weekdays: .weekdays; case .weekly: .weekly; case .monthly: .monthly; case .everyDays: .everyDays; case .everyWeeks: .everyWeeks; case .monthlyWeekday: .weekday; case .afterDone: .afterDone }
         } set: {
-            rule.frequency = switch $0 { case .daily: .daily; case .weekdays: .weekdays; case .weekly: .weekly([store.today.weekday]); case .monthly: .monthly(day: store.today.day) }
+            let t = store.today
+            rule.frequency = switch $0 { case .daily: .daily; case .weekdays: .weekdays; case .weekly: .weekly([t.weekday]); case .monthly: .monthly(day: t.day); case .everyDays: .everyDays(3); case .everyWeeks: .everyWeeks(2, [t.weekday]); case .weekday: .monthlyWeekday(t.day > 28 ? -1 : (t.day - 1) / 7 + 1, t.weekday); case .afterDone: .afterDone(days: 3) }
         }
     }
 }

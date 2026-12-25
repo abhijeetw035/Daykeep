@@ -3,7 +3,7 @@ import DaykeepServices
 import SwiftUI
 
 /// Small windows a task's menu can open next to the task.
-enum TaskPopover: String, Identifiable { case reminder, day, rule, issue, step; var id: Self { self } }
+enum TaskPopover: String, Identifiable { case reminder, day, rule, issue, step, time; var id: Self { self } }
 
 /// Everything you can do with a task. The same on right-click, behind More, and for VoiceOver.
 struct TaskMenu: View {
@@ -32,7 +32,10 @@ struct TaskMenu: View {
             LabelMenu(selected: task.labelIDs, toggle: { store.toggleLabel($0, on: task.id) }, add: { store.addLabel($0, to: task.id) })
             Menu("Move to") { moves }
             Divider()
+            if store.running?.taskID == task.id { Button("Stop Timer") { store.stopTimer() } } else { Button("Start Timer") { store.startTimer(task.id) } }
+            if !store.entries(task.id).isEmpty { Button("Edit Time…") { show(.time) } }
             Button(task.blocker ? "Mark as Not Blocked" : "Mark as Blocked") { store.setBlocker(task.id, !task.blocker) }
+            if store.settings.showsStandup, store.isWork(task) { let out = store.isLeftOut(task); Button(out ? "Put Back in Standup" : "Leave Out of Standup") { store.leaveOut(task, !out) } }
             Button("Link to an Issue…") { show(.issue) }
             if task.parentID == nil {
                 Button("Add a Step…") { show(.step) }
@@ -48,7 +51,7 @@ struct TaskMenu: View {
 
     private var info: [String] {
         func at(_ d: Date) -> String { DayFormat.scheduled(d, today: store.today, calendar: store.clock.calendar) }
-        return (task.doneAt.map { ["Finished: \(at($0))"] } ?? []) + ["Added: \(at(task.createdAt))", "First planned for: \(DayFormat.relative(task.originDay, today: store.today))"]
+        return (task.doneAt.map { ["Finished: \(at($0))"] } ?? []) + ["Added: \(at(task.createdAt))", "First planned for: \(DayFormat.relative(task.originDay, today: store.today))"] + (store.spent(task.id) >= 60 ? ["Time spent: \(TimeSpent.exact(store.spent(task.id)))"] : [])
     }
 
     @ViewBuilder private var moves: some View {
@@ -100,6 +103,7 @@ struct TaskPopoverView: View {
                 }
             case .step:
                 form("New step", ok: "Add", { store.insert(text, after: task.id, asStep: true) }) { TextField("Step", text: $text).focused($focused).modifier(FieldBox(focused: focused, height: 34, radius: 7)) }
+            case .time: TimeEditor(task: task, close: close)
             case .rule:
                 RuleEditor(rule: store.rules.first { $0.id == task.ruleID } ?? Rule(text: task.text, frequency: .weekly([(day ?? store.today).weekday]), time: task.remindAt.map { TimeOfDay($0, calendar: store.clock.calendar) }, start: store.today), isNew: task.ruleID == nil, save: { r in
                     if task.ruleID == nil { store.repeatTask(task.id, r.frequency, time: r.time) } else { store.saveRule(r) }

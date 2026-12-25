@@ -1,9 +1,12 @@
 # Your data and backups
 Everything is on your Mac, in Library/Application Support/Daykeep in your home folder.
-Once a week's backup is written to Documents/Daykeep Backups, and updated each day. The last 8 weeks are kept.
+Backups are written to Documents/Daykeep Backups: one for each of the last 7 days and the last 8 weeks.
 ## Restoring
 If the data file is damaged, Daykeep restores the latest backup when it opens and keeps the damaged file.
-To bring back something you deleted, choose File → Import and pick a backup's .json file. Import adds what's missing and never replaces what you have.
+To go back to an earlier day, open Settings → Data and choose **Restore a backup**. Everything becomes as it was then. ⌘Z undoes it, and what you had is saved in the Backups folder first.
+To bring back only what's missing, choose File → Import and pick a backup's .json file. Import never replaces what you have.
+## In a spreadsheet
+File → Export as Spreadsheet saves every task as a row, for Numbers, Excel or Google Sheets.
 ## Moving to another Mac
 Choose File → Export, then import that file on the other Mac.
 ## From version 1

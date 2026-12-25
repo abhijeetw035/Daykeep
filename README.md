@@ -5,13 +5,15 @@ A daily task board for the Mac. One card per day, in the style of paper notes.
 - Type tasks the way you'd say them: `Review PR #1771 !h tomorrow at 4pm @work`
 - Unfinished tasks wait in Left over instead of piling onto today
 - Reminders that ring even when Daykeep is closed, with Done and Snooze
+- ⌘K to go anywhere, run any command or move many tasks at once
+- Templates, a timer, and a guided weekly review
 - A card per label each day, so work and home stay apart
 - Repeating tasks, a week page, a standup card, focus and weekly review
 - Menu bar item and quick add from any app with ⌥⇧Space
 - ⌘Z undoes anything
 - Optional AI with your own [Groq](https://console.groq.com) key: turn notes into tasks, break a task into steps, rewrite your standup
 
-Native Swift, about 3 MB, with no third-party code. Your data stays on your Mac, and Daykeep doesn't use the network unless you turn on AI.
+Native Swift, about 4 MB, with no third-party code. Your data stays on your Mac, and Daykeep doesn't use the network unless you turn on AI.
 
 ## Install
 
@@ -33,7 +35,9 @@ Everything is explained in **Help → Daykeep Help**.
 | `tomorrow`, `friday`, `next monday`, `15 dec` | A day |
 | `at 5pm`, `11.30 am`, `half past 3`, `noon`, `in 30 min` | A reminder |
 | `2pm-3pm` | A reminder at the start, with the range kept in the text |
-| `every weekday at 10:25am`, `every mon and wed` | A repeating task |
+| `every weekday at 10:25am`, `every 2 weeks`, `last friday of the month` | A repeating task |
+| `3 days after done` | Comes back three days after you tick it |
+| `/release-day` | Adds a template you saved |
 | `@work` | A label with its own card each day, created if it's new |
 | `#work` | The same, for a label you already have |
 | `waiting on Priya` | Marks the task as blocked |
@@ -50,7 +54,7 @@ Off until you add a Groq key in Settings → AI, where you also choose the model
 | | |
 |---|---|
 | Data | `~/Library/Application Support/Daykeep/daykeep.sqlite` |
-| Backups | `~/Documents/Daykeep Backups`: one per week, the last 8 kept, as a database and as readable JSON |
+| Backups | `~/Documents/Daykeep Backups`: the last 7 days and 8 weeks, as a database, with readable JSON for each week |
 
 ## Build it
 

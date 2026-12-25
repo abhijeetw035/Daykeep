@@ -41,22 +41,7 @@ extension DaykeepStore {
 
     /// Adds several tasks as one step, so one undo removes them all.
     public func addAll(_ inputs: [ParsedInput]) {
-        var made = 0
-        for p in inputs where !p.text.isEmpty {
-            enqueue { [self] in
-                let changes = try await adding(p, on: nil, to: nil, labelIDs: [])
-                undoStack.append(Step(name: "Add Tasks", changes: try await repository.apply(changes)))
-                redoStack = []; made += 1
-                try await reload()
-            }
-        }
-        enqueue { [self] in
-            guard made > 0 else { return }
-            let last = undoStack.suffix(made)
-            undoStack.removeLast(last.count)
-            undoStack.append(Step(name: "Add Tasks", changes: last.reversed().flatMap(\.changes)))
-            notice = Notice(text: "Added \(made) task\(made == 1 ? "" : "s")", canUndo: true)
-        }
+        together("Add Tasks", notice: { "Added \($0) task\($0 == 1 ? "" : "s")" }, inputs.filter { !$0.text.isEmpty }.map { p in { [self] in try await adding(p, on: nil, to: nil, labelIDs: []) } })
     }
 
     public func breakIntoSteps(_ id: UUID) async {

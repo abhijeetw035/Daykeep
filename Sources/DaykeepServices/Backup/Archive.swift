@@ -7,9 +7,11 @@ public struct Archive: Codable, Equatable, Sendable {
     public var version = 2
     public var cards: [Card], tasks: [TaskItem], labels: [TaskLabel], rules: [Rule]
     public var settings: Data?
+    /// Missing in files from before 3.0.
+    public var templates: Data?, times: Data?
 
-    public init(cards: [Card] = [], tasks: [TaskItem] = [], labels: [TaskLabel] = [], rules: [Rule] = [], settings: Data? = nil) {
-        self.cards = cards; self.tasks = tasks; self.labels = labels; self.rules = rules; self.settings = settings
+    public init(cards: [Card] = [], tasks: [TaskItem] = [], labels: [TaskLabel] = [], rules: [Rule] = [], settings: Data? = nil, templates: Data? = nil, times: Data? = nil) {
+        self.cards = cards; self.tasks = tasks; self.labels = labels; self.rules = rules; self.settings = settings; self.templates = templates; self.times = times
     }
 
     public static func read(_ data: Data, calendar: Calendar = .current) throws -> Archive {

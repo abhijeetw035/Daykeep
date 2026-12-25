@@ -5,7 +5,7 @@ public enum AIError: Error, Equatable {
 
     public var message: String {
         switch self {
-        case .badKey: "Groq didn’t accept that key."
+        case .badKey: "This key isn’t valid. Copy it again from console.groq.com/keys and paste it in Settings → AI."
         case .busy: "Groq’s limit for your key is used up for now. Try again in a minute."
         case .offline: "Couldn’t reach Groq. Check your internet connection."
         case .tooSlow: "Groq took too long to answer."

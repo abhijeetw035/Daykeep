@@ -14,7 +14,7 @@ struct BoardView: View {
 
     /// Today, pinned, left over, standup, upcoming days, notes, past days.
     private var items: [Item] {
-        let s = BoardSections(store.board.filter { !($0.id == nav.editing && $0.card.hasNoText && $0.tasks.isEmpty) }, today: store.today) // a new card shows once it says something
+        let s = BoardSections(store.board.filter { !($0.id == nav.editing && $0.card.hasNoText && $0.tasks.isEmpty) }, today: store.today, waiting: store.waiting) // a new card shows once it says something
         return (s.today.isEmpty ? store.isReady ? [.empty] : [] : s.today.map(Item.card)) + s.pinned.map(Item.card) + (store.backlog.isEmpty ? [] : [.leftOver]) + (store.settings.showsStandup ? [.standup] : [])
             + s.upcoming.map(Item.card) + s.others.filter { $0.card.day == nil }.map(Item.card) + s.others.filter { $0.card.day != nil }.sorted { $0.card.day! > $1.card.day! }.map(Item.card)
     }
@@ -79,22 +79,26 @@ struct BoardBar: View {
                         IconButton(title: "New card", icon: "plus") { open(store.newNote()) }
                         MoreMenu(size: 36) {
                             Button("Focus") { nav.showsFocus = true }
+                            if store.running != nil { Button("Stop Timer") { store.stopTimer() } }
                             if store.ai?.isOn == true { Button("Brain Dump…") { nav.sheet = .brainDump } }
                             Button(store.settings.showsStandup ? "Hide Standup" : "Show Standup") { store.updateSettings { $0.showsStandup.toggle() } }
                         }
                     }
                 } else {
                     HStack(spacing: 20) {
-                        IconButton(title: "Search (⌘F)", icon: "magnifyingglass") { nav.find() }
-                        word("Focus", on: nav.showsFocus) { nav.showsFocus.toggle() }.help("Your top three right now (⇧⌘F)")
-                        if store.ai?.isOn == true { word("Brain dump") { nav.sheet = .brainDump }.help("Turn messy notes into tasks (⇧⌘D)") }
+                        if let r = store.running { Button { store.stopTimer() } label: { HStack(spacing: 6) { Image(systemName: "stop.fill").font(.system(size: 11)); RunningTime(since: r.start) }.padding(.horizontal, 12).frame(height: 32).background(Palette.selected, in: .capsule) }.buttonStyle(.plain).help("Stop the timer").accessibilityLabel("Stop the timer") }
+                        IconButton(title: "Search\(keys(.find))", icon: "magnifyingglass") { nav.find() }
+                        word("Focus", on: nav.showsFocus) { nav.showsFocus.toggle() }.help("Your top three right now\(keys(.focus))")
+                        if store.ai?.isOn == true { word("Brain dump") { nav.sheet = .brainDump }.help("Turn messy notes into tasks\(keys(.brainDump))") }
                         word("Standup") { store.updateSettings { $0.showsStandup.toggle() } }.help(store.settings.showsStandup ? "Hide the Standup card" : "Show the Standup card")
-                        word("New card") { open(store.newNote()) }.help("A card for notes or a list (⇧⌘N)")
+                        word("New card") { open(store.newNote()) }.help("A card for notes or a list\(keys(.newCard))")
                     }.fixedSize()
                 }
             }.frame(height: 48).popover(isPresented: $nav.showsFocus, arrowEdge: .bottom) { FocusPanel { nav.showsFocus = false; open($0) } }
         }
     }
+
+    private func keys(_ a: AppAction) -> String { a.hotkey(store.settings).map { " (\($0.name))" } ?? "" }
 
     private func word(_ title: String, on: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(title, action: action).buttonStyle(.plain).fontWeight(on ? .semibold : .regular).underline(on).frame(minHeight: 44).contentShape(.rect)

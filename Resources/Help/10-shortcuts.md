@@ -2,10 +2,12 @@
 | Keys | Do |
 |---|---|
 | ⌥⇧Space | Quick add from any app |
+| ⌘K | Command palette |
 | ⌘N | New task |
 | ⇧⌘N | New card |
 | ⌘F | Search |
 | ⇧⌘F | Focus |
+| ⇧⌘T | Start or stop the timer |
 | ⇧⌘D | Brain dump, when AI is on |
 | ⇧⌘C | Copy the standup |
 | ⌘1 to ⌘5 | Board, Week, Scheduled, Review, Archive |
@@ -14,4 +16,4 @@
 | ⌃⌘S | Hide or show the sidebar |
 | ⌘, | Settings |
 In an open card, Return starts the next task, Tab makes a step, ⇧Tab makes it a task again, and Esc closes the card.
-You can change the quick add shortcut in Settings → Shortcuts.
+You can change or remove any of these in Settings → Shortcuts.

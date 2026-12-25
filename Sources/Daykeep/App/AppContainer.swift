@@ -16,6 +16,7 @@ import UniformTypeIdentifiers
     @ObservationIgnored private static let log = Logger(subsystem: "com.daykeep.app", category: "launch")
     /// Brings the main window forward, opening it if it was closed.
     @ObservationIgnored var showWindow: () -> Void = {}
+    @ObservationIgnored var sleptAt: Date?
     @ObservationIgnored private(set) var reminders: ReminderService?
     @ObservationIgnored private var repository: SQLiteRepository?
     @ObservationIgnored private var backups: BackupService?
@@ -57,7 +58,8 @@ import UniformTypeIdentifiers
         guard Bundle.main.bundleIdentifier != nil, !AppPaths.isOverridden else { return }
         let center = UserNotificationsAdapter()
         center.onAction = { [weak self] id, action in
-            if action == .open { self?.showWindow() } else { Task { await self?.reminders?.handle(id, action) } }
+            if action == .open { self?.showWindow(); if id.hasPrefix("review:") { self?.navigator.editing = nil; self?.navigator.sheet = .weekly } }
+            Task { await self?.reminders?.handle(id, action) }
         }
         notifications = center
     }
@@ -86,6 +88,25 @@ import UniformTypeIdentifiers
             lastBackup = backups.lastBackup
             if tell { store.notice = Notice(text: "Backed up", canUndo: false) }
         } catch { store.notice = Notice(text: "The backup didn’t work. \(DaykeepStore.explain(error))", canUndo: false) }
+    }
+
+    func backupFiles() -> [BackupFile] { backups?.all ?? [] }
+
+    /// Puts everything back as it was. What is here now is saved first, as a file that can be imported.
+    func restore(_ file: BackupFile) async {
+        guard let store, let backups else { return }
+        do {
+            let old = try await backups.read(file)
+            try backups.keepBeforeRestore(try await store.exportData())
+            store.restore(old, from: "the backup from \(DayFormat.scheduled(file.saved, today: store.today))")
+        } catch { store.notice = Notice(text: "That backup couldn’t be restored. \(DaykeepStore.explain(error))", canUndo: false) }
+    }
+
+    func exportSpreadsheet() {
+        guard let store else { return }
+        let p = NSSavePanel(); p.allowedContentTypes = [.commaSeparatedText]; p.nameFieldStringValue = "Daykeep \(store.today).csv"
+        guard p.runModal() == .OK, let url = p.url else { return }
+        Task { do { try await store.exportSpreadsheet().write(to: url, options: .atomic); store.notice = Notice(text: "Exported", canUndo: false) } catch { store.notice = Notice(text: DaykeepStore.explain(error), canUndo: false) } }
     }
 
     func showBackups() { if let backups { try? FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true); NSWorkspace.shared.open(backups.folder) } }
@@ -119,6 +140,7 @@ import UniformTypeIdentifiers
 
     /// Finishes every save before the app goes away.
     func shutDown() async {
+        store?.stopTimer()
         await store?.settled()
         await backUp()
         await repository?.close()

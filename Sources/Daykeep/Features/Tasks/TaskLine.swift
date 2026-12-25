@@ -20,6 +20,7 @@ struct TaskDetails: View {
                 Detail(text: on == day ? TimeOfDay(r, calendar: store.clock.calendar).clock : DayFormat.scheduled(r, today: store.today, calendar: store.clock.calendar), icon: late ? "bell.badge" : "bell").foregroundStyle(late ? Palette.danger : Palette.soft).help(late ? "This reminder has passed" : "Reminder")
             }
             if let id = task.ruleID { Detail(text: store.rules.first { $0.id == id }.map { RuleEngine.title($0.frequency) } ?? "Repeats", icon: "repeat") }
+            if store.running?.taskID == task.id { Detail(text: "Timer on", icon: "timer") }
             if task.blocker { Detail(text: "Blocked", icon: "nosign") }
             if let steps, steps.all > 0 { Detail(text: "\(steps.done) of \(steps.all) steps", icon: "checklist") }
             if let issue {
@@ -55,7 +56,7 @@ struct TaskLine: View {
             Checkbox(task: task, light: style == .card) { store.toggle(task.id) }.padding(.top, 1)
             VStack(alignment: .leading, spacing: 1) {
                 TaskText(text: split.text, issueBase: store.settings.issueBase).font(.system(size: task.parentID == nil ? 16 : 15)).strikethrough(task.done).foregroundStyle(task.done ? Palette.soft : Palette.ink).fixedSize(horizontal: false, vertical: true)
-                if !task.done, !TaskDetails.isEmpty(task, lane: lane, steps: steps?.all ?? 0, issue: split.number) { TaskDetails(task: task, day: day, lane: lane, steps: steps, issue: split.number) }
+                if !task.done, store.running?.taskID == task.id || !TaskDetails.isEmpty(task, lane: lane, steps: steps?.all ?? 0, issue: split.number) { TaskDetails(task: task, day: day, lane: lane, steps: steps, issue: split.number) }
             }.frame(maxWidth: .infinity, alignment: .leading).onTapGesture(perform: open)
             if active, !task.done { actions } // made only when needed: each control costs memory
             if style == .leftOver, !active { Text(DayFormat.age(days: task.originDay.days(until: store.today))).note().padding(.top, 1) }

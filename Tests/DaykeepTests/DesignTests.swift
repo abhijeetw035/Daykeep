@@ -35,7 +35,7 @@ import Testing
 @Suite struct HelpTests {
     @Test func everyPageLoads() {
         let t = HelpTopic.load()
-        #expect(t.count == 11 && t.allSatisfy { !$0.blocks.isEmpty } && Set(t.map(\.title)).count == 11 && t.first?.title == "Getting started")
+        #expect(t.count == 12 && t.allSatisfy { !$0.blocks.isEmpty } && Set(t.map(\.title)).count == 12 && t.first?.title == "Getting started")
     }
 
     @Test func search() {
@@ -52,5 +52,25 @@ import Testing
                 #expect(r.priority != nil || r.due != nil || r.time != nil || r.delay != nil || r.frequency != nil || !r.labels.isEmpty || r.blocker, "\(example)")
             }
         }
+    }
+}
+
+@Suite struct AppActionTests {
+    @Test func usualShortcutsDontClash() {
+        let s = AppSettings(), names = AppAction.allCases.compactMap { $0.hotkey(s)?.name }
+        #expect(Set(names).count == names.count && AppAction.allCases.allSatisfy { a in a.standard.map { a.problem(with: $0, s) == nil } ?? true })
+        #expect(AppAction.focus.hotkey(s)?.name == "⇧⌘F" && AppAction.focus.shortcut(s)?.key == "f" && AppAction.previousWeek.shortcut(s)?.key == .leftArrow)
+    }
+
+    @Test func changedShortcuts() {
+        var s = AppSettings(); let j = Hotkey(keyCode: 38, modifiers: Hotkey.command, key: "J")
+        #expect(AppAction.focus.problem(with: j, s) == nil); s.shortcuts["focus"] = j
+        #expect(AppAction.focus.hotkey(s) == j && AppAction.find.problem(with: j, s) == "⌘J is already “Focus”." && AppAction.find.problem(with: Hotkey(keyCode: 6, modifiers: Hotkey.command, key: "Z"), s) != nil && AppAction.find.problem(with: .quickAdd, s) == "⌥⇧Space is quick add.")
+        s.shortcuts["focus"] = Hotkey(keyCode: 0, modifiers: 0, key: ""); #expect(AppAction.focus.hotkey(s) == nil && AppAction.focus.shortcut(s) == nil)
+    }
+
+    @Test func soundsAreThere() {
+        let folder = URL(filePath: #filePath).appending(path: "../../../Resources/Sounds").standardizedFileURL
+        for f in ReminderSound.allCases.compactMap(\.file) { #expect(FileManager.default.fileExists(atPath: folder.appending(path: f).path), "\(f)") }
     }
 }

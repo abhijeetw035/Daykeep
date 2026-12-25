@@ -8,6 +8,7 @@ extension DaykeepStore {
 
     /// Adds what was typed to a day, or to `card`. A date in the text wins over both.
     public func add(_ raw: String, on day: LocalDate? = nil, to card: UUID? = nil, labelIDs: [UUID] = []) {
+        if let t = Template.named(raw, in: templates) { return use(t, on: day, to: card, labelIDs: labelIDs) }
         let input = parse(raw)
         guard !input.text.isEmpty else { return }
         act("Add Task") { [self] in
@@ -66,8 +67,24 @@ extension DaykeepStore {
         }
     }
 
-    public func toggle(_ id: UUID) { edit(id, "Complete Task") { [now] in $0.done ? $0.reopen(at: now) : $0.complete(at: now) } }
-    public func complete(_ id: UUID) { edit(id, "Complete Task") { [now] in if !$0.done { $0.complete(at: now) } } }
+    public func toggle(_ id: UUID) {
+        act("Complete Task") { [self] in
+            guard var t = try await repository.task(id) else { return [] }
+            guard t.done else { return try await completing(t) }
+            let wasDone = t.doneAt!
+            t.reopen(at: now)
+            return [.saveTask(t)] + (try await takingBack(t, since: wasDone))
+        }
+    }
+    public func complete(_ id: UUID) {
+        act("Complete Task") { [self] in if let t = try await repository.task(id), !t.done { try await completing(t) } else { [] } }
+    }
+
+    /// Ticks a task, stops its timer, and makes the next one if it repeats after being done.
+    func completing(_ task: TaskItem) async throws -> [Change] {
+        var t = task; t.complete(at: now)
+        return [.saveTask(t)] + (try await stopping(t.id)) + (try await next(after: t))
+    }
     public func setPriority(_ id: UUID, _ p: Priority) { edit(id, "Change Priority") { [now] in $0.setPriority(p, at: now) } }
     public func setBlocker(_ id: UUID, _ on: Bool) { edit(id, "Change Blocker") { [now] in $0.setBlocker(on, at: now) } }
 
@@ -82,7 +99,8 @@ extension DaykeepStore {
     public func deleteTask(_ id: UUID) {
         act("Delete Task", notice: "Task deleted") { [self] in
             guard let t = try await repository.task(id) else { return [] }
-            return [.deleteTask(id)] + (try await openSteps(of: t)).map { .deleteTask($0) }
+            // Deleting one that comes back after it's done skips it.
+            return [.deleteTask(id)] + (try await openSteps(of: t)).map { .deleteTask($0) } + (try await stopping(id)) + (t.done ? [] : try await next(after: t))
         }
     }
 
@@ -121,9 +139,9 @@ extension DaykeepStore {
         }
     }
 
-    /// Moves a task to another card of the same day. Its label changes with it.
     public func forgetMoved() { justMoved = [] }
 
+    /// Moves a task to another card of the same day. Its label changes with it.
     public func moveToLane(_ id: UUID, _ lane: UUID?) {
         justMoved = [id]
         act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in

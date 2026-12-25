@@ -32,7 +32,7 @@ public enum DataStore {
         do { repository = try SQLiteRepository(url: paths.database) }
         catch StorageError.damaged {
             try setAside(paths.database)
-            let backup = BackupService(folder: paths.backups).files("sqlite").first { (try? SQLiteRepository(url: $0)) != nil }
+            let backup = BackupService(folder: paths.backups).all.map(\.url).first { (try? SQLiteRepository(url: $0)) != nil }
             if let backup { try FileManager.default.copyItem(at: backup, to: paths.database) }
             repository = try SQLiteRepository(url: paths.database)
             events.append(.restored(from: backup?.lastPathComponent))
