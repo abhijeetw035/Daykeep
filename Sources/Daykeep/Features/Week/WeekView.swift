@@ -41,7 +41,7 @@ struct WeekView: View {
                 if let summary { let all = summary.done + summary.open; Text(all == 0 ? "Nothing planned" : "\(summary.done) of \(all) done").foregroundStyle(Palette.soft).lineLimit(1) }
             }
             Spacer()
-            if offset != 0 { Button { nav.weekOffset = 0 } label: { Text("This week").fontWeight(.semibold).lineLimit(1).fixedSize().padding(.horizontal, 16).frame(height: 44).background(Palette.selected, in: .capsule) }.buttonStyle(.plain) }
+            if offset != 0 { Button { nav.weekOffset = 0 } label: { Text("This week").fontWeight(.semibold).foregroundStyle(Palette.onSelected).lineLimit(1).fixedSize().padding(.horizontal, 16).frame(height: 44).background(Palette.selected, in: .capsule) }.buttonStyle(.plain) }
             RoundButton(title: "Previous week\(keys(.previousWeek))", icon: "chevron.left") { nav.weekOffset -= 1 }.keyboardShortcut(AppAction.previousWeek.shortcut(store.settings))
             RoundButton(title: "Next week\(keys(.nextWeek))", icon: "chevron.right") { nav.weekOffset += 1 }.keyboardShortcut(AppAction.nextWeek.shortcut(store.settings))
         }.frame(minHeight: 44)
@@ -97,7 +97,7 @@ private struct WeekCard<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }.padding(EdgeInsets(top: 16, leading: 18, bottom: 8, trailing: 18)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Palette.fill(fill), in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(targeted ? Palette.accent : Palette.line, lineWidth: targeted ? 2 : 1) }.contentShape(.rect)
+            .cardSurface(fill, radius: 14, plainLine: true).overlay { if targeted { RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.accent, lineWidth: 2) } }.contentShape(.rect)
     }
 }
 
@@ -113,19 +113,18 @@ struct DayCard: View {
 
     var body: some View {
         // What is unfinished on a past day is under Left over instead.
-        let shown = cards.map { c in (card: c.card, tasks: c.tasks.filter { t in (t.parentID == nil || !c.tasks.contains { $0.id == t.parentID }) && (!isPast || t.done || t.isMissable(store.waiting)) }) }
-        let left = shown.flatMap { c in c.tasks.filter { !$0.done }.map { ($0, c.card) } }, done = shown.flatMap { c in c.tasks.filter(\.done).map { ($0, c.card) } }
+        let shown = cards.map { c in (card: c.card, tasks: c.tasks.filter { t in (t.parentID == nil || !c.tasks.contains { $0.id == t.parentID }) && (!isPast || t.done && !Ticking.shared.late.contains(t.id) || t.isMissable(store.waiting)) }) }
+        let left = shown.flatMap { c in c.tasks.filter(Ticking.shared.isOpen).map { ($0, c.card) } }, done = shown.flatMap { c in c.tasks.filter { !Ticking.shared.isOpen($0) }.map { ($0, c.card) } }
         WeekCard(fill: isToday ? .sand : .white, targeted: targeted) {
             HStack(alignment: .firstTextBaseline) { Text(isToday ? "Today" : day.weekday.short).font(Heading.day); Spacer(); Text("\(day.day)").font(.system(size: 16, weight: .medium)) }
-                .foregroundStyle(isPast ? Palette.soft : Palette.ink).padding(.bottom, 6).accessibilityElement(children: .ignore).accessibilityLabel(DayFormat.full(day, today: store.today)).accessibilityAddTraits(.isHeader)
-            ForEach(left, id: \.0.id) { line($0.0, $0.1) }
+                .foregroundStyle(isPast ? AnyShapeStyle(Palette.soft) : AnyShapeStyle(TitleTone())).padding(.bottom, 6).accessibilityElement(children: .ignore).accessibilityLabel(DayFormat.full(day, today: store.today)).accessibilityAddTraits(.isHeader)
+            ForEach(left + (!isToday || unfolded(done.map(\.0)) ? done : []), id: \.0.id) { line($0.0, $0.1) }
             ForEach(day > store.today ? store.rules.filter { RuleEngine.isDue($0, on: day) } : []) { r in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(IssueNumber.split(r.text).text).font(.system(size: 16))
                     FlowLayout(spacing: 12) { if let t = r.time { Detail(text: t.clock, icon: "bell") }; Detail(text: RuleEngine.title(r.frequency), icon: "repeat") }.note()
                 }.padding(.vertical, 8).help("Added by itself on the day")
             }
-            if !isToday || unfolded(done.map(\.0)) { ForEach(done, id: \.0.id) { line($0.0, $0.1) } }
             Spacer(minLength: 0)
             if !isPast { HStack(spacing: 18) { if isToday, !done.isEmpty { DoneToggle(count: done.count, shown: Binding { unfolded(done.map(\.0)) } set: { showsDone = $0; store.forgetMoved() }) }; QuickAddRow(title: "Add a task to \(day.weekday.long)") { store.add($0, on: day) } } }
         }
@@ -156,9 +155,9 @@ struct WeekLeftOver: View {
     private static let limit = 8
 
     var body: some View {
-        let tasks = store.backlog.flatMap(\.tasks).sorted { ($0.originDay, $0.order) < ($1.originDay, $1.order) }
+        let tasks = (store.backlog.flatMap(\.tasks).filter { Ticking.shared.held[$0.id] == nil } + Ticking.shared.lateTasks).sorted { ($0.originDay, $0.order) < ($1.originDay, $1.order) }
         WeekCard(fill: store.settings.leftOverColor) {
-            Text("Left over").font(Heading.day).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+            Text("Left over").font(Heading.day).foregroundStyle(TitleTone()).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
             if tasks.isEmpty { Text("Nothing left over.").note() }
             ForEach(showsAll ? tasks : Array(tasks.prefix(Self.limit))) { t in
                 TaskLine(task: t, day: nil, style: .week) { open(t.cardID) }

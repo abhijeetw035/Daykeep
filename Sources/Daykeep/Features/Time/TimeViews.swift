@@ -30,20 +30,22 @@ struct TimeEditor: View {
     var body: some View {
         let all = store.entries(task.id)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Time spent").font(.system(size: 15, weight: .semibold))
-            if all.isEmpty { Text("None yet. Start the timer from the task’s menu or from Focus.").note().fixedSize(horizontal: false, vertical: true) }
-            ForEach(all) { e in
-                HStack {
-                    Text(DayFormat.scheduled(e.start, today: store.today, calendar: store.clock.calendar)).note()
-                    Spacer()
-                    if e.end == nil { Text("Running").note() } else {
-                        Stepper { Text(TimeSpent.exact(e.seconds(now: store.clock.now))).monospacedDigit() } onIncrement: { change(e, 5) } onDecrement: { change(e, -5) }
-                        IconButton(title: "Delete", icon: "trash", size: 26) { store.deleteTime(e.id) }
+            Text("Time spent").fontWeight(.semibold)
+            if all.isEmpty { Text("None yet. Start the timer from the task’s menu or from Focus.").foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true) }
+            else {
+                RowGroup {
+                    ForEach(all) { e in
+                        GroupRow(DayFormat.scheduled(e.start, today: store.today, calendar: store.clock.calendar)) {
+                            if e.end == nil { Text("Running").foregroundStyle(Palette.soft) } else {
+                                Stepper { Text(TimeSpent.exact(e.seconds(now: store.clock.now))).monospacedDigit() } onIncrement: { change(e, 5) } onDecrement: { change(e, -5) }.fixedSize()
+                                IconButton(title: "Delete", icon: "trash", size: 26) { store.deleteTime(e.id) }
+                            }
+                        }
                     }
                 }
             }
-            HStack { Spacer(); Button("Done", action: close).keyboardShortcut(.defaultAction).buttonStyle(BoxButton(kind: .main)) }
-        }.padding(18).frame(width: 360).daykeepText()
+            HStack { Spacer(); Button("Done", action: close).keyboardShortcut(.defaultAction).buttonStyle(PanelButton(kind: .main)) }
+        }.popoverSurface(width: 380)
     }
 
     private func change(_ e: TimeEntry, _ by: Int) { store.setLength(e.id, minutes: Int(e.seconds(now: store.clock.now) / 60) + by) }

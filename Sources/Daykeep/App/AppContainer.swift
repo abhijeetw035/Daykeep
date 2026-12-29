@@ -16,6 +16,7 @@ import UniformTypeIdentifiers
     @ObservationIgnored private static let log = Logger(subsystem: "com.daykeep.app", category: "launch")
     /// Brings the main window forward, opening it if it was closed.
     @ObservationIgnored var showWindow: () -> Void = {}
+    @ObservationIgnored var showSettings: () -> Void = {}
     @ObservationIgnored var sleptAt: Date?
     @ObservationIgnored private(set) var reminders: ReminderService?
     @ObservationIgnored private var repository: SQLiteRepository?
@@ -36,7 +37,7 @@ import UniformTypeIdentifiers
             self.reminders = reminders
             store.start(); await store.settled()
             await reminders.catchUp()
-            store.ai = AIController(store: store)
+            store.ai = AIController(store: store, secrets: KeyFile(folder: paths.support))
             self.store = store
             Self.log.notice("Ready \(Self.sinceLaunch, privacy: .public) ms after launch")
             statusItem = StatusItemController(container: self)

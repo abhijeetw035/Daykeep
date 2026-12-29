@@ -23,6 +23,7 @@ import SwiftUI
 struct MainWindow: View {
     @Environment(AppContainer.self) private var container
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @State private var closed = false
 
     var body: some View {
@@ -33,7 +34,10 @@ struct MainWindow: View {
             else if let failure = container.failure { ContentUnavailableView("Daykeep couldn’t open your data", systemImage: "externaldrive.badge.xmark", description: Text(failure)).padding(40) }
             else { ProgressView().frame(minWidth: 700, minHeight: 500) }
         }
-        .onAppear { container.showWindow = { [openWindow] in openWindow(id: "main"); NSApp.activate() } }
+        .onAppear {
+            container.showWindow = { [openWindow] in openWindow(id: "main"); NSApp.activate() }
+            container.showSettings = { [openSettings] in NSApp.activate(); openSettings() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
             if Self.isMain(note.object) { closed = true }
         }

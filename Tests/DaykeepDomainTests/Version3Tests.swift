@@ -75,6 +75,11 @@ import Testing
         var t = s; t.reviewDay = .sunday; t.sound = .bell; t.shortcuts = ["focus": .quickAdd]; #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(t)) == t)
     }
 
+    @Test func howFarBackLeftOverGoes() {
+        func f(_ d: String) -> String { DayFormat.since(LocalDate(d)!, today: today, firstDay: .monday) }
+        #expect(f("2026-12-15") == "from Tue 15 Dec" && f("2026-12-13") == "from last week" && f("2026-12-07") == "from last week" && f("2026-12-06") == "from 6 Dec" && f("2025-12-06") == "from 6 Dec 2025")
+    }
+
     // MARK: Commands
 
     @Test func bulkCommands() {

@@ -10,8 +10,12 @@ extension DaykeepStore {
         let wantsWording = settings.aiWording
         guard wantsTime || wantsLabel || wantsWording else { return }
         aiTask = Task { [weak self] in
-            guard let r = try? await assistant.read(task.text, labels: wantsLabel ? lanes : [], rewording: wantsWording), let self else { return }
-            self.apply(AIAssistant.Reading(date: wantsTime ? r.date : nil, time: wantsTime ? r.time : nil, label: wantsLabel ? r.label : nil, text: r.text), to: task)
+            guard let self else { return }
+            // Once only: if you delete the label it made, it isn't made again.
+var makesWork = wantsLabel && !self.labels.contains(where: \.countsAsWork)
+            if makesWork { makesWork = (try? await self.repository.value("aiMadeWork") == nil) ?? false }
+            guard let r = try? await assistant.read(task.text, labels: wantsLabel ? lanes : [], makesWork: makesWork, dating: wantsTime, rewording: wantsWording) else { return }
+            self.apply(AIAssistant.Reading(date: r.date, time: r.time, label: wantsLabel ? r.label : nil, text: r.text), to: task)
         }
     }
 
@@ -20,12 +24,14 @@ extension DaykeepStore {
         act("AI Changes") { [self] in
             // The task may have been changed while waiting. What the user did wins.
             guard var t = try await repository.task(old.id), t == old, let from = try await repository.card(t.cardID)?.card else { return [] }
-            let lane = try await repository.labels().first { $0.name == r.label }?.id
+            var lane: UUID?, made: TaskLabel?
+            if let name = r.label { (lane, made) = try await ensureLabel(name) }
+            if made != nil { try await repository.apply([.setValue("aiMadeWork", Data("done".utf8))]) }
             var said: [String] = []
             var target = from
             if from.day != nil, (r.date ?? from.day) != from.day || (lane != nil && from.laneLabelID == nil) { target = try await dayCard(r.date ?? from.day ?? today, lane: lane ?? from.laneLabelID) }
             if from.day == nil, let d = r.date { target = try await dayCard(d, lane: lane) }
-            if let lane { t.setLabels(t.labelIDs + [lane]); said.append(label(lane)?.name ?? "") }
+            if let lane { t.setLabels(t.labelIDs + [lane]); said.append(made.map { "\($0.title), a new label" } ?? label(lane)?.title ?? "") }
             if target.id != from.id { t.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar) }
             var p = ParsedInput(); p.due = r.date; p.time = r.time
             if let when = p.reminder(now: now, day: target.day, calendar: clock.calendar), when > now { t.remind(at: when, now: now); said.insert(DayFormat.moment(when, today: today, calendar: clock.calendar), at: 0) }
@@ -35,7 +41,7 @@ extension DaykeepStore {
             target.archived = false
             let name = "“\(t.text.prefix(40))”"
             notice = Notice(text: said.isEmpty ? "AI changed the wording to \(name)" : "AI set \(name) to \(said.joined(separator: ", "))", canUndo: true)
-            return [.saveCard(target), .saveTask(t)]
+            return (made.map { [.saveLabel($0)] } ?? []) + [.saveCard(target), .saveTask(t)]
         }
     }
 

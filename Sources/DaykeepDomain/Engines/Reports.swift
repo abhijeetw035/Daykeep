@@ -92,7 +92,7 @@ public struct WeekSummary: Equatable, Sendable {
     public init(start: LocalDate, completed: [TaskItem], open: Int) {
         self.start = start; self.open = open; done = completed.count
         byPriority = Dictionary(grouping: completed, by: \.priority).mapValues(\.count)
-        highlights = completed.filter { $0.ruleID == nil }.sorted { ($1.priority, $0.doneAt!) < ($0.priority, $1.doneAt!) }.prefix(3).map(\.text)
+        highlights = completed.filter { $0.ruleID == nil && $0.priority == .high }.sorted { $0.doneAt! < $1.doneAt! }.prefix(3).map(\.text)
     }
 
     public func title(today: LocalDate) -> String {

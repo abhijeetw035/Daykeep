@@ -27,6 +27,7 @@ enum Heading {
 
 extension View {
     /// The size and colour everything starts from.
-    func daykeepText() -> some View { font(.system(size: 15)).foregroundStyle(Palette.ink).tint(Palette.accent) }
+    /// Popovers start from here too, so they never take the colours of the card they open from.
+    func daykeepText() -> some View { font(.system(size: 15)).foregroundStyle(Palette.ink).tint(Palette.accent).environment(\.cardColor, .white) }
     func note() -> some View { font(.system(size: 14)).foregroundStyle(Palette.soft) }
 }

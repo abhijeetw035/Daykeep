@@ -1,3 +1,4 @@
+import AppKit
 import DaykeepDomain
 import DaykeepServices
 import SwiftUI
@@ -12,29 +13,29 @@ struct AISettings: View {
     var body: some View {
         if let ai = store.ai {
             SettingsPage(title: "AI") {
-                if ai.hasKey {
-                    SettingRow("Groq key", "Kept in your Mac’s keychain") { Button("Remove") { do { try ai.disconnect() } catch { problem = error.localizedDescription } }.buttonStyle(BoxButton()) }
-                    SettingRow("Model") {
-                        Picker("Model", selection: store.setting(\.aiModel)) { ForEach(ai.models.contains(store.settings.aiModel) ? ai.models : [store.settings.aiModel] + ai.models, id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(maxWidth: 260)
-                    }
-                } else {
-                    SettingRow("Groq key", "Kept in your Mac’s keychain. AI is off until you add one.") { SecureField("Groq key", text: $key, prompt: Text(verbatim: "gsk_…").foregroundStyle(Palette.soft)).focused($focused).modifier(FieldBox(focused: focused, height: 34, radius: 7)).frame(width: 220).onSubmit { connect(ai) } }
-                    SettingRow("", line: false) {
-                        HStack(spacing: 14) {
-                            if testing { ProgressView().controlSize(.small) }
-                            Link("Get a key", destination: URL(string: "https://console.groq.com/keys")!)
-                            Button("Test and save") { connect(ai) }.buttonStyle(BoxButton(kind: .main)).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || testing)
-                        }
+                RowGroup {
+                    if ai.hasKey {
+                        GroupRow("Groq key", "Kept only on this Mac") { Button("Remove") { do { try ai.disconnect() } catch { problem = error.localizedDescription } }.buttonStyle(PanelButton()) }
+                        GroupRow("Model") { PopUp(title: "Model", selection: store.setting(\.aiModel), options: (ai.models.contains(store.settings.aiModel) ? ai.models : [store.settings.aiModel] + ai.models).map { ($0, $0) }) }
+                    } else {
+                        GroupRow("Groq key", "Kept only on this Mac. AI is off until you add one.") { SecureField("Groq key", text: $key, prompt: Text("")).textFieldStyle(.plain).placeholder("gsk_…", when: key.isEmpty).focused($focused).softField(220).onSubmit { connect(ai) } }
                     }
                 }
-                if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger).padding(.bottom, 8) }
-                Text("When you add a task, AI may").font(Heading.day).padding(.top, 18).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
-                Group {
-                    SettingToggle("Find the day or time", "Only when Daykeep didn’t find one in what you typed", isOn: store.setting(\.aiTimes))
-                    SettingToggle("Choose a label", "One of yours, if it clearly fits", isOn: store.setting(\.aiLabels))
-                    SettingToggle("Improve the wording", "Changes your text: corrects spelling and makes it clearer. ⌘Z brings your words back.", isOn: store.setting(\.aiWording))
+                if let problem { GroupNote(problem, danger: true) }
+                if !ai.hasKey {
+                    HStack(spacing: 8) {
+                        Button("Get a key") { NSWorkspace.shared.open(URL(string: "https://console.groq.com/keys")!) }.buttonStyle(PanelButton())
+                        Button("Test and save") { connect(ai) }.buttonStyle(PanelButton(kind: .main)).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || testing)
+                        if testing { ProgressView().controlSize(.small) }
+                    }
+                }
+                Text("When you add a task, AI may").fontWeight(.semibold).padding(.top, 6).padding(.bottom, -4).accessibilityAddTraits(.isHeader)
+                RowGroup {
+                    GroupSwitch("Find the day or time", "Only when Daykeep didn’t find one in what you typed", isOn: store.setting(\.aiTimes))
+                    GroupSwitch("Choose a label", "Work and personal stay apart. Makes a Work label if you have none.", isOn: store.setting(\.aiLabels))
+                    GroupSwitch("Improve the wording", "Changes your text: corrects spelling and makes it clearer. ⌘Z brings your words back.", isOn: store.setting(\.aiWording))
                 }.disabled(!ai.isOn)
-                Text("When AI is on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. Nothing else is sent.").note().fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+                GroupNote("When AI is on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. When you use Ask AI, your open tasks are sent too. Nothing else is.")
             }.task { await ai.loadModels() }
         }
     }
@@ -58,37 +59,45 @@ struct BrainDumpView: View {
     @FocusState private var focused: Bool
     struct Draft: Identifiable { let id = UUID(); var input: ParsedInput, keep = true }
 
+    init(found: [Draft] = [], close: @escaping () -> Void) { self.close = close; _found = State(initialValue: found) }
+
     var body: some View {
         let busy = store.ai?.busy != nil, kept = found.filter(\.keep).count
         VStack(alignment: .leading, spacing: 12) {
-            Text(found.isEmpty ? "Brain dump" : "\(found.count) task\(found.count == 1 ? "" : "s") found").font(Heading.window)
+            Text(found.isEmpty ? "Brain dump" : "\(found.count) task\(found.count == 1 ? "" : "s") found").font(Heading.window).accessibilityAddTraits(.isHeader)
             Text(found.isEmpty ? "Write it messy. You’ll check the tasks before anything is added." : "Click a task to change it. Untick what you don’t want.").foregroundStyle(Palette.soft)
             if found.isEmpty {
-                TextEditor(text: $text).font(.system(size: 15)).scrollContentBackground(.hidden).focused($focused).padding(10).frame(height: 220).background(Palette.background, in: .rect(cornerRadius: 10))
-                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? Palette.accent : Palette.outline) }
+                TextEditor(text: $text).font(.system(size: 15)).scrollContentBackground(.hidden).focused($focused).padding(.vertical, 12).padding(.horizontal, 9).frame(height: 220).background(Palette.group, in: .rect(cornerRadius: 9))
+                    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.hairline, lineWidth: 0.5) }.accessibilityLabel("Notes")
                 if let problem { Text(problem).foregroundStyle(Palette.danger).fixedSize(horizontal: false, vertical: true) }
             } else {
                 ScrollView { VStack(alignment: .leading, spacing: 0) { ForEach($found) { row($0) } }.padding(2) }.frame(maxHeight: 340).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 10) {
-                if !found.isEmpty { Button("Back to notes") { found = [] }.buttonStyle(BoxButton()) }
-                if busy { ProgressView().controlSize(.small); Text("Reading…").note() }
+            HStack(spacing: 8) {
+                if !found.isEmpty { Button("Back to notes") { found = [] }.buttonStyle(PanelButton()) }
+                if busy { ProgressView().controlSize(.small); Text("Reading…").foregroundStyle(Palette.soft) }
                 Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(BoxButton())
-                if found.isEmpty { Button("Turn into tasks", action: find).keyboardShortcut(.return).buttonStyle(BoxButton(kind: .main)).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
-                else { Button("Add \(kept) task\(kept == 1 ? "" : "s")") { store.addAll(found.filter(\.keep).map(\.input)); close() }.keyboardShortcut(.defaultAction).buttonStyle(BoxButton(kind: .main)).disabled(kept == 0) }
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(PanelButton())
+                if found.isEmpty { Button("Turn into tasks", action: find).keyboardShortcut(.return).buttonStyle(PanelButton(kind: .main)).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+                else { Button("Add \(kept) task\(kept == 1 ? "" : "s")") { store.addAll(found.filter(\.keep).map(\.input)); close() }.keyboardShortcut(.defaultAction).buttonStyle(PanelButton(kind: .main)).disabled(kept == 0) }
             }.padding(.top, 4)
-        }.padding(26).frame(width: 600).background(Palette.background).daykeepText().onAppear { focused = true }
+        }.windowSurface(width: 600, padding: 26).onAppear { focused = true }
     }
 
     private func row(_ d: Binding<Draft>) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button { d.wrappedValue.keep.toggle() } label: { CheckMark(on: d.wrappedValue.keep) }.buttonStyle(.plain).padding(.top, 1).accessibilityLabel("Add \(d.wrappedValue.input.text)").accessibilityValue(d.wrappedValue.keep ? "Yes" : "No")
+        let p = d.wrappedValue.input, priority = p.priority ?? store.settings.priorityEngine.priority(for: p.text)
+        return HStack(alignment: .top, spacing: 12) {
+            Button { d.wrappedValue.keep.toggle() } label: { CheckMark(on: d.wrappedValue.keep) }.buttonStyle(.plain).padding(.top, 1).accessibilityLabel("Add \(p.text)").accessibilityValue(d.wrappedValue.keep ? "Yes" : "No")
             VStack(alignment: .leading, spacing: 1) {
-                TextField("Task", text: d.input.text).textFieldStyle(.plain).font(.system(size: 16))
-                HintLine(input: d.wrappedValue.input, guesses: false)
-            }
-        }.padding(.vertical, 8).opacity(d.wrappedValue.keep ? 1 : 0.6)
+                TextField("Task", text: d.input.text, axis: .vertical).textFieldStyle(.plain).font(.system(size: 16))
+                FlowLayout(spacing: 12) {
+                    let day = DayFormat.relative(p.due ?? store.today, today: store.today)
+                    if let t = p.time { Detail(text: "\(day), \(t.clock)", icon: "bell") } else { Text(day) }
+                    ForEach(p.labels, id: \.self) { n in if let l = store.labels.first(where: { $0.name == n }) { LabelTag(label: l) } }
+                }.foregroundStyle(Palette.soft)
+            }.opacity(d.wrappedValue.keep ? 1 : 0.6)
+            if priority != .mid { PriorityDot(priority: priority).padding(.top, 6) }
+        }.padding(.vertical, 8)
     }
 
     private func find() {
@@ -98,5 +107,60 @@ struct BrainDumpView: View {
             guard let tasks = await store.ai?.run("Reading…", { [text] in try await $0.tasks(from: text, labels: labels) }) else { problem = store.notice?.text ?? "That didn’t work. Your notes are still here."; return }
             found = tasks.map { Draft(input: $0) }; if tasks.isEmpty { problem = "No tasks in there." }
         }
+    }
+}
+
+/// Say what you want in plain words. AI plans the changes, and nothing happens until you agree.
+struct AskView: View {
+    let close: () -> Void
+    @Environment(DaykeepStore.self) private var store
+    @State private var text: String
+    @State private var plan: AIPlan?
+    @State private var left: Set<UUID> = []
+    @State private var problem: String?
+    @FocusState private var focused: Bool
+
+    init(request: String, plan: AIPlan? = nil, close: @escaping () -> Void) { self.close = close; _text = State(initialValue: request); _plan = State(initialValue: plan) }
+
+    var body: some View {
+        let busy = store.ai?.busy != nil, chosen = plan?.steps.filter { !left.contains($0.id) } ?? []
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Ask AI").font(Heading.window).accessibilityAddTraits(.isHeader)
+            TextField("What should change?", text: $text, prompt: Text(""), axis: .vertical).textFieldStyle(.plain).font(.system(size: 15)).lineLimit(1...5).placeholder("Move my work tasks to Monday and remind me about the demo at 10", when: text.isEmpty).focused($focused)
+                .padding(.horizontal, 12).padding(.vertical, 11).background(Palette.group, in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.hairline, lineWidth: 0.5) }
+                .onKeyPress(.return) { think(); return .handled }
+            if let problem { Text(problem).foregroundStyle(Palette.danger).fixedSize(horizontal: false, vertical: true) }
+            if let plan, !busy {
+                Text(plan.reply).fixedSize(horizontal: false, vertical: true)
+                if !plan.steps.isEmpty {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(plan.steps) { s in
+                                let on = !left.contains(s.id), words = store.describe(s)
+                                Button { if on { left.insert(s.id) } else { left.remove(s.id) } } label: {
+                                    HStack(alignment: .top, spacing: 12) { CheckMark(on: on); Text(words).font(.system(size: 15)).multilineTextAlignment(.leading).opacity(on ? 1 : 0.6) }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 7).contentShape(.rect)
+                                }.buttonStyle(Still()).accessibilityLabel(words).accessibilityValue(on ? "Yes" : "No")
+                            }
+                        }
+                    }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: 320).fixedSize(horizontal: false, vertical: true)
+                }
+            } else if !busy { Text("Your open tasks are sent to Groq with this. Nothing changes until you agree.").font(.system(size: 13)).foregroundStyle(Palette.soft) }
+            HStack(spacing: 8) {
+                if busy { ProgressView().controlSize(.small); Text("Thinking…").foregroundStyle(Palette.soft) }
+                Spacer()
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(PanelButton())
+                if let plan, !plan.steps.isEmpty, !busy {
+                    Button("Ask again", action: think).buttonStyle(PanelButton())
+                    Button("Make \(chosen.count) change\(chosen.count == 1 ? "" : "s")") { store.run(chosen); close() }.keyboardShortcut(.return).buttonStyle(PanelButton(kind: .main)).disabled(chosen.isEmpty)
+                } else { Button("Ask", action: think).buttonStyle(PanelButton(kind: .main)).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+            }
+        }.windowSurface(width: 560, padding: 24).onAppear { focused = true; if !text.isEmpty, plan == nil { think() } }
+    }
+
+    private func think() {
+        let request = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !request.isEmpty, store.ai?.busy == nil else { return }
+        problem = nil; left = []
+        Task { if let p = await store.plan(request) { plan = p } else { plan = nil; problem = store.notice?.text ?? "That didn’t work. Try again." } }
     }
 }
