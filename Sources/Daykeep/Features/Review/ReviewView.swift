@@ -27,10 +27,10 @@ struct ReviewView: View {
                     if !r.isEmpty { cards(r) }
                     // Its tasks were deleted since, so what was written down then is all there is.
                     else if let old = saved.first { KeepCard(fill: .white) { Text(old.card.body).textSelection(.enabled) }.frame(maxWidth: 440) }
-                    else { EmptyPage(title: "Nothing to review", text: r.start == thisWeek ? "Finish a few tasks and they show up here." : "No tasks were finished or left over that week.") }
+                    else { EmptyPage(title: older.isEmpty ? "No review yet" : "Nothing to review", text: older.isEmpty ? "Finish a few tasks this week and they show up here." : "No tasks were finished or left over that week.") }
                     if let insights {
                         VStack(alignment: .leading, spacing: 14) { Text("Insights, last \(Insights.weeks) weeks").font(Heading.card).accessibilityAddTraits(.isHeader); InsightCards(insights: insights) }
-                    } else if loaded { Text("Insights appear here after about four weeks and \(Insights.leastTasks) finished tasks.").note() }
+                    } else if loaded, !(older.isEmpty && r.isEmpty) { Text("Insights appear here after about four weeks and \(Insights.leastTasks) finished tasks.").note() }
                     let list = older.filter { $0.week.start != r.start }
                     if !list.isEmpty { weeks(list) }
                 }
@@ -39,7 +39,10 @@ struct ReviewView: View {
         .task(id: Key(start: shown, revision: store.revision)) {
             let r = await store.review(of: shown)
             // Nothing last week, for example on the first day: this week is more useful.
-            if start == nil, r.isEmpty, !(await store.review(of: thisWeek)).isEmpty { start = thisWeek; return }
+            if start == nil, r.isEmpty {
+                let saved = await store.reviewedWeeks(), now = await store.review(of: thisWeek)
+                if saved.isEmpty || !now.isEmpty { start = thisWeek; return }
+            }
             var list: [(WeekReview, [CardWithTasks])] = []
             for w in await store.reviewedWeeks().prefix(26) { list.append((await store.review(of: w.start), w.cards)) }
             if !Task.isCancelled { review = r; older = list; copied = false }
@@ -55,7 +58,7 @@ struct ReviewView: View {
             if let r = review, !r.isEmpty {
                 Button(copied ? "Copied" : "Copy") { copy(r) }.buttonStyle(BoxButton())
                 let saved = older.first { $0.week.start == r.start }?.cards.map(\.id) ?? []
-                MoreMenu(size: 36) { Button("Copy as Text") { copy(r) }; if !saved.isEmpty { Divider(); Button("Delete This Summary", role: .destructive) { store.deleteSummaries(saved) } } }
+                MoreMenu(size: 36) { Button("Copy as text") { copy(r) }; if !saved.isEmpty { Divider(); Button("Delete this summary", role: .destructive) { store.deleteSummaries(saved) } } }
             }
             RoundButton(title: "Previous week", icon: "chevron.left") { start = shown.adding(days: -7) }.keyboardShortcut(AppAction.previousWeek.shortcut(store.settings))
             RoundButton(title: "Next week", icon: "chevron.right") { start = shown.adding(days: 7) }.keyboardShortcut(AppAction.nextWeek.shortcut(store.settings)).disabled(shown >= thisWeek).opacity(shown >= thisWeek ? 0.4 : 1)

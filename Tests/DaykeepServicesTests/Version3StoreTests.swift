@@ -34,6 +34,7 @@ import Testing
     @Test func everyTwoWeeksCountsFromTheChange() async throws {
         await add("report every day"); await nextDay(5); var r = store.rules[0]; r.frequency = .everyWeeks(2, [store.today.weekday]); store.saveRule(r); await store.settled()
         #expect(store.rules[0].start == store.today)
+        r.time = TimeOfDay(9); store.saveRule(r); await store.settled(); #expect(store.rules[0].start == store.today && store.rules[0].time == TimeOfDay(9)) // a second change keeps the new first day
     }
 
     // MARK: Notifications

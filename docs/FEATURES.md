@@ -1,6 +1,6 @@
 # Daykeep: complete guide
 
-This describes version 3.0.0.
+This describes version 3.1.0.
 
 **Contents:** [What it is](#what-it-is) · [Install](#install) · [The window](#the-window) · [Adding tasks](#adding-tasks) · [Priorities](#priorities) · [Cards](#cards) · [Left over](#left-over) · [Labels](#labels) · [Reminders and repeats](#reminders-and-repeating-tasks) · [Week](#week) · [Focus, Standup, Review](#focus-standup-and-review) · [Commands, templates, timer](#commands-templates-and-timer) · [Search, Archive, Trash](#search-archive-and-trash) · [Menu bar and quick add](#menu-bar-and-quick-add) · [AI](#ai-optional) · [Settings](#settings) · [Data and backups](#data-backups-and-privacy) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Limits](#known-limits) · [How it's built](#how-its-built)
 
@@ -8,7 +8,7 @@ This describes version 3.0.0.
 
 Daykeep is a daily task board for the Mac. Each day has a card. You type tasks in plain words, and Daykeep works out the day, time, priority and label.
 
-- **Calm by default.** Today is yellow, other cards are white, and a small dot marks what is urgent. You can colour any card.
+- **Calm by default.** Today is yellow, other cards are white, and a small dot marks what is urgent. You can colour any card. In dark, most colours show as a border and title.
 - **Nothing piles up on today.** Unfinished tasks stay on their own day and are gathered in Left over.
 - **It's private.** Everything is stored on your Mac. The app uses the network only if you turn on AI.
 - **It's small.** A native Swift app, a download of a few MB, with no third-party code.
@@ -30,10 +30,10 @@ Needs macOS 14 or later on an Apple Silicon Mac.
 |---|---|
 | Sidebar | Board, Week, Scheduled, Review, your labels, Archive, Trash |
 | Bottom of the sidebar | Theme, Help, Settings |
-| Above the Board | The add field, Search, Focus, Brain dump (when AI is on), Standup, New card |
-| Mac menu bar | Every command, including Settings (⌘,) and Help |
+| Above the Board | The add field, Search, Focus, Ask AI and Brain dump (when AI is on), Standup, New card |
+| Mac menu bar | Every command, including Settings (⌘,) and Help; the Daykeep icon opens today's tasks |
 
-The **Board** shows, in this order: today, pinned cards, Left over, Standup, upcoming days, notes, and recently finished days. In a narrow window the sidebar shrinks to icons and the less used buttons move behind **More**. ⌃⌘S hides the sidebar.
+The **Board** shows, in this order: today, pinned cards, Left over, Standup, upcoming days, notes, and recently finished days. In a narrow window the sidebar shrinks to icons and the less used buttons move behind **More**. The button at the top of the sidebar, or ⌃⌘S, hides it.
 
 ## Adding tasks
 
@@ -105,6 +105,7 @@ Click a card to open it over the board. Changes save by themselves. Esc, **Close
 
 - Today lists high priority first. Finished tasks fold away under "2 done"; click it to see them.
 - Point at a card for **Colour**, or right-click it for pin, labels, archive and delete.
+- With the keyboard: Tab to a card, ↑ and ↓ between its tasks, Space to tick, Delete to remove, Return to open. Turn on **Keyboard navigation** in System Settings → Keyboard first.
 - Drag cards to rearrange them. Drop a task on a card, a day or a label to move it.
 - ⇧⌘N makes a card without a date, for notes and lists.
 - An issue number at the end of a task, such as `#1771`, is shown under it. Set the address in Settings → General to make it a link.
@@ -124,12 +125,12 @@ If tasks haven't been touched for a week, the card says so. **Go through them** 
 
 ## Labels
 
-Create one by typing `@name`, with **New Label…** in the sidebar, or in Settings → Labels. Click a label in the sidebar to see everything that has it.
+Create one by typing `@name`, with **New label** in the sidebar, or in Settings → Labels. Click a label in the sidebar to see everything that has it.
 
 | Option | What it does |
 |---|---|
 | Colour | The label's colour everywhere |
-| Own card | The label gets a separate card per day, so work and home stay apart |
+| Its own card each day | The label gets a separate card per day, so work and home stay apart |
 | Words | Tasks containing one of these words go to that card by themselves |
 | Counts as work | Whether its tasks appear in your standup |
 
@@ -142,7 +143,7 @@ Reminders are handed to macOS in advance, so they ring even when Daykeep is clos
 - Each has four buttons: **Done**, **In 10 minutes**, **In 1 hour** and **Tomorrow morning** (the time of your morning summary).
 - **Ring again** (off by default) repeats one you ignore after 10, 20 and 30 minutes. Clicking it or changing the task stops it.
 - Choose the Mac's sound, one of four others, or none.
-- The **Scheduled** page lists reminders on the left and repeating tasks on the right, whatever comes next first. Point at one to snooze it (10 minutes, 1 hour, this evening, tomorrow or any time) or edit it.
+- The **Scheduled** page lists reminders on the left and repeating tasks on the right, whatever comes next first. Point at one to snooze it (10 minutes, 1 hour, this evening, tomorrow or any time) or edit it. Edits save as you make them.
 - If your Mac was off, Daykeep lists what you missed the next time it opens.
 - Moving a task to another day moves its reminder too.
 
@@ -165,7 +166,7 @@ A task can repeat every day, every weekday, on chosen days, every few days or we
 
 Seven equal days, always opening on the current week, with Left over as the eighth card.
 
-- The top shows how many tasks are done, how many of each priority, and highlights.
+- The top shows how many tasks are done, how many of each priority, and highlights: up to three high priority tasks you finished.
 - Drag tasks between days, or press **+ Add** in a day.
 - Repeating tasks that are coming up are shown on their days.
 - Past days show what you finished. What you didn't is under Left over, with **Do today**.
@@ -174,7 +175,7 @@ Seven equal days, always opening on the current week, with Left over as the eigh
 ## Focus, Standup and Review
 
 - **Focus (⇧⌘F)** suggests three tasks to do now and says why. It weighs priority first, then how long a task has waited and whether a reminder is due within 2 hours. Blocked tasks are left out.
-- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. It follows your tasks until you edit it: click the text, and it saves by itself. Your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. New labels such as home, others or misc don't count as work. **Leave Out of Standup** in a task's menu keeps out one task, or a repeat for good. The Standup button above the Board hides the card.
+- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. It follows your tasks until you edit it: click the text, and it saves by itself. Your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. New labels such as home, others or misc don't count as work. **Leave out of Standup** in a task's menu keeps out one task, or a repeat for good. The Standup button above the Board hides the card.
 - **Review** shows a week: tasks done, left over, highlights and the busiest priority, counted from your tasks each time. Copy it as text, or open an older week from the list below.
 - **Weekly review** goes through what's left over: **T** today, **N** next week, **D** drop, **S** skip. Then it shows your week and opens the next one to plan. Stop anywhere; what you decided is done. It can be offered on a day and time you choose.
 - **Insights** in Review cover the last 12 weeks: which labels finish late, the average wait, your best days, and time by label. They need about four weeks and 20 finished tasks.
@@ -182,8 +183,8 @@ Seven equal days, always opening on the current week, with Left over as the eigh
 ## Commands, templates and timer
 
 - **Command palette (⌘K):** type a page, label, card, task or command. It also changes many tasks at once: `move left over to tomorrow`, `move all @work to friday`, `move today to monday`, `finish today`, `archive done`. It says how many tasks first, and one ⌘Z undoes it all. Repeating tasks stay on their day.
-- **Templates:** saved lists. Make one in Settings → Templates, or right-click a card and choose **Save as Template**. Type / in any add field to use it. Lines take the usual shortcuts, and a line that starts with a space is a step.
-- **Timer (⇧⌘T):** start it from Focus or a task's menu. One runs at a time, and the menu bar shows how long. Ticking the task or quitting stops it. After your Mac sleeps, Daykeep asks whether to count that time. **Edit Time** in the task's menu corrects it. Standup and Review round to a quarter of an hour, and you can turn that off.
+- **Templates:** saved lists. Make one in Settings → Templates, or right-click a card and choose **Save as template**. Type / in any add field to use it. Lines take the usual shortcuts, and a line that starts with a space is a step.
+- **Timer (⇧⌘T):** start it from Focus or a task's menu. One runs at a time, and the menu bar shows how long. Ticking the task or quitting stops it. After your Mac sleeps, Daykeep asks whether to count that time. **Edit time** in the task's menu corrects it. Standup and Review round to a quarter of an hour, and you can turn that off.
 
 ## Search, Archive and Trash
 
@@ -193,7 +194,9 @@ Seven equal days, always opening on the current week, with Left over as the eigh
 
 ## Menu bar and quick add
 
-- The menu bar item shows how many tasks are open today. Click it for how many are left over, the next three reminders and quick add. The Dock icon shows the same number.
+- The menu bar icon shows how many tasks are open today, and so does the Dock icon.
+- **Click it** for today's tasks: tick them, add one with the usual typing shortcuts, or click a name to open its card. Esc closes the panel.
+- **Right-click it** for the menu: how many are left over, the next three reminders, the timer, quick add and Quit.
 - **⌥⇧Space** opens a small add field over any app. Press Return to save or Esc to close. All the typing shortcuts work there. You can change the keys or turn it off.
 - Closing the window leaves Daykeep in the menu bar. ⌘Q quits it.
 
@@ -204,15 +207,16 @@ AI is off until you add your own [Groq](https://console.groq.com/keys) key in Se
 | Feature | What it does |
 |---|---|
 | Find the day or time | When you add a task and the parser found none |
-| Choose a label | When you add a task without one |
+| Choose a label | When you add a task without one. Work never goes under a personal label. If you have labels but none for work, it makes a **Work** label, once |
+| Ask AI (⇧⌘A) | Say what you want in plain words, such as `move my work tasks to monday`. It lists the changes, you untick what you don't want, and nothing happens until you agree |
 | Improve the wording (off at first) | Corrects spelling and makes a new task clearer. Numbers, links, issues and @names always stay |
 | Brain dump | Turns messy notes into tasks. You choose which to add |
 | Break into steps | Adds 2 to 7 steps under a task |
 | Make it natural | Rewrites your standup the way you'd say it |
 
-The first three are switches in Settings → AI. Each time, Daykeep tells you what changed, and ⌘Z takes it back.
+Finding the day, choosing a label and improving the wording are switches in Settings → AI. Each time, Daykeep tells you what changed, and ⌘Z takes it back.
 
-**What is sent to Groq:** the text being worked on, your label names with their words, and today's date. Your key is kept in the macOS keychain, never in backups or exports. If Groq is slow, busy or gives a bad answer, nothing changes.
+**What is sent to Groq:** the text being worked on, your label names with their words, and today's date. Ask AI also sends your open tasks. Your key is kept in a file only your Mac account can read, never in backups or exports. If Groq is slow, busy or gives a bad answer, nothing changes.
 
 ## Settings
 
@@ -236,7 +240,7 @@ Open with ⌘, or from the bottom of the sidebar.
 |---|---|
 | Your data | `~/Library/Application Support/Daykeep/daykeep.sqlite` |
 | Backups | `~/Documents/Daykeep Backups` |
-| Groq key | macOS keychain |
+| Groq key | `~/Library/Application Support/Daykeep/groq-key`, readable only by you |
 
 - There is a backup for each of the last 7 days and the last 8 weeks, updated each day and when you quit.
 - **Restore a backup** in Settings → Data puts everything back as it was. ⌘Z undoes it, and what you had is saved in the Backups folder first.
@@ -257,6 +261,7 @@ Open with ⌘, or from the bottom of the sidebar.
 | ⌘F | Search |
 | ⇧⌘F | Focus |
 | ⇧⌘T | Start or stop the timer |
+| ⇧⌘A | Ask AI, when AI is on |
 | ⇧⌘D | Brain dump, when AI is on |
 | ⇧⌘C | Copy the standup |
 | ⌘1 to ⌘5 | Board, Week, Scheduled, Review, Archive |
@@ -276,6 +281,7 @@ All but ⌘Z, ⌘,, ⌘? and ⌘Q can be changed in Settings → Shortcuts.
 | macOS won't open the app | System Settings → Privacy & Security → Open Anyway |
 | Reminders make no sound or banner | Check that a Focus such as Do Not Disturb isn't on |
 | A task disappeared | It may be on another day's card or in Left over. Search for it, or press ⌘Z |
+| AI is off after updating to 3.1 | Paste your Groq key once more in Settings → AI. It has a new place, so macOS no longer asks for a password |
 | Quick add doesn't open | Another app may use the same keys. Change them in Settings → Shortcuts |
 
 ## Known limits
@@ -317,3 +323,4 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](../CHANGELOG.m
 | 2.3 | New week page, dark theme and Help |
 | 2.4 | New design for every screen |
 | 3.0 | Command palette, templates, timer, weekly review, more repeats, restore |
+| 3.1 | New dark theme, animations, menu bar panel, Settings and icon |

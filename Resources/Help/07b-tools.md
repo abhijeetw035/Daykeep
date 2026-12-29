@@ -8,11 +8,11 @@ It can change many tasks at once and says how many first:
 - `archive done`
 ⌘Z takes all of it back.
 ## Templates
-Save lists you use again and again in Settings → Templates, or right-click a card and choose **Save as Template**.
+Save lists you use again and again in Settings → Templates, or right-click a card and choose **Save as template**.
 Type / in any add field and pick one. Lines can use the usual shortcuts, and days count from when you use it.
 A line that starts with a space becomes a step of the task above.
 ## Timer
 Start it from **Focus**, a task's menu, or with ⇧⌘T. One runs at a time, and the menu bar shows how long.
 Ticking the task stops it. Quitting Daykeep stops it too.
-If your Mac sleeps while it runs, Daykeep asks whether to count that time. To correct a time, choose **Edit Time** in the task's menu.
+If your Mac sleeps while it runs, Daykeep asks whether to count that time. To correct a time, choose **Edit time** in the task's menu.
 Standup and Review say how long things took, to the nearest quarter of an hour. Turn that off in Settings → General.

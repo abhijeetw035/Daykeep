@@ -72,9 +72,13 @@ import Testing
         let store = try await sampleStore(); store.addLabel("home"); store.saveTemplate(Template(name: "Release day", text: "Test the build !h\n  Run it once\nWrite notes tomorrow at 10am")); store.updateSettings { $0.reviewDay = .friday }; await store.settled(); store.notice = nil
         let c = AppContainer()
         try await render("quickadd", size: CGSize(width: 620, height: 110), QuickAddView {}.environment(store))
-        try await render("new-label", size: CGSize(width: 560, height: 480), LabelEditor(label: .new, isNew: true) {}.environment(store))
+        for dark in [false, true] {
+            let end = dark ? "-dark" : ""
+            try await render("new-label" + end, dark: dark, size: CGSize(width: 440, height: 460), LabelEditor(label: TaskLabel(name: "Garden", color: .mint, countsAsWork: false, keywords: ["plants", "seeds", "lawn"]), isNew: true) {}.environment(store))
+            try await render("template" + end, dark: dark, size: CGSize(width: 520, height: 470), TemplateEditor(template: store.templates[0]) {}.environment(store))
+        }
         for (name, view) in [("general", AnyView(GeneralSettings())), ("notifications", AnyView(NotificationSettings())), ("labels", AnyView(LabelSettings())), ("templates", AnyView(TemplateSettings())), ("automation", AnyView(AutomationSettings())), ("shortcuts", AnyView(ShortcutSettings())), ("data", AnyView(DataSettings())), ("about", AnyView(AboutSettings()))] {
-            try await render("settings-\(name)", size: CGSize(width: 660, height: 600), view.environment(store).environment(c))
+            for dark in [false, true] { try await render("settings-\(name)" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 660, height: 600), view.background(Palette.settings).environment(\.rowHeight, 44).environment(\.inSettings, true).environment(store).environment(c)) }
         }
         try await render("help", size: CGSize(width: 640, height: 560), HelpPage(topic: HelpTopic.load()[1]))
     }
@@ -87,10 +91,21 @@ import Testing
         try await render("weekly", size: CGSize(width: 560, height: 320), WeeklyReview {}.environment(store))
         try await render("template", size: CGSize(width: 560, height: 470), TemplateEditor(template: store.templates[0]) {}.environment(store))
         try await render("time", size: CGSize(width: 360, height: 200), TimeEditor(task: store.board.flatMap(\.open)[0]) {}.environment(store))
-        try await render("rule-after", size: CGSize(width: 460, height: 380), RuleEditor(rule: Rule(text: "Water", frequency: .afterDone(days: 3), start: store.today), isNew: false, save: { _ in }) {}.environment(store))
-        try await render("rule-weekday", size: CGSize(width: 460, height: 380), RuleEditor(rule: Rule(text: "Report", frequency: .monthlyWeekday(-1, .friday), start: store.today), isNew: false, save: { _ in }) {}.environment(store))
+        let once = try #require(store.board.flatMap(\.open).first { $0.remindAt != nil })
+        for dark in [false, true] {
+            func rule(_ t: String, _ f: Rule.Frequency) -> some View { RuleEditor(rule: Rule(text: t, frequency: f, time: TimeOfDay(10), start: store.today), isNew: false, save: { _ in }, delete: {}) {} }
+            let all = HStack(alignment: .top, spacing: 50) { VStack(spacing: 50) { rule("Send the weekly numbers", .weekly([.friday])); ReminderEditor(task: once) {} }; VStack(spacing: 50) { rule("Water the plants on the balcony and the ones by the kitchen window", .afterDone(days: 3)); rule("Report", .monthlyWeekday(-1, .friday)) } }
+            try await render("edit" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 860, height: 700), all.environment(store))
+        }
         let insights = try #require(Insights(completed: (0..<30).map { TaskItem(cardID: UUID(), text: "t", doneAt: store.today.adding(days: -$0 * 2).at(TimeOfDay(9)!), originDay: store.today.adding(days: -$0 * 2 - $0 % 3), createdAt: Date()) }, spent: [([], 9000)], labels: [], today: store.today, calendar: .current))
         try await render("insights", size: CGSize(width: 1000, height: 380), InsightCards(insights: insights).padding(20))
+    }
+
+    @Test func narrow() async throws {
+        let store = try await sampleStore(); store.add("Standup every weekday at 10:25am @work"); store.add("A task with quite a long name that has to wrap at least once !h at 11pm @home"); await store.settled(); let gone = store.newNote(); store.setText(gone, title: "Not needed", body: ""); store.trash(gone); await store.settled(); store.notice = nil
+        for (name, page) in [("board", Page.board), ("week", .week), ("scheduled", .scheduled), ("review", .review), ("trash", .trash), ("label", .label(store.labels[0].id))] { let nav = Navigator(); nav.show(page); try await render("narrow-" + name, size: CGSize(width: 700, height: 900), nav: nav, RootView().environment(store)) }
+        let card = Navigator(); card.editing = store.board.first { $0.tasks.count > 1 }?.id; try await render("narrow-card", size: CGSize(width: 700, height: 700), nav: card, RootView().environment(store))
+        let find = Navigator(); find.find(); find.query = "name"; try await render("narrow-search", size: CGSize(width: 700, height: 700), nav: find, RootView().environment(store))
     }
 
     @Test func aiScreens() async throws {
@@ -100,7 +115,49 @@ import Testing
         try await render("settings-ai-off", size: CGSize(width: 660, height: 500), AISettings().environment(store))
         try await ai.connect("k"); await store.settled()
         try await render("settings-ai-on", size: CGSize(width: 660, height: 500), AISettings().environment(store))
-        try await render("braindump", size: CGSize(width: 600, height: 400), BrainDumpView {}.environment(store))
+        store.updateLabel(TaskLabel(name: "work", color: .fog)); await store.settled()
+        func d(_ t: String, _ p: Priority? = nil, _ time: TimeOfDay? = nil, keep: Bool = true) -> BrainDumpView.Draft { var i = ParsedInput(); i.text = t; i.priority = p; i.time = time; i.labels = ["work"]; if time != nil { i.due = store.today.adding(days: 1) }; return .init(input: i, keep: keep) }
+        let open = store.board.flatMap(\.open), plan = AIPlan(reply: "I’d move two tasks to Monday and add the demo.", steps: [AIStep(.move(open[0].id, store.today.adding(days: 3))), AIStep(.move(open[1].id, store.today.adding(days: 3))), AIStep(.add(d("Demo for the client", .high, TimeOfDay(10)).input)), AIStep(.delete(open[2].id))])
+        for dark in [false, true] { try await render("ask" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 560, height: 380), AskView(request: "Move the first two to Monday and add the demo at 10", plan: plan) {}.environment(store)) }
+        let found = [d("Call about Sunday"), d("Fix the export button", .high), d("Ask for the slides", nil, TimeOfDay(15)), d("Start running", .low, keep: false)]
+        for dark in [false, true] {
+            let end = dark ? "-dark" : ""
+            try await render("braindump" + end, dark: dark, size: CGSize(width: 600, height: 400), BrainDumpView {}.environment(store))
+            try await render("braindump-found" + end, dark: dark, size: CGSize(width: 600, height: 400), BrainDumpView(found: found) {}.environment(store))
+        }
+    }
+
+    @Test func cardColours() async throws {
+        let store = try await sampleStore(); store.addLabel("home"); await store.settled()
+        func t(_ s: String, _ p: Priority, done: Bool = false) -> TaskItem { TaskItem(cardID: UUID(), text: s, doneAt: done ? Date() : nil, priority: p, priorityIsManual: true, labelIDs: [store.labels[0].id], remindAt: Date().addingTimeInterval(9000), originDay: store.today, createdAt: Date()) }
+        let all = VStack(spacing: 12) {
+            ForEach(0..<4) { r in HStack(alignment: .top, spacing: 12) { ForEach(CardColor.choices[(r * 3)..<(r * 3 + 3)], id: \.self) { c in
+                CardView(item: CardWithTasks(Card(kind: .note, title: c.name, color: c, createdAt: Date()), [t("High", .high), t("Low", .low), t("Finished", .mid, done: true)])) {}
+            } } }
+        }.padding(20)
+        for dark in [false, true] { try await render("colours" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 1000, height: 880), all.environment(store)) }
+    }
+
+    @Test func taskMenu() async throws {
+        let store = try await sampleStore(), t = try #require(store.board.flatMap(\.open).first { $0.remindAt != nil })
+        for dark in [false, true] { try await render("task-menu" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 300, height: 620), VStack(alignment: .leading) { TaskMenu(task: t, day: store.today, edit: {}) { _ in } }.padding(20).environment(store)) }
+    }
+
+    @Test func todayPanel() async throws {
+        let store = try await sampleStore(), c = AppContainer()
+        for dark in [false, true] { try await render("today-panel" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 380, height: 460), TodayPanelView(room: 400, container: c) {}.padding(20).environment(store)) }
+    }
+
+    @Test func popovers() async throws {
+        let store = try await sampleStore(), t = try #require(store.board.flatMap(\.open).first { $0.remindAt != nil })
+        store.startTimer(t.id); await store.settled(); store.stopTimer(); await store.settled()
+        for dark in [false, true] {
+            let all = HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 16) { ForEach([TaskPopover.reminder, .issue, .step]) { TaskPopoverView(kind: $0, task: t, day: store.today) {} } }
+                VStack(spacing: 16) { TaskPopoverView(kind: .time, task: t, day: store.today) {}; ColorSwatches(selected: .mint, dots: false) { _ in }.popoverSurface(padding: 18); FocusPanel { _ in } }
+            }
+            try await render("popovers" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 760, height: 620), all.environment(store))
+        }
     }
 
     @Test func words() { #expect(WordsField.split("Prod, urgent,, prod\n p0 ") == ["prod", "urgent", "p0"]) }

@@ -13,20 +13,37 @@ import Testing
     static func check(_ p: Palette.Pair, on back: Palette.Pair, _ least: Double, _ note: String = "") {
         #expect(contrast(parts(p.light), parts(back.light)) >= least, "light \(note) \(String(back.light, radix: 16))"); #expect(contrast(parts(p.dark), parts(back.dark)) >= least, "dark \(note) \(String(back.dark, radix: 16))")
     }
-    static let backs = CardColor.allCases.map(Palette.pair) + [Palette.backgroundPair, Palette.sidebarPair, Palette.popoverPair]
+    /// Everything text sits on, apart from the two solid cards in dark.
+    static let backs = CardColor.allCases.filter { !Palette.isFilled($0) }.map(Palette.pair) + [Palette.backgroundPair, Palette.sidebarPair, Palette.popoverPair, Palette.windowPair, Palette.groupPair]
+    static let solid = CardColor.allCases.filter(Palette.isFilled)
 
     @Test func textMeetsAAEverywhere() {
-        Self.check(Palette.inkPair, on: Palette.selectedPair, 7, "selected"); Self.check(Palette.softPair, on: Palette.selectedPair, 4.5, "found word")
+        Self.check(Palette.onSelectedPair, on: Palette.selectedPair, 7, "selected"); Self.check(Palette.onMainPair, on: Palette.mainPair, 4.5, "main button")
         for b in Self.backs {
             Self.check(Palette.inkPair, on: b, 7, "ink"); Self.check(Palette.softPair, on: b, 4.5, "soft"); Self.check(Palette.dangerPair, on: b, 4.5, "danger")
-            #expect(Self.contrast(Self.parts(Palette.softPair.light), Self.over(b.light, Palette.inkPair.light, Palette.hoverLight)) >= 4.5, "hovered \(String(b.light, radix: 16))")
-            #expect(Self.contrast(Self.parts(Palette.softPair.dark), Self.over(b.dark, Palette.inkPair.dark, Palette.hoverDark)) >= 4.5, "hovered \(String(b.dark, radix: 16))")
+            #expect(Self.contrast(Self.parts(Palette.softPair.light), Self.over(b.light, 0x2A1F3D, Palette.hoverLight)) >= 4.5, "hovered \(String(b.light, radix: 16))")
+            #expect(Self.contrast(Self.parts(Palette.softPair.dark), Self.over(b.dark, 0xFFFFFF, Palette.hoverDark)) >= 4.5, "hovered \(String(b.dark, radix: 16))")
+        }
+    }
+
+    @Test func solidCardsInDark() throws {
+        #expect(Self.solid == [.mint, .dusk])
+        for c in Self.solid {
+            let back = Palette.pair(c).dark, light = Palette.pair(c).light
+            for (name, p, least) in [("ink", Palette.inkPair, 7.0), ("soft", Palette.softPair, 4.5), ("danger", Palette.dangerPair, 4.5), ("high", Palette.highPair, 3), ("mid", Palette.midPair, 3), ("low", Palette.lowPair, 3)] {
+                let ink = try #require(p.filled)
+                #expect(Self.contrast(Self.parts(ink), Self.parts(back)) >= least, "\(name) on \(c)")
+                #expect(Self.contrast(Self.parts(p.light), Self.parts(light)) >= min(least, name == "ink" ? 7 : least), "\(name) on light \(c)")
+                if name == "soft" { #expect(Self.contrast(Self.parts(ink), Self.over(back, 0x000000, 0.16)) >= 4.5, "hovered \(c)") }
+            }
         }
     }
 
     @Test func dotsAreVisible() {
         for b in Self.backs { for p in [Palette.highPair, Palette.midPair, Palette.lowPair] { Self.check(p, on: b, 3, "priority") } }
         for c in CardColor.allCases { Self.check(Palette.labelPair(c), on: Palette.sidebarPair, 3, "\(c)"); Self.check(Palette.labelPair(c), on: Palette.backgroundPair, 3, "\(c)") }
+        // Titles take these in dark.
+        for c in CardColor.choices where c != .white && !Palette.isFilled(c) { #expect(Self.contrast(Self.parts(Palette.bright(c)), Self.parts(Palette.pair(c).dark)) >= 4.5, "title \(c)") }
     }
 
     @Test func headingFontLoads() { #expect(Heading.folder.map { FileManager.default.fileExists(atPath: $0.appending(path: "BricolageGrotesque.ttf").path) } == true) }

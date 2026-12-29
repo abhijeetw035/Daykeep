@@ -46,12 +46,12 @@ struct AddField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Palette.soft)).font(.system(size: 16)).focused($focused).modifier(FieldBox(focused: focused)).onSubmit(submit)
+            TextField(prompt, text: $text, prompt: Text("")).placeholder(prompt, when: text.isEmpty).font(.system(size: 16)).focused($focused).modifier(FieldBox(focused: focused)).onSubmit(submit)
                 .onExitCommand { if text.isEmpty { focused = false } else { text = "" } }.onChange(of: focusTrigger) { focused = true }
             Group {
                 if text.hasPrefix("/") { TemplateHint(text: text) { text = "/\($0.command)"; submit() } }
                 else if !text.trimmingCharacters(in: .whitespaces).isEmpty { HintLine(input: store.parse(text)) }
-                else if focused, teaches { FlowLayout(spacing: 16, lineSpacing: 4) { ForEach(["!h !m !l priority", "at 4pm", "every friday", "tomorrow", "@\(store.labels.first?.name ?? "home") label"] + (store.templates.isEmpty ? [] : ["/ template"]), id: \.self) { Text(verbatim: $0) } }.note() }
+                else if focused, teaches { FlowLayout(spacing: 16, lineSpacing: 4) { ForEach(["!h !m !l priority", "at 4pm", "every friday", "tomorrow", store.labels.first.map { "#\($0.name) label" } ?? "@home label"] + (store.templates.isEmpty ? [] : ["/ template"]), id: \.self) { Text(verbatim: $0) } }.note() }
                 else { Color.clear.frame(height: 1) }
             }.padding(.horizontal, 18).frame(minHeight: 18, alignment: .topLeading) // always there, so the page doesn't jump
         }.frame(maxWidth: 600, alignment: .leading)
@@ -73,7 +73,7 @@ struct QuickAddRow: View {
 
     var body: some View {
         if typing {
-            TextField(title, text: $text, prompt: Text("New task, then Return").foregroundStyle(Palette.soft)).focused($focused).modifier(FieldBox(focused: focused, height: 40, radius: 10))
+            TextField(title, text: $text, prompt: Text("")).placeholder("New task, then Return", when: text.isEmpty).focused($focused).modifier(FieldBox(focused: focused, height: 40, radius: 10))
                 .onAppear { focused = true }.onSubmit { save(); focused = true }.onExitCommand { text = ""; typing = false }.onChange(of: focused) { if !focused { save(); typing = false } }
         } else { Button { typing = true } label: { Text("+ Add").foregroundStyle(Palette.soft).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel(title) }
     }

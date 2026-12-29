@@ -76,13 +76,16 @@ public protocol ParseRule: Sendable {
 public struct QuickParser: Sendable {
     /// Order matters: times come last, so "at 8" can tell it is at the end once dates are gone.
     public static let standard: [any ParseRule] = [PriorityRule(), LabelRule(), BlockerRule(), RepeatRule(), DelayRule(), DateRule(), TimeRule()]
+    /// Only days: "tomorrow", "next friday", "15 dec".
+    public static let dates: [any ParseRule] = [DateRule()]
     let rules: [any ParseRule]
     public init(rules: [any ParseRule] = standard) { self.rules = rules }
 
     public func parse(_ raw: String, now: Date, calendar: Calendar = .current, labels: [String] = []) -> ParsedInput {
         var s = ParseState(raw, now: now, calendar: calendar, labels: labels)
         for rule in rules { rule.apply(to: &s) }
-        s.found.text = s.rest.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // "Tomorrow: call Sam" leaves ": call Sam".
+        s.found.text = String(s.rest.split(whereSeparator: \.isWhitespace).joined(separator: " ").drop { ":,; ".contains($0) })
         return s.found
     }
 }

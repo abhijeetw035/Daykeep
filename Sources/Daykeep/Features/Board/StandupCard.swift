@@ -18,8 +18,11 @@ struct StandupCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 CardHead(title: "Standup") { Text(when) }
                 if draft != nil {
-                    TextEditor(text: Binding { draft ?? "" } set: { draft = $0 }).font(.system(size: 14)).scrollContentBackground(.hidden).focused($focused).padding(8).frame(height: 230)
+                    // The hidden text gives the field its height, so it grows with what you write.
+                    Text((draft ?? "") + "\n ").font(.system(size: 15)).padding(12).frame(maxWidth: .infinity, minHeight: 160, maxHeight: 420, alignment: .topLeading).hidden().accessibilityHidden(true)
+                        .overlay { TextEditor(text: Binding { draft ?? "" } set: { draft = $0 }).font(.system(size: 15)).foregroundStyle(Palette.ink).scrollContentBackground(.hidden).scrollIndicators(.never).focused($focused).padding(.vertical, 12).padding(.horizontal, 8) }
                         .background(Palette.background, in: .rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? Palette.accent : Palette.outline) }
+                        .environment(\.cardColor, .white)
                 } else { Button(action: begin) { words.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).accessibilityHint("Edits the standup") }
             }
         } footer: { footer }
@@ -80,16 +83,16 @@ struct FocusPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Your top 3").font(.system(size: 16, weight: .semibold)).padding(.bottom, 4)
+            Text("Your top 3").font(.system(size: 16, weight: .semibold)).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
             if store.focus.isEmpty { Text("Nothing open. Enjoy the quiet.").foregroundStyle(Palette.soft) }
             ForEach(store.focus) { t in
                 HStack(alignment: .top, spacing: 12) {
-                    Checkbox(task: t) { store.toggle(t.id) }.padding(.top, 1)
-                    VStack(alignment: .leading, spacing: 1) { Text(IssueNumber.split(t.text).text).font(.system(size: 16)); Text(FocusRanker.reason(t, today: store.today, now: store.clock.now, calendar: store.clock.calendar)).note() }
+                    Checkbox(task: t).padding(.top, 1)
+                    VStack(alignment: .leading, spacing: 1) { Text(IssueNumber.split(t.text).text).font(.system(size: 16)); Text(FocusRanker.reason(t, today: store.today, now: store.clock.now, calendar: store.clock.calendar)).font(.system(size: 14)).foregroundStyle(Palette.soft) }
                     Spacer(minLength: 0)
                     TimerButton(task: t.id)
                 }.padding(.vertical, 6).contentShape(.rect).onTapGesture { open(t.cardID) }
             }
-        }.padding(EdgeInsets(top: 18, leading: 20, bottom: 14, trailing: 20)).frame(width: 360, alignment: .leading).motion(store.focus).daykeepText()
+        }.frame(maxWidth: .infinity, alignment: .leading).motion(store.focus).popoverSurface(width: 330, padding: 18)
     }
 }

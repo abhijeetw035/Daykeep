@@ -13,9 +13,8 @@ import Observation
     @ObservationIgnored private let make: @Sendable (String, String) -> any AIProvider
     @ObservationIgnored private var key: String?
 
-    public init(store: DaykeepStore, secrets: any SecretStoring = Keychain(), make: @escaping @Sendable (String, String) -> any AIProvider = { GroqProvider(key: $0, model: $1) }) {
+    public init(store: DaykeepStore, secrets: any SecretStoring, make: @escaping @Sendable (String, String) -> any AIProvider = { GroqProvider(key: $0, model: $1) }) {
         self.store = store; self.secrets = secrets; self.make = make
-        // The keychain is only opened when AI has been set up.
         if !store.settings.aiModel.isEmpty { key = secrets.read(); hasKey = key != nil }
     }
 

@@ -53,7 +53,8 @@ extension DaykeepStore {
     func ensureLabel(_ raw: String) async throws -> (UUID, TaskLabel?) {
         let name = TaskLabel.clean(raw), all = try await repository.labels()
         if let l = all.first(where: { $0.name == name }) { return (l.id, nil) }
-        let l = TaskLabel(name: name, color: CardColor.choices[1 + all.count % (CardColor.choices.count - 1)], countsAsWork: !TaskLabel.looksPersonal(name), order: (all.map(\.order).max() ?? 0) + 1)
+        let colors = CardColor.choices.dropFirst(), free = colors.first { c in !all.contains { $0.color == c } }
+        let l = TaskLabel(name: name, color: free ?? colors[colors.startIndex + all.count % colors.count], countsAsWork: !TaskLabel.looksPersonal(name), order: (all.map(\.order).max() ?? 0) + 1)
         return (l.id, l)
     }
 
@@ -97,33 +98,37 @@ extension DaykeepStore {
     }
 
     public func deleteTask(_ id: UUID) {
-        act("Delete Task", notice: "Task deleted") { [self] in
-            guard let t = try await repository.task(id) else { return [] }
-            // Deleting one that comes back after it's done skips it.
-            return [.deleteTask(id)] + (try await openSteps(of: t)).map { .deleteTask($0) } + (try await stopping(id)) + (t.done ? [] : try await next(after: t))
-        }
+        act("Delete Task", notice: "Task deleted") { [self] in try await deleting(id) }
+    }
+
+    func deleting(_ id: UUID) async throws -> [Change] {
+        guard let t = try await repository.task(id) else { return [] }
+        // Deleting one that comes back after it's done skips it.
+        return [.deleteTask(id)] + (try await openSteps(of: t)).map { .deleteTask($0) } + (try await stopping(id)) + (t.done ? [] : try await next(after: t))
     }
 
     public func move(_ ids: [UUID], to day: LocalDate) {
         guard !ids.isEmpty else { return }
         justMoved = Set(ids)
         let text = "\(ids.count == 1 ? "Moved" : "\(ids.count) tasks moved") to \(DayFormat.relative(day, today: today))"
-        act("Move Task", notice: text) { [self] in
-            var targets: [UUID?: Card] = [:], changes: [Change] = []
-            let labels = try await repository.labels()
-            var all: [UUID] = []
-            for id in ids { if let t = try await repository.task(id) { for i in [id] + (try await openSteps(of: t)) where !all.contains(i) { all.append(i) } } }
-            for id in all {
-                guard var t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day != day else { continue }
-                // Between days a task keeps its lane. From a note it is sorted like a new one.
-                let lane = from.day == nil ? Router().lane(for: t.text, labelIDs: t.labelIDs, labels: labels) : from.laneLabelID
-                let target: Card
-                if let known = targets[lane] { target = known } else { var c = try await dayCard(day, lane: lane); c.archived = false; targets[lane] = c; target = c }
-                t.move(to: target.id, from: from.day, to: day, now: now, calendar: clock.calendar)
-                changes.append(.saveTask(t))
-            }
-            return targets.values.map { .saveCard($0) } + changes
+        act("Move Task", notice: text) { [self] in try await moving(ids, to: day) }
+    }
+
+    func moving(_ ids: [UUID], to day: LocalDate) async throws -> [Change] {
+        var targets: [UUID?: Card] = [:], changes: [Change] = []
+        let labels = try await repository.labels()
+        var all: [UUID] = []
+        for id in ids { if let t = try await repository.task(id) { for i in [id] + (try await openSteps(of: t)) where !all.contains(i) { all.append(i) } } }
+        for id in all {
+            guard var t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day != day else { continue }
+            // Between days a task keeps its lane. From a note it is sorted like a new one.
+            let lane = from.day == nil ? Router().lane(for: t.text, labelIDs: t.labelIDs, labels: labels) : from.laneLabelID
+            let target: Card
+            if let known = targets[lane] { target = known } else { var c = try await dayCard(day, lane: lane); c.archived = false; targets[lane] = c; target = c }
+            t.move(to: target.id, from: from.day, to: day, now: now, calendar: clock.calendar)
+            changes.append(.saveTask(t))
         }
+        return targets.values.map { .saveCard($0) } + changes
     }
 
     /// Moves a task, with its open steps, onto a card without a date. `nil` makes a new card.
@@ -144,19 +149,21 @@ extension DaykeepStore {
     /// Moves a task to another card of the same day. Its label changes with it.
     public func moveToLane(_ id: UUID, _ lane: UUID?) {
         justMoved = [id]
-        act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in
-            guard let t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day == nil || from.laneLabelID != lane else { return [] }
-            var target = try await dayCard(from.day ?? today, lane: lane)
-            target.archived = false
-            var changes: [Change] = [.saveCard(target)]
-            for i in try await [id] + openSteps(of: t) {
-                guard var s = try await repository.task(i) else { continue }
-                s.setLabels(s.labelIDs.filter { $0 != from.laneLabelID && $0 != lane } + [lane].compactMap { $0 })
-                s.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar)
-                changes.append(.saveTask(s))
-            }
-            return changes
+        act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in try await movingToLane(id, lane) }
+    }
+
+    func movingToLane(_ id: UUID, _ lane: UUID?) async throws -> [Change] {
+        guard let t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day == nil || from.laneLabelID != lane else { return [] }
+        var target = try await dayCard(from.day ?? today, lane: lane)
+        target.archived = false
+        var changes: [Change] = [.saveCard(target)]
+        for i in try await [id] + openSteps(of: t) {
+            guard var s = try await repository.task(i) else { continue }
+            s.setLabels(s.labelIDs.filter { $0 != from.laneLabelID && $0 != lane } + [lane].compactMap { $0 })
+            s.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar)
+            changes.append(.saveTask(s))
         }
+        return changes
     }
 
     // MARK: Steps

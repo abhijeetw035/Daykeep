@@ -30,6 +30,15 @@ public enum DayFormat {
     /// "Thu 24 Dec"
     public static func full(_ d: LocalDate, today: LocalDate) -> String { "\(d.weekday.short) \(day(d, today: today))" }
 
+    /// How far back something goes: "from Wed 23 Dec", "from last week", "from 3 Dec".
+    public static func since(_ d: LocalDate, today: LocalDate, firstDay: Weekday) -> String {
+        switch d.startOfWeek(firstDay: firstDay).days(until: today.startOfWeek(firstDay: firstDay)) / 7 {
+        case ...0: "from \(full(d, today: today))"
+        case 1: "from last week"
+        default: "from \(day(d, today: today))"
+        }
+    }
+
     /// "Today, 4:00 pm"
     public static func scheduled(_ date: Date, today: LocalDate, calendar: Calendar = .current) -> String {
         "\(relative(LocalDate(date, calendar: calendar), today: today)), \(TimeOfDay(date, calendar: calendar).clock)"

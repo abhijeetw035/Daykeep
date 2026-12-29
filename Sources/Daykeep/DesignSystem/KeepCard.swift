@@ -20,17 +20,16 @@ struct KeepCard<Content: View, Footer: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             content
-            if footed { HStack(spacing: 18) { footer; Spacer(minLength: 0) }.note().frame(minHeight: 44) } else { Color.clear.frame(height: 12) }
+            if footed { HStack(spacing: 18) { footer }.frame(maxWidth: .infinity, alignment: .leading).note().frame(minHeight: 44) } else { Color.clear.frame(height: 12) }
         }
         .padding(EdgeInsets(top: 18, leading: 20, bottom: 6, trailing: 20)).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.fill(fill), in: .rect(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.cardLine) }
         .overlay(alignment: .bottomTrailing) {
             if active, let recolor {
                 WordButton("Colour") { choosing = true }.frame(height: footed ? nil : 18).padding(.horizontal, 8).background(Palette.fill(fill), in: .capsule).padding(.trailing, 12).padding(.bottom, footed ? 12 : 2)
-                    .popover(isPresented: $choosing) { ColorSwatches(selected: fill, dots: false) { recolor($0); choosing = false }.padding(16) }
+                    .popover(isPresented: $choosing) { ColorSwatches(selected: fill, dots: false) { recolor($0); choosing = false }.popoverSurface(padding: 18) }
             }
         }
+        .cardSurface(fill)
         .contentShape(.rect(cornerRadius: 12)).onHover { hovering = $0 }.focused($focused)
     }
 }
@@ -54,8 +53,8 @@ struct CardHead<Trailing: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row { Text(title).font(Heading.card).lineLimit(1); if let label { LabelTag(label: label) } }
-            VStack(alignment: .leading, spacing: 2) { row { Text(title).font(Heading.card).fixedSize(horizontal: false, vertical: true) }; if let label { LabelTag(label: label) } } // narrow: the label goes under
+            row { Text(title).font(Heading.card).foregroundStyle(TitleTone()).lineLimit(1); if let label { LabelTag(label: label) } }
+            VStack(alignment: .leading, spacing: 2) { row { Text(title).font(Heading.card).foregroundStyle(TitleTone()).fixedSize(horizontal: false, vertical: true) }; if let label { LabelTag(label: label) } } // narrow: the label goes under
         }.frame(minHeight: 29).padding(.bottom, 6)
     }
 
@@ -67,18 +66,19 @@ struct CardHead<Trailing: View>: View {
 /// The 12 colours, six in a row. `dots` shows the stronger ones labels use.
 struct ColorSwatches: View {
     let selected: CardColor, dots: Bool
+    var size: CGFloat = 32, gap: CGFloat = 12
     let choose: (CardColor) -> Void
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 12), count: 6), spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: gap), count: 6), spacing: gap) {
             ForEach(CardColor.choices, id: \.self) { c in
                 let on = c == selected || (selected == .storm && c == .fog)
                 Button { choose(c) } label: {
-                    Circle().fill(dots ? Palette.labelDot(c) : Palette.fill(c)).strokeBorder(Palette.outline)
-                        .overlay { if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(dots ? Palette.background : Palette.ink) } }
-                        .frame(width: 32, height: 32).overlay { if on { Circle().stroke(Palette.ink, lineWidth: 2).padding(-3) } }
+                    Circle().fill(dots ? AnyShapeStyle(Palette.labelDot(c)) : AnyShapeStyle(Palette.swatch(c))).strokeBorder(Palette.outline)
+                        .overlay { if on { Image(systemName: "checkmark").font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(c == .white && !dots ? Palette.ink : dots ? Palette.tick : Palette.onSelected) } }
+                        .frame(width: size, height: size).overlay { if on { Circle().stroke(Palette.ink, lineWidth: 2).padding(-3) } }
                 }.buttonStyle(.plain).help(c.name).accessibilityLabel(c.name).accessibilityAddTraits(on ? .isSelected : [])
             }
-        }.frame(width: 252)
+        }.frame(width: size * 6 + gap * 5)
     }
 }

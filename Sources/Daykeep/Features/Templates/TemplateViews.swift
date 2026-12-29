@@ -34,23 +34,20 @@ struct TemplateEditor: View {
 
     var body: some View {
         let taken = store.templates.contains { $0.id != template.id && $0.command == template.command }
-        VStack(alignment: .leading, spacing: 18) {
-            Text(store.templates.contains { $0.id == template.id } ? "Edit template" : "New template").font(Heading.window)
-            FormRow(title: "Name", width: 70) {
-                TextField("Name", text: $template.name, prompt: Text(verbatim: "Release day").foregroundStyle(Palette.soft)).focused($focus, equals: .name).modifier(FieldBox(focused: focus == .name, height: 34, radius: 7))
-                if taken { Text("There’s already a template called that.").font(.system(size: 14)).foregroundStyle(Palette.danger) } else if !template.command.isEmpty { Text("Type /\(template.command) in any add field to use it.").note() }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(store.templates.contains { $0.id == template.id } ? "Edit template" : "New template").font(Heading.window).accessibilityAddTraits(.isHeader)
+            RowGroup {
+                GroupRow("Name", taken ? "There’s already a template called that" : template.command.isEmpty ? "" : "Type /\(template.command) in any add field to use it") { TextField("Name", text: $template.name, prompt: Text("")).textFieldStyle(.plain).placeholder("Release day", when: template.name.isEmpty).focused($focus, equals: .name).softField(220) }
             }
-            FormRow(title: "Tasks", width: 70) {
-                TextEditor(text: $template.text).font(.system(size: 15)).scrollContentBackground(.hidden).focused($focus, equals: .text).padding(8).frame(height: 200).background(Palette.background, in: .rect(cornerRadius: 7))
-                    .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(focus == .text ? Palette.accent : Palette.outline, lineWidth: focus == .text ? 2 : 1) }
-                Text("One task per line. Start a line with a space to make it a step. “!h”, “@work” and “tomorrow at 10am” work here too, and count from the day you use it.").note().fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
+            TextEditor(text: $template.text).font(.system(size: 15)).scrollContentBackground(.hidden).focused($focus, equals: .text).padding(.vertical, 12).padding(.horizontal, 9).frame(height: 200).background(Palette.group, in: .rect(cornerRadius: 9))
+                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.hairline, lineWidth: 0.5) }.accessibilityLabel("Tasks")
+            Text("One task per line. Start a line with a space to make it a step. “!h”, “@work” and “tomorrow at 10am” work here too, and count from the day you use it.").font(.system(size: 13)).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 2)
+            HStack(spacing: 8) {
                 Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(BoxButton())
-                Button("Save") { store.saveTemplate(template); close() }.keyboardShortcut(.return).buttonStyle(BoxButton(kind: .main)).disabled(template.command.isEmpty || template.lines.isEmpty || taken)
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(PanelButton())
+                Button("Save") { store.saveTemplate(template); close() }.keyboardShortcut(.return).buttonStyle(PanelButton(kind: .main)).disabled(template.command.isEmpty || template.lines.isEmpty || taken)
             }
-        }.padding(26).frame(width: 560).background(Palette.background).daykeepText().onAppear { focus = template.name.isEmpty ? .name : .text }
+        }.windowSurface(width: 520).onAppear { focus = template.name.isEmpty ? .name : .text }
     }
 }
 
@@ -60,15 +57,19 @@ struct TemplateSettings: View {
 
     var body: some View {
         SettingsPage(title: "Templates") {
-            Text("Lists you use again and again. Type / in any add field, or right-click a card and choose Save as Template.").foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
-            ForEach(store.templates) { t in
-                HStack(spacing: 14) {
-                    Text(t.name); Spacer()
-                    Text("/\(t.command), \(t.lines.count) task\(t.lines.count == 1 ? "" : "s")").note().lineLimit(1)
-                    MoreMenu { Button("Edit Template…") { editing = t }; Button("Delete Template", role: .destructive) { store.deleteTemplate(t.id) } }
-                }.frame(minHeight: 52).overlay(alignment: .top) { Palette.line.frame(height: 1) }
+            if !store.templates.isEmpty {
+                RowGroup {
+                    ForEach(store.templates) { t in
+                        HStack(spacing: 12) {
+                            Text(t.name); Spacer()
+                            Text("/\(t.command), \(t.lines.count) task\(t.lines.count == 1 ? "" : "s")").font(.system(size: 14)).foregroundStyle(Palette.soft).lineLimit(1)
+                            MoreMenu { Button("Edit template…") { editing = t }; Button("Delete template", role: .destructive) { store.deleteTemplate(t.id) } }
+                        }.modifier(RowLine(height: 48))
+                    }
+                }
             }
-            Button("New template…") { editing = Template(name: "") }.buttonStyle(BoxButton()).padding(.top, 8)
+            Text("Lists you use again and again. Type / in any add field, or right-click a card and choose Save as template.").font(.system(size: 13)).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 2)
+            Button("New template…") { editing = Template(name: "") }.buttonStyle(PanelButton())
         }.sheet(item: $editing) { TemplateEditor(template: $0) { editing = nil } }
     }
 }

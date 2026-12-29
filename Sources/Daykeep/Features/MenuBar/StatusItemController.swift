@@ -7,16 +7,44 @@ import Observation
 @MainActor final class StatusItemController: NSObject, NSMenuDelegate {
     private let container: AppContainer, item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
+    private let menu = NSMenu()
+    private lazy var panel = TodayPanel(container: container)
+
     init(container: AppContainer) {
         self.container = container
         super.init()
-        item.button?.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: "Daykeep")
+        item.button?.image = Self.icon
         item.button?.imagePosition = .imageLeading
-        let menu = NSMenu(); menu.delegate = self; item.menu = menu
+        menu.delegate = self
+        item.button?.target = self; item.button?.action = #selector(clicked); item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        panel.closed = { [weak self] in self?.item.button?.highlight(false) }
         follow()
     }
 
     private var minute: Task<Void, Never>?
+
+    /// The sun in its pocket. As a template, macOS colours it for light and dark menu bars. A run without the app bundle has a symbol instead.
+    private static let icon: NSImage? = {
+        let i = NSImage(named: "daykeep-menu-bar")
+        i?.size = NSSize(width: 18, height: 18); i?.isTemplate = true; i?.accessibilityDescription = "Daykeep"
+        return i ?? NSImage(systemSymbolName: "checklist", accessibilityDescription: "Daykeep")
+    }()
+
+    /// A click opens today's tasks. A right-click, or a click with Control, opens the menu.
+    @objc private func clicked() {
+        let e = NSApp.currentEvent
+        if e?.type == .rightMouseDown || e?.modifierFlags.contains(.control) == true {
+            panel.hide()
+            item.menu = menu; item.button?.performClick(nil); item.menu = nil // set only now, or it would open on every click
+            return
+        }
+        // The click that closes the panel must not open it again.
+        if panel.isOpen { return panel.hide() }
+        guard Date().timeIntervalSince(panel.closedAt) > 0.25, let button = item.button, let w = button.window, let screen = w.screen ?? NSScreen.main else { return }
+        panel.show(under: w.convertToScreen(button.convert(button.bounds, to: nil)), on: screen)
+        // macOS turns the highlight off when the click ends.
+        Task { try? await Task.sleep(for: .milliseconds(60)); if panel.isOpen { button.highlight(true) } }
+    }
 
     /// Runs again only when today's tasks or the timer change, and once a minute while the timer runs.
     private func follow() {
@@ -31,7 +59,8 @@ import Observation
                 }
             }
         } else { item.button?.title = open > 0 ? " \(open)" : "" }
-        item.button?.image = NSImage(systemSymbolName: running == nil ? "checklist" : "timer", accessibilityDescription: running == nil ? "Daykeep" : "Daykeep, timer running")
+        item.button?.image = running == nil ? Self.icon : NSImage(systemSymbolName: "timer", accessibilityDescription: "Daykeep, timer running")
+        item.button?.setAccessibilityLabel("Daykeep, \(open) to do" + (running == nil ? "" : ", timer running"))
         NSApp.dockTile.badgeLabel = open > 0 ? "\(open)" : nil
     }
 

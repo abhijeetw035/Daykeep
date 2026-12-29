@@ -84,7 +84,7 @@ struct ScheduledCard: View {
             }.note().frame(minHeight: 28)
         }
         .padding(EdgeInsets(top: 16, leading: 20, bottom: 12, trailing: 14)).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.fill(.dusk), in: .rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.cardLine) }
+        .cardSurface(.dusk, outlined: true)
         .contentShape(.rect).onHover { hovering = $0 }.keyboardFocus($focused).contextMenu { menu }
         .popover(isPresented: $editing, arrowEdge: .bottom) {
             if let rule { RuleEditor(rule: rule, isNew: false, save: { store.saveRule($0) }, delete: { store.deleteRule(rule.id) }) { editing = false } }
@@ -96,45 +96,48 @@ struct ScheduledCard: View {
 
     @ViewBuilder private func snooze(_ t: TaskItem) -> some View {
         ForEach(ReminderChoice.all(store, short: true)) { c in Button(c.label) { store.setReminder(t.id, at: c.date) } }
-        Button("Pick a Time…") { picking = true }
+        Button("Pick a time…") { picking = true }
     }
 
     @ViewBuilder private var menu: some View {
-        if let task { Button("Open Card") { open(task.cardID) }; Menu("Snooze") { snooze(task) } }
+        if let task { Button("Open card") { open(task.cardID) }; if rule == nil || (task.remindAt ?? .distantFuture) <= store.clock.now { Menu("Snooze") { snooze(task) } } }
         Button("Edit…") { editing = true }
-        if let task, rule == nil { Button("Remove Reminder") { store.setReminder(task.id, at: nil) }; Divider(); Button("Delete Task", role: .destructive) { store.deleteTask(task.id) } }
-        if let rule { Divider(); Button("Stop Repeating", role: .destructive) { store.deleteRule(rule.id) } }
+        if let task, rule == nil { Button("Remove reminder") { store.setReminder(task.id, at: nil) }; Divider(); Button("Delete task", role: .destructive) { store.deleteTask(task.id) } }
+        if let rule { Divider(); Button("Stop repeating", role: .destructive) { store.deleteRule(rule.id) } }
     }
 }
 
-/// A label on the left, a control on the right.
-struct FormRow<Control: View>: View {
-    let title: String
-    var width: CGFloat = 70
-    @ViewBuilder let control: Control
-    var body: some View { HStack(alignment: .top, spacing: 16) { Text(title).foregroundStyle(Palette.soft).frame(width: width, alignment: .trailing).padding(.top, 7).accessibilityHidden(true); VStack(alignment: .leading, spacing: 6) { control }.frame(maxWidth: .infinity, minHeight: 34, alignment: .leading) } }
-}
-
+/// Changes a reminder that rings once. Everything saves as you go.
 struct ReminderEditor: View {
     let task: TaskItem
     let close: () -> Void
     @Environment(DaykeepStore.self) private var store
     @State private var text = ""
     @State private var date = Date()
-    @FocusState private var focused: Bool
+    @State private var ready = false
 
     var body: some View {
-        VStack(spacing: 14) {
-            FormRow(title: "Task") { TextField("Task", text: $text).focused($focused).modifier(FieldBox(focused: focused, height: 34, radius: 7)) }
-            FormRow(title: "At") { DatePicker("At", selection: $date).labelsHidden().padding(.top, 5) }
-            HStack {
-                WordButton("Delete", danger: true) { store.deleteTask(task.id); close() }
-                Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(BoxButton())
-                Button("Save") { if text != task.text { store.rename(task.id, text) }; if date != task.remindAt { store.setReminder(task.id, at: date) }; close() }.keyboardShortcut(.defaultAction).buttonStyle(BoxButton(kind: .main)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+        VStack(alignment: .leading, spacing: 12) {
+            RowGroup {
+                NameRow(text: $text, commit: rename)
+                GroupRow("Repeat") { PopUp(title: "Repeat", selection: Binding { "" } set: { name in if let f = choices.first(where: { $0.title == name }) { rename(); store.repeatTask(task.id, f); close() } }, options: [("", "Never")] + choices.map { ($0.title, $0.title) }) }
+                GroupRow("Remind me") { DateField(title: "Remind me", date: $date) }
             }
-        }.padding(20).frame(width: 440).daykeepText().onAppear { text = task.text; date = task.remindAt ?? store.clock.now }
+            HStack {
+                Button("Remove reminder") { ready = false; store.setReminder(task.id, at: nil); close() }.buttonStyle(PanelButton(kind: .danger))
+                Spacer()
+                Button("Done", action: close).keyboardShortcut(.defaultAction).buttonStyle(PanelButton(kind: .main))
+            }
+        }.popoverSurface(width: 340)
+            .onAppear { text = task.text; date = task.remindAt ?? store.clock.now; ready = true }
+            // A moment after the last change, so stepping through the hours is one change.
+            .task(id: date) { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { remind() } }
+            .onDisappear { rename(); remind() }
     }
+
+    private var choices: [Rule.Frequency] { Rule.Frequency.common(for: LocalDate(date, calendar: store.clock.calendar)) }
+    private func remind() { if ready, date != task.remindAt, date != store.reminder(task.id) { store.setReminder(task.id, at: date) } }
+    private func rename() { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); if ready, !t.isEmpty, t != task.text { store.rename(task.id, t) } }
 }
 
 struct NotificationsOff: View {
@@ -144,6 +147,6 @@ struct NotificationsOff: View {
             Text("\(Text("Notifications are off for Daykeep.").fontWeight(.semibold)) Reminders are saved, but you won’t be told about them.").fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.daykeep.app")!) }.buttonStyle(BoxButton()).fixedSize()
-        }.padding(.horizontal, 20).padding(.vertical, 14).background(Palette.fill(.coral), in: .rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.cardLine) }
+        }.padding(.horizontal, 20).padding(.vertical, 14).cardSurface(.coral)
     }
 }

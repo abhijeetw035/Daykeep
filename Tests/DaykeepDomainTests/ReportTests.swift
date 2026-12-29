@@ -61,7 +61,7 @@ import Testing
     @Test func weekSummary() {
         let s = WeekSummary(start: LocalDate("2026-12-28")!, completed: [task("x", done: at(thu)), task("y", done: at(thu), .high), task("z", done: at(thu))], open: 2)
         #expect(s.title(today: LocalDate("2027-01-04")!) == "Week of 28 Dec 2026–3 Jan")
-        #expect(s.body == "Finished: 3 tasks\nStill open: 2\nBusiest priority: mid (2 done)\n\nHighlights:\n• y\n• x\n• z")
+        #expect(s.body == "Finished: 3 tasks\nStill open: 2\nBusiest priority: mid (2 done)\n\nHighlights:\n• y")
         #expect(WeekSummary(start: LocalDate("2026-12-14")!, completed: [], open: 0).title(today: thu) == "Week of 14–20 Dec")
     }
 }

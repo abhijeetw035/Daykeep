@@ -28,6 +28,9 @@ extension DaykeepStore {
         }
     }
 
+    /// When a task on the board rings.
+    public func reminder(_ id: UUID) -> Date? { board.flatMap(\.tasks).first { $0.id == id }?.remindAt }
+
     public func reminders() async -> [TaskItem] { (try? await repository.withReminders()) ?? [] }
 
     public func moveLeftoversToTomorrow() {
@@ -106,14 +109,17 @@ extension DaykeepStore {
     public func saveRule(_ rule: Rule) {
         act("Edit Repeat") { [self] in
             let all = try await repository.rules()
-            return all.contains(rule) ? [] : [.saveRule(all.first { $0.id == rule.id }.map { recounted(rule, from: $0) } ?? rule)]
+            let new = all.first { $0.id == rule.id }.map { recounted(rule, from: $0) } ?? rule
+            return all.contains(new) ? [] : [.saveRule(new)]
         }
     }
 
     /// "Every 2 weeks" counts from the day it was chosen, not from when the repeat was first made.
+    /// Its first day and the last day it made a task for are the store's to keep, not the editor's.
     private func recounted(_ rule: Rule, from old: Rule) -> Rule {
-        guard rule.frequency != old.frequency else { return rule }
         var r = rule
+        r.start = old.start; r.lastMade = old.lastMade
+        guard r.frequency != old.frequency else { return r }
         switch r.frequency { case .everyDays, .everyWeeks: r.start = RuleEngine.start(r.frequency, from: today); default: break }
         return r
     }

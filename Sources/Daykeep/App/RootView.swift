@@ -12,10 +12,10 @@ struct RootView: View {
             HStack(spacing: 0) {
                 if !nav.hidesSidebar { Sidebar(narrow: nav.compact).transition(.move(edge: .leading)) }
                 ZStack { detail.transition(.opacity) }.motion(nav.page).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, nav.hidesSidebar ? 28 : 0).background(Palette.background)
-                    .overlay(alignment: .bottomLeading) { NoticeView().padding(16) }
+                    .overlay(alignment: .bottomLeading) { if !covered { NoticeView().padding(16) } }
             }.allowsHitTesting(!covered).accessibilityHidden(covered)
-            if let id = nav.editing { CardEditor(id: id) { nav.editing = nil }.id(id).transition(.opacity) }
-            else if case .leftOver? = nav.sheet { LeftOverSheet { nav.sheet = nil }.transition(.opacity) }
+            if let id = nav.editing { CardEditor(id: id) { nav.editing = nil }.id(id).transition(.identity) }
+            else if case .leftOver? = nav.sheet { LeftOverSheet { nav.sheet = nil }.transition(.identity) }
             if nav.showsPalette { CommandPalette().transition(.opacity) }
             if covered { NoticeView().padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading) }
         }
@@ -25,6 +25,7 @@ struct RootView: View {
         .sheet(item: Binding { if case .leftOver? = nav.sheet { nil } else { nav.sheet } } set: { nav.sheet = $0 }) { s in
             switch s {
             case .brainDump: BrainDumpView { nav.sheet = nil }
+            case .ask(let request): AskView(request: request) { nav.sheet = nil }
             case .label(let l): LabelEditor(label: l, isNew: store.label(l.id) == nil) { nav.sheet = nil }
             case .template(let t): TemplateEditor(template: t) { nav.sheet = nil }
             case .weekly: WeeklyReview { nav.sheet = nil }

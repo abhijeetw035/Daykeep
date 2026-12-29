@@ -8,8 +8,9 @@ extension Rule.Frequency {
     var title: String { RuleEngine.title(self) }
 }
 
+/// Changes a repeat. One that exists saves as you go; a new one waits for its button.
 struct RuleEditor: View {
-    enum Kind: String, CaseIterable, Identifiable { case daily = "Every day", weekdays = "Every weekday", weekly = "Every week", monthly = "Every month", everyDays = "Every few days", everyWeeks = "Every few weeks", weekday = "On a weekday each month", afterDone = "Some days after it’s done"; var id: Self { self } }
+    enum Kind: String, CaseIterable, Identifiable { case daily = "Every day", weekdays = "Every weekday", weekly = "Every week", monthly = "Every month", everyDays = "Every few days", everyWeeks = "Every few weeks", weekday = "A weekday each month", afterDone = "Some days after it’s done"; var id: Self { self } }
 
     @State var rule: Rule
     let isNew: Bool
@@ -17,50 +18,48 @@ struct RuleEditor: View {
     var delete: (() -> Void)?
     let close: () -> Void
     @Environment(DaykeepStore.self) private var store
-    @FocusState private var focused: Bool
+    @State private var text = ""
 
     var body: some View {
-        VStack(spacing: 14) {
-            if !isNew { FormRow(title: "Task") { TextField("Task", text: $rule.text).focused($focused).modifier(FieldBox(focused: focused, height: 34, radius: 7)) } }
-            FormRow(title: "Repeat") { Picker("Repeat", selection: kind) { ForEach(Kind.allCases) { Text($0.rawValue).tag($0) } }.labelsHidden().padding(.top, 5) }
-            if case .weekly(let days) = rule.frequency {
-                FormRow(title: "On") { WeekdayPicker(days: Set(days)) { new in if !new.isEmpty { rule.frequency = .weekly(new.sorted()) } }.padding(.top, 5) }
+        VStack(alignment: .leading, spacing: 12) {
+            RowGroup {
+                if !isNew { NameRow(text: $text) { rename() } }
+                GroupRow("Repeat") { PopUp(title: "Repeat", selection: kind, options: Kind.allCases.map { ($0, $0.rawValue) }) }
+                details
+                GroupSwitch("Remind me", isOn: Binding { rule.time != nil } set: { rule.time = $0 ? TimeOfDay(9) : nil })
+                if let time = rule.time { GroupRow("Time") { TimeField(title: "Time", time: Binding { time } set: { rule.time = $0 }) } }
             }
-            if case .everyDays(let n) = rule.frequency { FormRow(title: "Every") { Stepper("\(n) days", value: Binding { n } set: { rule.frequency = .everyDays($0) }, in: 2...365).padding(.top, 6) } }
-            if case .everyWeeks(let n, let days) = rule.frequency {
-                FormRow(title: "Every") { Stepper("\(n) weeks", value: Binding { n } set: { rule.frequency = .everyWeeks($0, days) }, in: 2...52).padding(.top, 6) }
-                FormRow(title: "On") { WeekdayPicker(days: Set(days)) { new in if !new.isEmpty { rule.frequency = .everyWeeks(n, new.sorted()) } }.padding(.top, 5) }
-            }
-            if case .monthlyWeekday(let n, let w) = rule.frequency {
-                FormRow(title: "On the") {
-                    HStack {
-                        Picker("Which", selection: Binding { n } set: { rule.frequency = .monthlyWeekday($0, w) }) { ForEach([1, 2, 3, 4, -1], id: \.self) { Text(RuleEngine.ordinal($0)).tag($0) } }
-                        Picker("Weekday", selection: Binding { w } set: { rule.frequency = .monthlyWeekday(n, $0) }) { ForEach([1, 2, 3, 4, 5, 6, 0].compactMap(Weekday.init(rawValue:)), id: \.self) { Text($0.long).tag($0) } }
-                    }.labelsHidden().fixedSize().padding(.top, 5)
-                }
-            }
-            if case .afterDone(let n) = rule.frequency {
-                FormRow(title: "After") { Stepper(n == 1 ? "1 day" : "\(n) days", value: Binding { n } set: { rule.frequency = .afterDone(days: $0) }, in: 1...365).padding(.top, 6); Text("The next one is made when you tick this one.").note() }
-            }
-            if case .monthly(let d) = rule.frequency {
-                FormRow(title: "On") {
-                    Stepper("Day \(d)", value: Binding { d } set: { rule.frequency = .monthly(day: $0) }, in: 1...31).padding(.top, 6)
-                    if d > 28 { Text("Shorter months use their last day.").note() }
-                }
-            }
-            FormRow(title: "At") {
-                HStack {
-                    Toggle("Remind me", isOn: Binding { rule.time != nil } set: { rule.time = $0 ? TimeOfDay(9) : nil }).toggleStyle(.checkbox)
-                    if let time = rule.time { TimePicker(title: "At", time: Binding { time } set: { rule.time = $0 }).labelsHidden() }
-                }.padding(.top, 6)
-            }
-            HStack {
-                if let delete { WordButton("Stop repeating", danger: true) { delete(); close() } }
+            HStack(spacing: 8) {
+                if let delete { Button("Stop repeating") { delete(); close() }.buttonStyle(PanelButton(kind: .danger)) }
                 Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(BoxButton())
-                Button("Save") { save(rule); close() }.keyboardShortcut(.defaultAction).buttonStyle(BoxButton(kind: .main)).disabled(rule.text.trimmingCharacters(in: .whitespaces).isEmpty)
-            }.padding(.top, 4)
-        }.padding(20).frame(width: 460).daykeepText()
+                if isNew {
+                    Button("Cancel", action: close).keyboardShortcut(.cancelAction).buttonStyle(PanelButton())
+                    Button("Repeat") { save(rule); close() }.keyboardShortcut(.defaultAction).buttonStyle(PanelButton(kind: .main))
+                } else { Button("Done") { rename(); close() }.keyboardShortcut(.defaultAction).buttonStyle(PanelButton(kind: .main)) }
+            }
+        }.popoverSurface(width: 340)
+            .onAppear { text = rule.text }.onChange(of: rule) { if !isNew { save(rule) } }.onDisappear(perform: rename)
+    }
+
+    private func rename() { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); if !isNew, !t.isEmpty, t != rule.text { rule.text = t; save(rule) } }
+
+    /// What the chosen kind of repeat needs to know.
+    @ViewBuilder private var details: some View {
+        switch rule.frequency {
+        case .daily, .weekdays: EmptyView()
+        case .weekly(let days): GroupRow("On") { WeekdayMenu(days: days) { rule.frequency = .weekly($0) } }
+        case .monthly(let d): GroupRow("On") { PopUp(title: "Day", selection: Binding { d } set: { rule.frequency = .monthly(day: $0) }, options: (1...31).map { ($0, $0 == 31 ? "The last day" : "Day \($0)") }) }
+        case .everyDays(let n): GroupRow("Every") { Stepper("\(n) days", value: Binding { n } set: { rule.frequency = .everyDays($0) }, in: 2...365).fixedSize() }
+        case .everyWeeks(let n, let days):
+            GroupRow("Every") { Stepper("\(n) weeks", value: Binding { n } set: { rule.frequency = .everyWeeks($0, days) }, in: 2...52).fixedSize() }
+            GroupRow("On") { WeekdayMenu(days: days) { rule.frequency = .everyWeeks(n, $0) } }
+        case .monthlyWeekday(let n, let w):
+            GroupRow("On the") {
+                PopUp(title: "Which", selection: Binding { n } set: { rule.frequency = .monthlyWeekday($0, w) }, options: [1, 2, 3, 4, -1].map { ($0, RuleEngine.ordinal($0)) })
+                PopUp(title: "Weekday", selection: Binding { w } set: { rule.frequency = .monthlyWeekday(n, $0) }, options: Weekday.fromMonday.map { ($0, $0.long) })
+            }
+        case .afterDone(let n): GroupRow("After", "The next one is made when you tick this one") { Stepper(n == 1 ? "1 day" : "\(n) days", value: Binding { n } set: { rule.frequency = .afterDone(days: $0) }, in: 1...365).fixedSize() }
+        }
     }
 
     private var kind: Binding<Kind> {
@@ -73,26 +72,31 @@ struct RuleEditor: View {
     }
 }
 
-/// Seven small buttons, Monday first.
-struct WeekdayPicker: View {
-    let days: Set<Weekday>
-    let change: (Set<Weekday>) -> Void
+/// A task's name as a row. It looks like plain text until it is clicked, and wraps when it is long.
+struct NameRow: View {
+    @Binding var text: String
+    let commit: () -> Void
+    @FocusState private var focused: Bool
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach([1, 2, 3, 4, 5, 6, 0].compactMap(Weekday.init(rawValue:)), id: \.self) { d in
-                Toggle(d.short, isOn: Binding { days.contains(d) } set: { change($0 ? days.union([d]) : days.subtracting([d])) }).toggleStyle(.button).controlSize(.small).fixedSize()
+        TextField("Task", text: $text, axis: .vertical).textFieldStyle(.plain).fontWeight(.semibold).focused($focused).padding(.vertical, 9).modifier(RowLine())
+            .onKeyPress(.return) { commit(); focused = false; return .handled }.onChange(of: focused) { if !focused { commit() } }
+    }
+}
+
+/// One or more weekdays, as a pop-up.
+struct WeekdayMenu: View {
+    let days: [Weekday]
+    let change: ([Weekday]) -> Void
+    var body: some View {
+        Menu {
+            ForEach(Weekday.fromMonday, id: \.self) { d in
+                Toggle(d.long, isOn: Binding { days.contains(d) } set: { on in let new = on ? days + [d] : days.filter { $0 != d }; if !new.isEmpty { change(new.sorted()) } })
             }
-        }
+        } label: {
+            let name = days.count == 1 ? days[0].long : Weekday.fromMonday.filter(days.contains).map(\.short).joined(separator: ", ")
+            Text("\(name) \(Text(Image(systemName: "chevron.up.chevron.down")).font(.system(size: 10)).foregroundStyle(Palette.soft))").lineLimit(1)
+        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("On")
     }
 }
 
-/// A clock field for a time without a date.
-struct TimePicker: View {
-    let title: String
-    @Binding var time: TimeOfDay
-    private static let day = LocalDate(year: 2026, month: 1, day: 1)!
-
-    var body: some View {
-        DatePicker(title, selection: Binding { Self.day.at(time) } set: { time = TimeOfDay($0) }, displayedComponents: .hourAndMinute)
-    }
-}
+extension Weekday { static let fromMonday: [Weekday] = [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday] }

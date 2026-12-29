@@ -11,9 +11,11 @@ To Archive, three days after their day. Change this in Settings → Automation. 
 Yes, for 30 days. Open Trash and choose Restore. At the top of Trash you can keep cards for 1, 7, 30 or 90 days, or forever.
 ## Why did it choose that priority?
 A word in the task matched your list in Settings → Automation. Add `!l` to a task to choose yourself.
+## I pasted my Groq key before. Why is it gone?
+Version 3.1 keeps the key in a private file, so your Mac no longer asks for a password after each update. Paste it once more in Settings → AI.
 ## Does it work offline?
 Yes. Only AI needs the internet, and only if you turn it on.
 ## Is there a phone app?
-No. Version 1 had a phone board on your Wi-Fi, but version 2 is only for the Mac.
+No. Version 1 had a phone board on your Wi-Fi, but Daykeep is now only for the Mac.
 ## How do I quit completely?
 Closing the window leaves the menu bar item running. Press ⌘Q to quit. Reminders still ring.

@@ -21,7 +21,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
     /// Opens quick add from any app. `nil` turns it off.
     public var quickAdd: Hotkey? = .quickAdd
 
-    /// Empty while AI is off. The key itself is in the keychain.
+    /// Empty while AI is off. The key itself is in a file of its own.
     public var aiModel = ""
     public var aiTimes = true
     public var aiLabels = true

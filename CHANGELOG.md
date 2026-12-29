@@ -2,6 +2,37 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
+## 3.1.0 - 2026-12-29
+
+A finer design in every screen. Your data and features are the same.
+
+**New**
+
+- **Dark theme:** near black. Coloured cards show their colour as a border and title; violet and green cards are solid.
+- **Menu bar panel:** click the icon to see, tick and add today's tasks. The menu is now on right-click.
+- **Animations:** ticking a task draws a line through it before it moves, a card opens from its own place, and a small sun comes up when today is done. They respect Reduce Motion.
+- The sidebar lets a little of the desktop through, and has a button to hide it.
+- Settings, popovers and small windows use soft groups of rows, like System Settings. Changes to a reminder or repeat save as you make them.
+- On the Board, the arrow keys, Space, Delete and Return work on a card's tasks.
+- **Ask AI (⇧⌘A):** say what you want in plain words. It lists the changes to your tasks, and makes them only when you agree. One ⌘Z undoes them all.
+- AI keeps work and personal tasks apart, and makes a Work label if none of yours is for work.
+- New app and menu bar icons.
+
+**Changed**
+
+- Highlights are only high priority tasks you finished.
+- The Groq key is kept in a file only your Mac account can read, not in the keychain. **Paste it once more in Settings → AI.**
+
+**Fixed**
+
+- macOS asked for the keychain password after every update, and Daykeep didn't open until it was answered.
+- Pointing at a task no longer pushes its details onto a second line.
+- Hints in empty fields were too faint.
+- Icon buttons, such as the three dots on a task, react to a click anywhere on them, not only on the drawing.
+- A new label gets a colour no other label has.
+- When AI finds the day in what you typed, those words now leave the task's text. Common misspellings, such as "tommorow", work without AI.
+- Changing a repeat twice in one go could count "every 2 weeks" from the wrong day.
+
 ## 3.0.0 - 2026-12-25
 
 **Repeats and reminders**

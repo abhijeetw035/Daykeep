@@ -9,7 +9,8 @@ A daily task board for the Mac. One card per day, in the style of paper notes.
 - Templates, a timer, and a guided weekly review
 - A card per label each day, so work and home stay apart
 - Repeating tasks, a week page, a standup card, focus and weekly review
-- Menu bar item and quick add from any app with ⌥⇧Space
+- Today's tasks in the menu bar, and quick add from any app with ⌥⇧Space
+- Light and dark themes, 12 card colours
 - ⌘Z undoes anything
 - Optional AI with your own [Groq](https://console.groq.com) key: turn notes into tasks, break a task into steps, rewrite your standup
 
@@ -47,7 +48,7 @@ What Daykeep understood appears under the field as you type.
 
 ## AI
 
-Off until you add a Groq key in Settings → AI, where you also choose the model. The text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today's date. The key stays in your keychain. After an update macOS may ask once whether Daykeep can still use the key, because the app isn't signed with a paid Apple certificate.
+Off until you add a Groq key in Settings → AI, where you also choose the model. The text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today's date. The key is kept in a file only your Mac account can read, never in backups or exports. After an update macOS may ask once whether Daykeep can still use the key, because the app isn't signed with a paid Apple certificate.
 
 ## Where things are
 

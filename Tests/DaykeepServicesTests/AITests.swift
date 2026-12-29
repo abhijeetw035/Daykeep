@@ -74,6 +74,72 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
         store.undo(); await store.settled(); _ = try await only("fix the logn bug #482")
     }
 
+    // MARK: Work and personal
+
+    @Test func workNeverGoesUnderOthers() async throws {
+        await add("x @others"); await add("make prs for some modules", #"{"kind":"work","label":"others"}"#)
+        let (t, c) = try await only("make prs for some modules"), work = try #require(store.labels.first { $0.name == "work" })
+        #expect(Set(store.labels.map(\.color)).count == 2) // never the same colour while another is free
+        #expect(work.countsAsWork && t.labelIDs == [work.id] && c.laneLabelID == work.id && store.notice?.text.contains("Work, a new label") == true)
+        await add("buy milk", #"{"kind":"personal","label":"others"}"#); let (_, m) = try await only("buy milk"); #expect(store.label(m.laneLabelID)?.name == "others")
+        await add("gym", #"{"kind":"personal","label":"work"}"#); let (_, g) = try await only("gym"); #expect(g.laneLabelID == nil) // checked the other way too
+        await add("review the plan", #"{"kind":"work","label":"others"}"#); let (_, p) = try await only("review the plan"); #expect(p.laneLabelID == work.id) // the only work label, though AI chose wrong
+        store.deleteLabel(work.id); await store.settled(); await add("fix the tests", #"{"kind":"work","label":null}"#); #expect(store.labels.map(\.name) == ["others"]) // you deleted it, so it stays away
+    }
+
+    @Test func undoTakesTheNewLabelBackToo() async throws {
+        await add("x @others"); await add("deploy", #"{"kind":"work","label":null}"#); #expect(store.labels.count == 2)
+        store.undo(); await store.settled(); let (t, c) = try await only("deploy"); #expect(store.labels.count == 1 && t.labelIDs.isEmpty && c.laneLabelID == nil)
+    }
+
+    @Test func aBadAnswerIsAskedAgainOnce() async throws {
+        await add("x @home"); fake.asked = []; fake.answers = [.success("nonsense"), .success(#"{"kind":"personal","label":"home"}"#)]
+        store.add("sofa"); await store.settled(); await store.aiTask?.value; await store.settled(); let (_, c) = try await only("sofa"); #expect(c.laneLabelID == store.labels[0].id && fake.asked.count == 2)
+        fake.asked = []; fake.answers = [.failure(.busy)]; await add("chair"); #expect(fake.asked.count == 1) // being busy isn't a bad answer
+    }
+
+    // MARK: Ask AI
+
+    @Test func aPlanIsOnlyASuggestion() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Fix login @work"); await add("Buy milk"); await add("Old idea"); fake.asked = []
+        fake.answers = [.success(#"{"reply":"I’d move two and add one.","actions":[{"action":"move","tasks":[1,2,99],"date":"2026-12-21"},{"action":"add","text":"Demo","date":"2026-12-18","time":"10:00","label":"work"},{"action":"delete","tasks":[3]},{"action":"priority","tasks":[1],"priority":"high"},{"action":"move","tasks":[1],"date":"2020-01-01"},{"action":"explode","tasks":[1]},{"action":"label","tasks":[2],"label":"invented"}]}"#)]
+        let plan = try #require(await store.plan("sort it out")); await store.settled()
+        #expect(plan.steps.count == 5 && fake.asked[0].user.contains("1. ") && fake.asked[0].user.contains("sort it out"))
+        #expect(Set(store.board.flatMap(\.tasks).map(\.text)) == ["Fix login", "Buy milk", "Old idea"] && store.board.allSatisfy { $0.card.day == today }) // nothing yet
+        let before = try await repo.everything(); store.run(plan.steps); await store.settled()
+        let (demo, _) = try await only("Demo"); #expect(demo.remindAt == today.adding(days: 1).at(TimeOfDay(10)!, calendar: cal) && store.notice?.text == "5 changes made")
+        #expect(store.board.flatMap(\.tasks).filter { $0.priority == .high }.count == 1 && store.board.flatMap(\.tasks).count == 3)
+        store.undo(); await store.settled(); let after = try await repo.everything(); #expect(Set(after.tasks.map(\.id)) == Set(before.tasks.map(\.id)) && Set(after.tasks.map(\.cardID)) == Set(before.tasks.map(\.cardID)))
+    }
+
+    @Test func aPlanCanLabelFinishAndRename() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("a"); let id = store.board[0].tasks[0].id
+        store.run([AIStep(.label(id, "work")), AIStep(.rename(id, "b")), AIStep(.finish(id))]); await store.settled()
+        let (t, c) = try await only("b"); #expect(t.done && store.label(c.laneLabelID)?.name == "work")
+        store.run([AIStep(.rename(id, "c")), AIStep(.finish(UUID()))]); await store.settled(); _ = try await only("b") // done or gone tasks are left alone
+    }
+
+    @Test func aQuestionGetsAnAnswer() async throws {
+        fake.answers = [.success(#"{"reply":"Nothing is due today.","actions":[]}"#)]; let plan = await store.plan("what's due?"); #expect(plan == AIPlan(reply: "Nothing is due today.", steps: []))
+        fake.answers = [.success("{}"), .success("{}")]; let none = await store.plan("hm"); #expect(none == nil && store.notice?.text == AIError.badAnswer.message)
+    }
+
+    @Test func theWordsStayWhenTheDayIsNotUsed() async throws {
+        store.updateSettings { $0.aiWording = true; $0.aiTimes = false }; await store.settled()
+        await add("hav a review tomoz", #"{"date":"2026-12-18","when":"tomoz","text":"Have a review tomoz"}"#); let (_, c) = try await only("Have a review tomoz"); #expect(c.day == today)
+        #expect(fake.asked.last?.system.contains("and any words about when it is") == true)
+    }
+
+    @Test func wordsForTheDayLeaveTheText() async throws {
+        await add("review with Claude the morning after next", #"{"date":"2026-12-19","when":"the morning after next"}"#); var (_, c) = try await only("review with Claude"); #expect(c.day == today.adding(days: 2)) // wording is off
+        store.undo(); await store.settled(); _ = try await only("review with Claude the morning after next")
+        await add("ship it whenever", #"{"date":"2020-01-01","when":"whenever"}"#); _ = try await only("ship it whenever") // no usable day, so nothing goes
+        await add("someday soonish", #"{"date":"2026-12-20","when":"someday soonish"}"#); _ = try await only("someday soonish") // nothing would be left
+        store.updateSettings { $0.aiWording = true }; await store.settled()
+        await add("tomoz: hav a review", #"{"date":"2026-12-18","when":"tomoz","text":"Tomorrow: Have a review"}"#); (_, c) = try await only("Have a review"); #expect(c.day == today.adding(days: 1))
+        await add("pay bil #7 day aftr tmoz", #"{"date":"2026-12-19","when":"day aftr tmoz","text":"Pay bill #7"}"#); _ = try await only("Pay bill #7")
+    }
+
     @Test(arguments: ["Fix the bug", "", "Fix #482 and then write a long report about it that nobody has asked for at any point in time"]) func aWordingThatLosesOrAddsTooMuchIsIgnored(_ answer: String) async throws {
         store.updateSettings { $0.aiWording = true }; await store.settled()
         await add("fix bug #482", "{\"text\":\"\(answer)\"}"); _ = try await only("fix bug #482")
@@ -105,11 +171,13 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     }
 }
 
-@Test func keychainRoundTrip() throws {
-    let k = Keychain(service: "com.daykeep.tests.\(UUID())")
-    defer { try? k.save(nil) }
-    #expect(k.read() == nil)
-    try k.save("one"); try k.save("two"); #expect(k.read() == "two")
+@Test func keyFileIsPrivate() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "daykeep-\(UUID())"); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let k = KeyFile(folder: folder); #expect(k.read() == nil); try k.save(nil)
+    try k.save("one"); try k.save("two"); #expect(KeyFile(folder: folder).read() == "two")
+    #expect(try FileManager.default.attributesOfItem(atPath: k.url.path)[.posixPermissions] as? Int == 0o600)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["groq-key"])
     try k.save(nil); #expect(k.read() == nil)
 }
 

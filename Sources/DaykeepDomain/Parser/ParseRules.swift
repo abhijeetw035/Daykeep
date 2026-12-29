@@ -94,13 +94,16 @@ struct DelayRule: ParseRule {
 
 /// "tomorrow", "next friday", "15 dec"
 struct DateRule: ParseRule {
+    /// With the ways it is often misspelt: "tommorow", "tomorow", "tommorrow", "tomarrow".
+    private static let tomorrow = "(?:tom+[oa]r+ow|tomorro|tmrw|tmr)"
+
     func apply(to s: inout ParseState) {
         guard s.found.due == nil else { return }
         let today = s.today
         if s.cut(#"\stonight\b"#) != nil { s.found.due = today; s.found.time = TimeOfDay(20) }
         else if s.cut(#"\stoday\b"#) != nil { s.found.due = today }
-        else if s.cut(#"\s(?:the )?day after (?:tomorrow|tmrw|tmr)\b"#) != nil { s.found.due = today.adding(days: 2) }
-        else if s.cut(#"\s(tomorrow|tmrw|tmr)\b"#) != nil { s.found.due = today.adding(days: 1) }
+        else if s.cut("\\s(?:the )?day after \(Self.tomorrow)\\b") != nil { s.found.due = today.adding(days: 2) }
+        else if s.cut("\\s\(Self.tomorrow)\\b") != nil { s.found.due = today.adding(days: 1) }
         else if s.cut(#"\snext week\b"#) != nil { s.found.due = today.adding(days: 7) }
         else if let g = s.cut("\\s(on|by|next|this)\\s+\(anyDay)(?=[\\s,])") { s.found.due = next(weekday(g[2]!)!, after: today, skipToday: g[1]!.lowercased() == "next") }
         else if let g = s.cut("\\s\(fullDay)(?=[\\s,])") { s.found.due = next(weekday(g[1]!)!, after: today, skipToday: false) }

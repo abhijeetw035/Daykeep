@@ -18,30 +18,30 @@ struct WeeklyReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack { Text("Weekly review").font(Heading.window); Spacer(); Text(seesWeek || left.isEmpty ? "Your week" : "\(left.count) left over").note() }
+            HStack { Text("Weekly review").font(Heading.window).accessibilityAddTraits(.isHeader); Spacer(); Text(seesWeek || left.isEmpty ? "Your week" : "\(left.count) left over").note() }
             if let t = left.first, !seesWeek { decide(t) } else { week }
-        }.padding(26).frame(width: 560).background(Palette.background).daykeepText().motion(left.first?.id)
+        }.windowSurface(width: 560, padding: 26).motion(left.first?.id)
             .task(id: store.revision) { review = await store.review(of: looksAtThisWeek ? thisWeek : thisWeek.adding(days: -7)) }
     }
 
     private func decide(_ t: TaskItem) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(t.text).font(Heading.card).fixedSize(horizontal: false, vertical: true)
+                Text(t.text).font(Heading.card).foregroundStyle(TitleTone()).fixedSize(horizontal: false, vertical: true)
                 Text("Planned for \(DayFormat.full(t.originDay, today: store.today)), \(DayFormat.age(days: max(0, t.originDay.days(until: store.today)))) ago").note()
-            }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(Palette.fill(store.settings.leftOverColor), in: .rect(cornerRadius: 12)).id(t.id)
+            }.padding(20).frame(maxWidth: .infinity, alignment: .leading).cardSurface(store.settings.leftOverColor).id(t.id)
             HStack(spacing: 8) {
                 choice("Today", "t") { store.move([t.id], to: store.today) }
                 choice("Next week", "n") { store.move([t.id], to: thisWeek.adding(days: 7)) }
                 choice("Drop", "d") { store.deleteTask(t.id) }
                 choice("Skip", "s") { skipped.insert(t.id) }
             }
-            HStack { Text("⌘Z takes back the last one.").note(); Spacer(); WordButton("See your week") { seesWeek = true }; Button("Stop here", action: close).keyboardShortcut(.cancelAction).buttonStyle(BoxButton()) }
+            HStack { Text("⌘Z takes back the last one.").note(); Spacer(); WordButton("See your week") { seesWeek = true }; Button("Stop here", action: close).keyboardShortcut(.cancelAction).buttonStyle(PanelButton()) }
         }
     }
 
     private func choice(_ title: String, _ key: Character, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { HStack(spacing: 8) { Text(title); Text(String(key).uppercased()).note().padding(.horizontal, 6).overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.outline) } } }.buttonStyle(BoxButton()).keyboardShortcut(KeyEquivalent(key), modifiers: []).accessibilityLabel(title)
+        Button(action: action) { HStack(spacing: 8) { Text(title); Text(String(key).uppercased()).foregroundStyle(Palette.soft) } }.buttonStyle(PanelButton()).keyboardShortcut(KeyEquivalent(key), modifiers: []).accessibilityLabel(title)
     }
 
     @ViewBuilder private var week: some View {
@@ -52,14 +52,14 @@ struct WeeklyReview: View {
                     Text(r.short + (TimeSpent.about(r.tracked).map { ", \($0) on the timer" } ?? ""))
                     PriorityCounts(counts: r.byPriority).foregroundStyle(Palette.soft)
                     if !r.highlights.isEmpty { Text("\(Text("Highlights").fontWeight(.semibold))  \(r.highlights.joined(separator: ", "))").fixedSize(horizontal: false, vertical: true) }
-                }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(Palette.fill(.mint), in: .rect(cornerRadius: 12))
+                }.padding(20).frame(maxWidth: .infinity, alignment: .leading).cardSurface(.mint)
             }
         }
         HStack {
             if seesWeek, !left.isEmpty { WordButton("Back to left over") { seesWeek = false } }
             Spacer()
-            Button("Close", action: close).keyboardShortcut(.cancelAction).buttonStyle(BoxButton())
-            Button(looksAtThisWeek ? "Plan next week" : "Plan this week") { nav.show(.week); nav.weekOffset = looksAtThisWeek ? 1 : 0; close() }.keyboardShortcut(.defaultAction).buttonStyle(BoxButton(kind: .main))
+            Button("Close", action: close).keyboardShortcut(.cancelAction).buttonStyle(PanelButton())
+            Button(looksAtThisWeek ? "Plan next week" : "Plan this week") { nav.show(.week); nav.weekOffset = looksAtThisWeek ? 1 : 0; close() }.keyboardShortcut(.defaultAction).buttonStyle(PanelButton(kind: .main))
         }
     }
 }

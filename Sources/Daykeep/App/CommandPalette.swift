@@ -20,11 +20,11 @@ struct CommandPalette: View {
     var body: some View {
         let items = items, chosen = min(selected, max(0, items.count - 1))
         ZStack(alignment: .top) {
-            Palette.veil.contentShape(.rect).onTapGesture { close() }.accessibilityHidden(true)
+            Button(action: close) { Palette.veil.contentShape(.rect) }.buttonStyle(Still()).focusable(false).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 12) {
                     Image(systemName: "command").foregroundStyle(Palette.soft).accessibilityHidden(true)
-                    TextField("Command", text: $query, prompt: Text("Go to, run, or “move left over to tomorrow”").foregroundStyle(Palette.soft)).font(.system(size: 17)).textFieldStyle(.plain).focused($focused)
+                    TextField("Command", text: $query, prompt: Text("")).placeholder("Go to, run, or “move left over to tomorrow”", when: query.isEmpty).font(.system(size: 17)).textFieldStyle(.plain).focused($focused)
                         .onSubmit(submit)
                         .onKeyPress(.downArrow) { step(1) }.onKeyPress(.upArrow) { step(-1) }
                         .onExitCommand { close() }
@@ -37,8 +37,8 @@ struct CommandPalette: View {
                             Image(systemName: item.icon).frame(width: 20)
                             Text(item.title).lineLimit(1)
                             Spacer(minLength: 12)
-                            Text(item.note).note().lineLimit(1)
-                        }.padding(.horizontal, 12).frame(minHeight: 38).background(i == chosen ? Palette.selected : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
+                            Text(item.note).font(.system(size: 14)).foregroundStyle(i == chosen ? Palette.onSelected : Palette.soft).lineLimit(1)
+                        }.foregroundStyle(i == chosen ? Palette.onSelected : Palette.ink).padding(.horizontal, 12).frame(minHeight: 38).background(i == chosen ? Palette.selected : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
                     }.buttonStyle(.plain).disabled(!item.enabled).onHover { if $0, NSEvent.mouseLocation != pointer { selected = i } }.accessibilityAddTraits(i == chosen ? .isSelected : [])
                 }
             }.padding(10).frame(maxWidth: 620).background(Palette.popover, in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.line) }
@@ -84,7 +84,8 @@ struct CommandPalette: View {
             if c.card.kind != .day, matches(c.card.title + " " + c.card.body) { out.append(Item(id: "c\(c.id)", title: title.isEmpty ? "Untitled" : title, icon: "rectangle", note: c.card.archived ? "Archive" : "Card") { nav.editing = c.id }) }
             out += (c.open + c.done).filter { matches($0.text) }.prefix(4).map { t in Item(id: "k\(t.id)", title: t.text, icon: t.done ? "checkmark.square" : "square", note: title) { nav.editing = c.id } }
         }
-        let shown = Array(out.prefix(Self.limit - 1))
-        return query.hasPrefix("/") ? shown : shown + [Item(id: "add", title: "Add “\(query.trimmingCharacters(in: .whitespaces))” as a task", icon: "plus") { store.add(query) }]
+        let asks = store.ai?.isOn == true, typed = query.trimmingCharacters(in: .whitespaces), shown = Array(out.prefix(Self.limit - (asks ? 2 : 1)))
+        let ask = asks ? [Item(id: "ask", title: "Ask AI: \(typed)", icon: "wand.and.stars") { nav.sheet = .ask(typed) }] : []
+        return query.hasPrefix("/") ? shown : shown + ask + [Item(id: "add", title: "Add “\(query.trimmingCharacters(in: .whitespaces))” as a task", icon: "plus") { store.add(query) }]
     }
 }

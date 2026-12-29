@@ -4,7 +4,7 @@ import SwiftUI
 
 private struct PageTitle<Trailing: View>: View {
     let title: String
-    var note = "", dot: Color?
+    var note = "", dot: Tone?
     @ViewBuilder let trailing: Trailing
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -91,12 +91,13 @@ struct KeepMenu: View {
 
     private static func name(_ d: Int) -> String { d == 0 ? "Never" : d % 365 == 0 ? d == 365 ? "After a year" : "After \(d / 365) years" : "After \(DayFormat.age(days: d))" }
 
-    private var picker: some View {
-        let key: WritableKeyPath<AppSettings, Int> & Sendable = archive ? \.archiveDays : \.trashDays, now = store.settings[keyPath: key]
-        let usual = archive ? [30, 90, 365, 730] : [1, 7, 30, 90]
-        return Picker(archive ? "Delete old finished days" : "Delete cards in Trash", selection: store.setting(key)) { ForEach((usual + (now == 0 || usual.contains(now) ? [] : [now])).sorted() + [0], id: \.self) { Text(Self.name($0)).tag($0) } }
+    var body: some View {
+        let key: WritableKeyPath<AppSettings, Int> & Sendable = archive ? \.archiveDays : \.trashDays, now = store.settings[keyPath: key], usual = archive ? [30, 90, 365, 730] : [1, 7, 30, 90]
+        HStack(spacing: 6) {
+            if worded { Text("Delete").foregroundStyle(Palette.soft) }
+            PopUp(title: archive ? "Delete old finished days" : "Delete cards in Trash", selection: store.setting(key), options: ((usual + (now == 0 || usual.contains(now) ? [] : [now])).sorted() + [0]).map { ($0, worded ? Self.name($0).lowercased() : Self.name($0)) })
+        }.help(archive ? "Older finished days move to Trash" : "Cards that have been in Trash this long are deleted for good")
     }
-    var body: some View { HStack(spacing: 8) { if worded { Text("Delete").foregroundStyle(Palette.soft) }; picker.labelsHidden().fixedSize() }.help(archive ? "Older finished days move to Trash" : "Cards that have been in Trash this long are deleted for good") }
 }
 
 struct TrashPage: View {
@@ -147,7 +148,7 @@ struct CardPreview<Footer: View>: View {
                 if !item.card.body.isEmpty { Text(SearchMatch.mark(item.card.body, match)).lineLimit(10).lineSpacing(3).padding(.bottom, 8) }
                 ForEach(tasks.prefix(Self.limit)) { t in
                     HStack(alignment: .top, spacing: 12) {
-                        CheckMark(on: t.done).opacity(0.85).accessibilityLabel(t.done ? "Done" : "Not done")
+                        CheckMark(on: t.done).accessibilityLabel(t.done ? "Done" : "Not done")
                         Text(SearchMatch.mark(t.text, match)).strikethrough(t.done).foregroundStyle(t.done ? Palette.soft : Palette.ink).font(.system(size: 16)).fixedSize(horizontal: false, vertical: true)
                     }.padding(.vertical, 7).padding(.leading, t.parentID == nil ? 0 : 30).accessibilityElement(children: .combine)
                 }
@@ -166,7 +167,7 @@ enum SearchMatch {
         var out = AttributedString(text)
         for w in words(q) {
             var from = out.startIndex
-            while let r = out[from...].range(of: w, options: [.caseInsensitive, .diacriticInsensitive]) { out[r].backgroundColor = Palette.selected; from = r.upperBound }
+            while let r = out[from...].range(of: w, options: [.caseInsensitive, .diacriticInsensitive]) { out[r].backgroundColor = Palette.match; out[r].foregroundColor = Palette.onMatch; from = r.upperBound }
         }
         return out
     }
@@ -193,12 +194,12 @@ struct SearchPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 12) {
                         Image(systemName: "magnifyingglass").accessibilityHidden(true)
-                        TextField("Search", text: $nav.query, prompt: Text("Search tasks and cards").foregroundStyle(Palette.soft)).font(.system(size: 16)).focused($focused).onExitCommand { nav.stopSearching() }
+                        TextField("Search", text: $nav.query, prompt: Text("")).placeholder("Search tasks and cards", when: nav.query.isEmpty).font(.system(size: 16)).focused($focused).onExitCommand { nav.stopSearching() }
                     }.modifier(FieldBox(focused: focused))
                     Text(searched.isEmpty || count == 0 ? " " : "\(count) result\(count == 1 ? "" : "s"), archive included").note().padding(.horizontal, 18)
                 }.frame(maxWidth: 600)
                 Spacer()
-                Button("Close search") { nav.stopSearching() }.buttonStyle(.plain).keyboardShortcut(.cancelAction).frame(height: 48).fixedSize()
+                Button("Close search") { nav.stopSearching() }.buttonStyle(RoomStyle(height: 48)).keyboardShortcut(.cancelAction).fixedSize()
             }.padding(EdgeInsets(top: 24, leading: 28, bottom: 0, trailing: 40))
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -233,7 +234,7 @@ struct SearchPage: View {
 
     private func row(_ h: Hit) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Checkbox(task: h.task) { store.toggle(h.task.id) }.padding(.top, 1)
+            Checkbox(task: h.task).padding(.top, 1)
             Button { open(h.card.id) } label: {
                 HStack(alignment: .firstTextBaseline) {
                     Text(SearchMatch.mark(h.task.text, searched)).font(.system(size: 16)).strikethrough(h.task.done).foregroundStyle(h.task.done ? Palette.soft : Palette.ink).multilineTextAlignment(.leading)

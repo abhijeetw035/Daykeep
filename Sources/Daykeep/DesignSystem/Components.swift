@@ -1,8 +1,9 @@
 import DaykeepDomain
+import DaykeepServices
 import SwiftUI
 
 struct Dot: View {
-    let color: Color
+    let color: Tone
     var size: CGFloat = 9
     var body: some View { Circle().fill(color).strokeBorder(Palette.ink.opacity(0.18), lineWidth: 0.5).frame(width: size, height: size).accessibilityHidden(true) }
 }
@@ -32,21 +33,29 @@ struct IconButton: View {
     let title: String, icon: String
     var size: CGFloat = 36, active = false
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
-        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: size < 32 ? 13 : 15)).foregroundStyle(active || size < 32 ? Palette.ink : Palette.soft)
-            .modifier(IconSpot(size: size, active: active)).help(title)
+        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(SpotStyle(size: size, active: active)).font(.system(size: size < 32 ? 13 : 15)).foregroundStyle(active || size < 32 ? Palette.ink : Palette.soft).help(title)
     }
 }
 
-/// The square or round area behind an icon button or icon menu.
-struct IconSpot: ViewModifier {
+/// The square or round area of an icon button or icon menu. It is part of the button, so all of it can be clicked.
+/// A frame put around a button from outside only looks like one.
+struct SpotStyle: ButtonStyle {
     var size: CGFloat = 36, active = false
-    @State private var hovering = false
-    func body(content: Content) -> some View {
-        content.frame(width: size, height: size).background(hovering || active ? Palette.hover : .clear, in: .rect(cornerRadius: size < 32 ? 6 : size / 2)).contentShape(.rect).onHover { hovering = $0 }
+    func makeBody(configuration: Configuration) -> some View { Spot(label: configuration.label, size: size, active: active || configuration.isPressed) }
+
+    private struct Spot<L: View>: View {
+        let label: L, size: CGFloat, active: Bool
+        @State private var hovering = false
+        var body: some View { label.frame(width: size, height: size).background(hovering || active ? Palette.hover : .clear, in: .rect(cornerRadius: size < 32 ? 6 : size / 2)).contentShape(.rect).onHover { hovering = $0 } }
     }
+}
+
+/// Plain, with room around the words that can be clicked too.
+struct RoomStyle: ButtonStyle {
+    var width: CGFloat?, height: CGFloat?, side: CGFloat = 0
+    func makeBody(configuration: Configuration) -> some View { configuration.label.padding(.horizontal, side).frame(minWidth: width, minHeight: height).contentShape(.rect).opacity(configuration.isPressed ? 0.6 : 1) }
 }
 
 /// A plain word that acts, such as "Move to today" at the bottom of a card.
@@ -59,8 +68,8 @@ struct WordButton: View {
     init(_ title: String, strong: Bool = false, danger: Bool = false, action: @escaping () -> Void) { self.title = title; self.strong = strong; self.danger = danger; self.action = action }
 
     var body: some View {
-        Button(action: action) { Text(title).underline(hovering).lineLimit(1) }.buttonStyle(.plain).font(.system(size: 14, weight: strong ? .semibold : .regular))
-            .foregroundStyle(danger ? Palette.danger : strong ? Palette.ink : Palette.soft).padding(.vertical, 5).contentShape(.rect).onHover { hovering = $0 }.fixedSize()
+        Button(action: action) { Text(title).underline(hovering).lineLimit(1).padding(.vertical, 5) }.buttonStyle(RoomStyle()).font(.system(size: 14, weight: strong ? .semibold : .regular))
+            .foregroundStyle(danger ? Palette.danger : strong ? Palette.ink : Palette.soft).onHover { hovering = $0 }.fixedSize()
     }
 }
 
@@ -71,8 +80,8 @@ struct BoxButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.lineLimit(1).font(.system(size: 15, weight: kind == .plain ? .regular : .semibold)).foregroundStyle(kind == .plain ? Palette.ink : kind == .main ? Palette.onInk : .white)
-            .padding(.horizontal, 16).frame(minHeight: 36).background(kind == .plain ? Palette.background : kind == .main ? Palette.ink : Palette.deleteButton, in: .rect(cornerRadius: 8))
+        configuration.label.lineLimit(1).font(.system(size: 15, weight: kind == .plain ? .regular : .semibold)).foregroundStyle(kind == .plain ? Palette.ink : kind == .main ? Palette.onMain : Palette.white)
+            .padding(.horizontal, 16).frame(minHeight: 36).background(kind == .plain ? .clear : kind == .main ? Palette.main : Palette.deleteButton, in: .rect(cornerRadius: 8))
             .overlay { if kind == .plain { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.outline) } }
             .opacity(enabled ? configuration.isPressed ? 0.75 : 1 : 0.45).contentShape(.rect)
     }
@@ -82,8 +91,8 @@ struct RoundButton: View {
     let title: String, icon: String
     let action: () -> Void
     var body: some View {
-        Button(title, systemImage: icon, action: action).labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 15, weight: .medium)).frame(width: 44, height: 44).background(Palette.background, in: .circle)
-            .overlay { Circle().strokeBorder(Palette.outline) }.contentShape(.circle).help(title)
+        Button(action: action) { Label(title, systemImage: icon).labelStyle(.iconOnly).font(.system(size: 15, weight: .medium)).frame(width: 44, height: 44).background(Palette.background, in: .circle).overlay { Circle().strokeBorder(Palette.outline) } }
+            .buttonStyle(RoomStyle()).help(title)
     }
 }
 
@@ -91,21 +100,42 @@ struct Checkbox: View {
     let task: TaskItem
     /// A full board has a hundred, and real buttons would cost it 5 MB. VoiceOver can't tell the difference.
     var light = false
-    let action: () -> Void
+    /// Seconds a ticked task stays before it moves.
+    var wait = 0.65
+    @Environment(DaykeepStore.self) private var store
 
     var body: some View {
+        let ticking = Ticking.shared, now = ticking.now(task), mark = CheckMark(on: now.done, fresh: ticking.held[task.id] != nil), tick = { ticking.tick(task, store, after: wait) }
         Group {
-            if light { CheckMark(on: task.done).onTapGesture(perform: action).accessibilityElement().accessibilityAddTraits(.isButton).accessibilityAction(.default, action) }
-            else { Button(action: action) { CheckMark(on: task.done) }.buttonStyle(.plain) }
-        }.accessibilityLabel(task.done ? "Mark not done: \(task.text)" : "Mark done: \(task.text)")
+            if light { mark.onTapGesture(perform: tick).accessibilityElement().accessibilityAddTraits(.isButton).accessibilityAction(.default, tick) }
+            else { Button(action: tick) { mark }.buttonStyle(.plain) }
+        }.accessibilityLabel(now.done ? "Mark not done: \(task.text)" : "Mark done: \(task.text)")
     }
 }
 
 struct CheckMark: View {
     let on: Bool
+    /// Just ticked, so it dips and the tick is drawn.
+    var fresh = false
+    @Environment(\.colorScheme) private var scheme
+    @State private var dips = false
+
     var body: some View {
-        RoundedRectangle(cornerRadius: 3).fill(on ? Palette.tick : Palette.box).strokeBorder(on ? Palette.tick : Palette.outline)
-            .overlay { if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.onInk) } }.frame(width: 18, height: 18).contentShape(.rect)
+        RoundedRectangle(cornerRadius: 4).fill(on ? Palette.ticked : Palette.box).strokeBorder(on ? Palette.ticked : Palette.boxLine, lineWidth: scheme == .dark ? 1.5 : 1)
+            .overlay { if on { Drawn(fresh: fresh) } }.frame(width: 18, height: 18).scaleEffect(dips ? 0.82 : 1).contentShape(.rect)
+            .onChange(of: fresh) {
+                guard fresh else { return }
+                withAnimation(.easeOut(duration: 0.1)) { dips = true } completion: { withAnimation(.spring(duration: 0.18, bounce: 0.5)) { dips = false } }
+            }
+    }
+
+    private struct Drawn: View {
+        let fresh: Bool
+        @State private var part: CGFloat = 0
+        var body: some View {
+            TickShape().trim(from: 0, to: fresh ? part : 1).stroke(Palette.tick, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                .onAppear { withAnimation(.easeOut(duration: 0.2).delay(0.06)) { part = 1 } }
+        }
     }
 }
 
@@ -116,6 +146,13 @@ struct FieldBox: ViewModifier {
     func body(content: Content) -> some View {
         content.textFieldStyle(.plain).padding(.horizontal, height > 40 ? 18 : 11).frame(minHeight: height).background(Palette.background, in: .rect(cornerRadius: radius))
             .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(focused ? Palette.accent : Palette.outline, lineWidth: focused ? 2 : 1) }
+    }
+}
+
+extension View {
+    /// What an empty field says. macOS draws its own version too faint, whatever colour it is given.
+    func placeholder(_ text: String, when empty: Bool, tone: AnyShapeStyle = AnyShapeStyle(Palette.soft)) -> some View {
+        overlay(alignment: .leading) { if empty { Text(verbatim: text).foregroundStyle(tone).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true) } }
     }
 }
 
