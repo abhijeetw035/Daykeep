@@ -46,7 +46,9 @@ A new task is always saved first. AI then fills gaps as a separate, undoable act
 
 SQLite, using the copy in macOS, in `~/Library/Application Support/Daykeep/daykeep.sqlite`. `Schema.steps` holds numbered steps: to change the schema, add a step and never edit a released one. Settings are stored in the same file, so backups include them.
 
-At launch `DataStore` checks the file. A damaged one is moved aside and the latest weekly backup takes its place. If version 1's `data.json` is there and hasn't been imported, it is copied to `data.v1.json` and imported in one transaction.
+**Opening** (`Opening.swift`): Sunrise plays once, when there is no Daykeep data at all; every other launch is Quick, within 0.3 seconds. Neither delays anything: the page is complete and takes keys from its first frame, and only its opacity and place are animated. Any key or click ends it. A small copy of the theme and the height of Standup are in the app's preferences, because they are needed before the data has been read; the real setting always wins.
+
+At launch `DataStore` checks the file. One that can't be read is left exactly as it is: `DataStore.open` throws `Unreadable`, and the window offers to show it, try again, or go on with the latest backup (`recover`, which keeps the old file next to the new one). If version 1's `data.json` is there and hasn't been imported, it is copied to `data.v1.json` and imported in one transaction.
 
 ## Adding things
 

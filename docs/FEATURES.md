@@ -178,7 +178,7 @@ Seven equal days, always opening on the current week, with Left over as the eigh
 ## Focus, Standup and Review
 
 - **Focus (⇧⌘F)** suggests three tasks to do now and says why. It weighs priority first, then how long a task has waited and whether a reminder is due within 2 hours. Blocked tasks are left out.
-- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. It follows your tasks until you edit it: click the text, and it saves by itself. Your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. New labels such as home, others or misc don't count as work. **Leave out of Standup** in a task's menu keeps out one task, or a repeat for good. **Hide Standup** under More above the Board hides the card.
+- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. Once today's standup time has passed, it is about the next one and Done starts with today. It follows your tasks until you edit it: click the text, and it saves by itself. Your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. New labels such as home, others or misc don't count as work. **Leave out of Standup** in a task's menu keeps out one task, or a repeat for good. **Hide Standup** under More above the Board hides the card.
 - **Review** shows a week: tasks done, left over, highlights and the busiest priority, counted from your tasks each time. Copy it as text, or open an older week from the list below.
 - **Weekly review** goes through what's left over: **T** today, **N** next week, **D** drop, **S** skip. Then it shows your week and opens the next one to plan. Stop anywhere; what you decided is done. It can be offered on a day and time you choose.
 - **Insights** in Review cover the last 12 weeks: which labels finish late, the average wait, your best days, and time by label. They need about four weeks and 20 finished tasks.
@@ -247,7 +247,7 @@ Open with ⌘, or from the bottom of the sidebar.
 
 - There is a backup for each of the last 7 days and the last 8 weeks, updated each day and when you quit.
 - **Restore a backup** in Settings → Data puts everything back as it was. ⌘Z undoes it, and what you had is saved in the Backups folder first.
-- If the data file is damaged, Daykeep restores the latest backup by itself and keeps the damaged file.
+- If the data file can't be read, Daykeep tells you and leaves it alone. You choose: try again, or go on with the latest backup. The old file is kept either way, with the date in its name.
 - **Export as Spreadsheet** saves every task as a row, for Numbers, Excel or Google Sheets.
 - **Export** saves everything as a JSON file. **Import** adds what is missing and never replaces what you have.
 - To move to another Mac, export here and import there.

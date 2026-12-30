@@ -17,7 +17,7 @@ import SwiftUI
     }
 
     var body: some Scene {
-        Window("Daykeep", id: "main") { MainWindow().environment(delegate.container).environment(delegate.container.navigator) }
+        Window(AppPaths.isTestCopy ? "Daykeep Test" : "Daykeep", id: "main") { MainWindow().environment(delegate.container).environment(delegate.container.navigator) }
             .windowStyle(.hiddenTitleBar).defaultSize(width: 1180, height: 800)
             .commands { AppCommands(container: delegate.container) }
         Window("Daykeep Help", id: "help") { HelpView().environment(delegate.container.navigator) }.defaultSize(width: 820, height: 600).commandsRemoved()
@@ -36,8 +36,9 @@ struct MainWindow: View {
             // SwiftUI keeps a closed window's views in memory, so they are dropped here.
             if closed { Color.clear }
             else if let store = container.store { RootView().environment(store) }
+            else if let problem = container.unreadable { UnreadableData(problem: problem) }
             else if let failure = container.failure { ContentUnavailableView("Daykeep couldn’t open your data", systemImage: "externaldrive.badge.xmark", description: Text(failure)).padding(40) }
-            else { ProgressView().frame(minWidth: 700, minHeight: 500) }
+            else { PlainWindow() }
         }
         .onAppear {
             container.showWindow = { [openWindow] in openWindow(id: "main"); NSApp.activate() }
@@ -56,7 +57,10 @@ struct MainWindow: View {
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     let container = AppContainer()
 
+    func applicationWillFinishLaunching(_: Notification) { Saved.applyLook() }
+
     func applicationDidFinishLaunching(_: Notification) {
+        Opening.shared.plan(.standard, atLogin: Opening.startedAtLogin, container.navigator)
         Task { await container.open() }
         // SwiftUI leaves the cursor, or the focus outline, where it was when you click on nothing.
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in

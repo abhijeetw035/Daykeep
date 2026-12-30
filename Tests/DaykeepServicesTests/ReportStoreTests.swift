@@ -50,8 +50,33 @@ import Testing
     }
 
     @Test func standupUsesRealDays() async throws {
+        store.updateSettings { $0.standupAt = TimeOfDay(23)! } // still to come
         store.toggle(try await add("shipped")); await store.settled(); await nextDay(1); _ = try await add("next up")
         let s = await store.standup(); #expect(s.done == ["shipped"] && s.next == ["next up"])
+    }
+
+    /// Goes to a time on a day in the same week or the next.
+    func go(_ day: String, _ h: Int, _ m: Int = 0) async { clock.now = LocalDate(day)!.at(TimeOfDay(h, m)!, calendar: clock.calendar); store.start(); await store.settled() }
+    func finish(_ s: String) async throws { store.toggle(try await add(s)); await store.settled() }
+
+    @Test func afterTodaysStandupDoneIsOnlyToday() async throws {
+        store.updateSettings { $0.standupAt = TimeOfDay(9, 30)! }
+        await go("2026-12-21", 15); try await finish("ship build"); await go("2026-12-22", 9); try await finish("fix login")
+        #expect(await store.standup().done == ["ship build", "fix login"])
+        // The time passes while Daykeep is open.
+        clock.now = LocalDate("2026-12-22")!.at(TimeOfDay(9, 31)!, calendar: clock.calendar); let tick = store.lateTick; await store.timePassed()
+        #expect(store.standupNow?.done == ["fix login"] && store.lateTick == tick + 1)
+        try await finish("write notes"); #expect(store.standupNow?.done == ["fix login", "write notes"])
+        await go("2026-12-23", 9); #expect(await store.standup().done == ["fix login", "write notes"])
+    }
+
+    @Test func mondayShowsFridayAndTheWeekend() async throws {
+        store.updateSettings { $0.standupAt = TimeOfDay(9, 30)! }
+        await go("2026-12-17", 15); try await finish("older work"); await go("2026-12-18", 15); try await finish("send invoice")
+        await go("2026-12-19", 12); try await finish("read guide"); await go("2026-12-20", 12); try await finish("sort files")
+        #expect(await store.standup().done == ["send invoice", "read guide", "sort files"])
+        await go("2026-12-21", 9); #expect(await store.standup().done == ["send invoice", "read guide", "sort files"])
+        await go("2026-12-21", 10); try await finish("ship build"); #expect(await store.standup().done == ["ship build"])
     }
 
     @Test func anEditedStandupLastsForTheDay() async throws {

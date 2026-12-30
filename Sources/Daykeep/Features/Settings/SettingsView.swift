@@ -105,10 +105,10 @@ struct GeneralSettings: View {
                     DarkThemePicker(selection: store.setting(\.darkTheme)).padding(.top, 12)
                 }.padding(.vertical, 10).modifier(RowLine(height: 44))
                 GroupRow("Start the week on") { PopUp(title: "Start the week on", selection: store.setting(\.weekStart), options: [.monday, .sunday, .saturday].map { ($0, $0.long) }) }
-                GroupSwitch("Open Daykeep at login", problem ?? "", isOn: Binding { atLogin } set: { on in
+                if !AppPaths.isTestCopy { GroupSwitch("Open Daykeep at login", problem ?? "", isOn: Binding { atLogin } set: { on in
                     do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; problem = nil } catch { problem = error.localizedDescription }
                     atLogin = SMAppService.mainApp.status == .enabled
-                })
+                }) }
                 GroupSwitch("Colour cards by priority", "Pink for high, yellow for mid, blue for low. Cards you coloured yourself stay as they are.", isOn: store.setting(\.colorsByPriority))
             }
             RowGroup {

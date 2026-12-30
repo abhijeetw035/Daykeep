@@ -13,7 +13,7 @@ cp "$BIN/Daykeep" "$APP/Contents/MacOS/"
 strip -Sx "$APP/Contents/MacOS/Daykeep"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 sed "s/@VERSION@/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
-cp -R Resources/Help Resources/Fonts "$APP/Contents/Resources/"
+cp -R Resources/Help Resources/Fonts Resources/Logo "$APP/Contents/Resources/"
 cp Resources/MenuBar/*.png "$APP/Contents/Resources/"
 cp Resources/Sounds/*.caf "$APP/Contents/Resources/" # macOS looks for notification sounds here, not in a folder
 codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"

@@ -14,19 +14,20 @@ struct RootView: View {
         GeometryReader { g in let window = g.size.width
         ZStack {
             HStack(spacing: 0) {
-                if !nav.hidesSidebar { Sidebar(narrow: nav.compact).transition(.move(edge: .leading)) }
+                if !nav.hidesSidebar { Sidebar(narrow: nav.compact).enters().transition(.move(edge: .leading)) }
                 ZStack { detail.transition(.opacity) }.motion(shown).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, nav.hidesSidebar ? 28 : 0).environment(\.pageWidth, window - side - room).padding(.trailing, room).background(Palette.background)
                     .overlay(alignment: .bottomLeading) { if !covered { NoticeView().padding(16) } }
             }.allowsHitTesting(!covered).accessibilityHidden(covered)
-                .overlay(alignment: .trailing) { if asking { AIPanel().allowsHitTesting(!covered).accessibilityHidden(covered).transition(.move(edge: .trailing)) } }
+                .overlay(alignment: .trailing) { if asking { AIPanel().enters().allowsHitTesting(!covered).accessibilityHidden(covered).transition(.move(edge: .trailing)) } }
                 .animation(.glide(0.38), value: asking).animation(.glide(0.38), value: nav.overlaysAI)
             if let id = nav.editing { CardEditor(id: id) { nav.editing = nil }.id(id).transition(.identity) }
             else if case .leftOver? = nav.sheet { LeftOverSheet { nav.sheet = nil }.transition(.identity) }
             if nav.showsPalette { CommandPalette().transition(.menu) }
+            if Opening.shared.showsLogo { SunriseLogo().frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false).transition(.identity) }
             if covered { NoticeView().padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading) }
         } }
         .motion(covered).motion(nav.showsPalette).motion(nav.hidesSidebar).ignoresSafeArea()
-        .overlay(alignment: .topLeading) { if !covered, nav.hidesSidebar { SidebarToggle().padding(.leading, 78).padding(.top, 2).ignoresSafeArea() } }
+        .overlay(alignment: .topLeading) { if !covered, nav.hidesSidebar { SidebarToggle().enters().padding(.leading, 78).padding(.top, 2).ignoresSafeArea() } }
         .onGeometryChange(for: CGFloat.self) { g in [900, 1000, 1200].first { g.size.width < $0 }.map { $0 - 1 } ?? 1400 } action: { nav.width = $0 }
         .sheet(item: Binding { if case .leftOver? = nav.sheet { nil } else { nav.sheet } } set: { nav.sheet = $0 }) { s in
             switch s {
@@ -52,7 +53,8 @@ struct RootView: View {
             if !Task.isCancelled { shown = page }
         }
         .onChange(of: store.labels) { if case .label(let id) = nav.page, store.label(id) == nil { nav.page = .board } }
-        .frame(minWidth: 700, minHeight: 500).daykeepText()
+        .frame(minWidth: 700, minHeight: 500).background { Palette.background.ignoresSafeArea() }.daykeepText()
+        .onAppear { Opening.shared.begin(nav) }
     }
 
     private var asking: Bool { nav.showsAI && store.ai?.isOn == true }

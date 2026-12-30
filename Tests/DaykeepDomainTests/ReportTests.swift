@@ -23,6 +23,13 @@ import Testing
         #expect(StandupBuilder.nextDay(now: TimeOfDay(10)!, at: at, today: fri) == thu.adding(days: 4) && StandupBuilder.nextDay(now: TimeOfDay(8)!, at: at, today: thu.adding(days: 2)) == thu.adding(days: 4))
     }
 
+    @Test func doneCountsFromTheLastStandup() {
+        let at = TimeOfDay(9, 30)!, early = TimeOfDay(9)!, late = TimeOfDay(10)!, fri = thu.adding(days: 1), sat = thu.adding(days: 2), mon = thu.adding(days: 4), tue = thu.adding(days: 5)
+        #expect(StandupBuilder.since(now: early, at: at, today: tue) == mon && StandupBuilder.since(now: late, at: at, today: tue) == tue)
+        #expect(StandupBuilder.since(now: early, at: at, today: mon) == fri && StandupBuilder.since(now: at, at: at, today: mon) == fri && StandupBuilder.since(now: late, at: at, today: mon) == mon)
+        #expect(StandupBuilder.since(now: late, at: at, today: fri) == fri && StandupBuilder.since(now: late, at: at, today: sat) == fri && StandupBuilder.since(now: early, at: at, today: sat.adding(days: 1)) == fri)
+    }
+
     @Test func tally() { #expect(Tally.lines(["a", "b", "a", "c", "a", "c"]) == ["a (3 times)", "b", "c (twice)"]) }
 
     @Test func labelsWithAHash() {

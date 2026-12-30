@@ -9,10 +9,12 @@ import UniformTypeIdentifiers
 @MainActor @Observable final class AppContainer {
     private(set) var store: DaykeepStore?
     private(set) var failure: String?
+    /// The data is there but can't be read.
+    private(set) var unreadable: DataStore.Unreadable?
     private(set) var notifications: any Notifying = NoNotifications()
     private(set) var hotkeyTaken = false
     private(set) var lastBackup: Date?
-    let navigator = Navigator(saved: AppPaths.isOverridden ? nil : .standard)
+    let navigator = Navigator(saved: Saved.defaults)
     @ObservationIgnored private static let log = Logger(subsystem: "com.daykeep.app", category: "launch")
     /// Brings the main window forward, opening it if it was closed.
     @ObservationIgnored var showWindow: () -> Void = {}
@@ -25,10 +27,12 @@ import UniformTypeIdentifiers
     @ObservationIgnored private var panel: QuickAddPanel?
     @ObservationIgnored private lazy var hotkey = HotkeyService { [weak self] in self?.quickAdd() }
 
-    func open(_ paths: AppPaths = .standard) async {
-        guard store == nil, failure == nil else { return }
+    func tryAgain(recovering: Bool = false) async { unreadable = nil; await open(recovering: recovering) }
+
+    func open(_ paths: AppPaths = .standard, recovering: Bool = false) async {
+        guard store == nil, failure == nil, unreadable == nil else { return }
         do {
-            let (repository, events) = try await DataStore.open(paths), store = DaykeepStore(repository: repository)
+            let (repository, events) = try await recovering ? DataStore.recover(paths) : DataStore.open(paths), store = DaykeepStore(repository: repository)
             self.repository = repository
             let backups = BackupService(folder: paths.backups)
             self.backups = backups; lastBackup = backups.lastBackup
@@ -38,12 +42,13 @@ import UniformTypeIdentifiers
             store.start(); await store.settled()
             await reminders.catchUp()
             store.ai = AIController(store: store, secrets: KeyFile(folder: paths.support))
+            applyLook(store) // before the first frame, in case the small copy was out of date
             self.store = store
             Self.log.notice("Ready \(Self.sinceLaunch, privacy: .public) ms after launch")
             statusItem = StatusItemController(container: self)
             applySettings()
             if let e = events.last { store.notice = Notice(text: Self.describe(e), canUndo: false) }
-        } catch { failure = DaykeepStore.explain(error) }
+        } catch let e as DataStore.Unreadable { unreadable = e } catch { failure = DaykeepStore.explain(error) }
     }
 
     /// Milliseconds since macOS started this process.
@@ -69,11 +74,17 @@ import UniformTypeIdentifiers
     private func applySettings() {
         guard let store else { return }
         let (theme, dark, key) = withObservationTracking { (store.settings.theme, store.settings.darkTheme, store.settings.quickAdd) } onChange: { [weak self] in Task { @MainActor in self?.applySettings() } }
+        _ = (theme, dark); applyLook(store)
+        if !AppPaths.isTestCopy { hotkeyTaken = !hotkey.register(key) } // the shortcut stays with the real one
+    }
+
+    private func applyLook(_ store: DaykeepStore) {
+        let theme = store.settings.theme, dark = store.settings.darkTheme
         let look: NSAppearance? = theme == .system ? nil : NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
         if look?.name != NSApp.appearance?.name || DarkChoice.shared.theme != dark { NSWindow.fadeAll() }
         if look?.name != NSApp.appearance?.name { NSApp.appearance = look }
         if DarkChoice.shared.theme != dark { DarkChoice.shared.theme = dark }
-        hotkeyTaken = !hotkey.register(key)
+        Saved.keep(theme, dark)
     }
 
     func quickAdd() {
@@ -153,8 +164,8 @@ import UniformTypeIdentifiers
     private static func describe(_ e: DataStore.Event) -> String {
         switch e {
         case .importedV1(let cards, let tasks): "Welcome to Daykeep 2. Your \(cards) cards and \(tasks) tasks are here."
-        case .restored(let file?): "Your data was damaged, so Daykeep restored \(file). The damaged file was kept."
-        case .restored(nil): "Your data was damaged and there was no backup, so Daykeep started a new file. The damaged one was kept."
+        case .restored(let file?): "Daykeep restored \(file). The file it couldn’t read was kept."
+        case .restored(nil): "Daykeep started with an empty Board. The file it couldn’t read was kept."
         case .v1Unreadable: "Daykeep couldn’t read your data from version 1. It hasn’t been changed."
         }
     }
