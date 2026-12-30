@@ -50,7 +50,7 @@ public struct AIAssistant: Sendable {
     }
 
     public func steps(for text: String) async throws -> [String] {
-        let steps = try await ask(RawSteps.self, "You break one to-do item into 2 to 7 short, concrete steps in order, in the same language, and answer with JSON: {\"steps\": [string]}.", text).steps.compactMap(Self.line).prefix(7)
+        let steps = try await ask(RawSteps.self, "You break one to-do item into 2 to 7 short, concrete steps in order, in the same language, and answer with JSON: {\"steps\": [string]}.", text).steps.compactMap { Self.line($0) }.prefix(7)
         guard !steps.isEmpty else { throw AIError.badAnswer }
         return Array(steps)
     }
@@ -112,9 +112,9 @@ public struct AIAssistant: Sendable {
         let p = QuickParser(rules: QuickParser.dates).parse(text, now: today.at(TimeOfDay(0)!))
         return p.due == d && p.text.contains(where: \.isLetter) ? p.text : text
     }
-    static func line(_ s: String?) -> String? {
+    static func line(_ s: String?, most: Int = 300) -> String? {
         let t = (s ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return t.isEmpty ? nil : String(t.prefix(300))
+        return t.isEmpty ? nil : String(t.prefix(most))
     }
     static func describe(_ labels: [TaskLabel]) -> String {
         labels.isEmpty ? "(none)" : labels.map { l in "\(l.name) (\(l.countsAsWork ? "for work" : "not for work")\(l.keywords.isEmpty ? "" : "; " + l.keywords.joined(separator: ", ")))" }.joined(separator: "; ")

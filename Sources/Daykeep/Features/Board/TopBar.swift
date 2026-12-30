@@ -10,7 +10,7 @@ struct TopBar: View {
 
     var body: some View {
         @Bindable var nav = nav
-        let asking = if case .ask? = nav.sheet { true } else { false }
+        let asking = nav.showsAI
         HStack(alignment: .top, spacing: 24) {
             AddField(prompt: "Add a task for today…", focusTrigger: nav.composerFocus, teaches: true) { store.add($0) }.layoutPriority(1)
             Spacer(minLength: 0)
@@ -27,7 +27,7 @@ struct TopBar: View {
                     if nav.compact { Label("New card", systemImage: "plus").labelStyle(.iconOnly) } else { BarLabel(text: "New card", icon: "plus") }
                 }.buttonStyle(BarStyle(square: nav.compact)).help("New card, for notes or a list\(keys(.newCard))")
                 if store.ai?.isOn == true {
-                    Button { nav.sheet = asking ? nil : .ask("") } label: { BarLabel(text: "AI", icon: "sparkles") }.buttonStyle(BarStyle(on: asking)).help("Ask AI\(keys(.ask))").accessibilityLabel("Ask AI").accessibilityAddTraits(asking ? .isSelected : [])
+                    Button { if asking { nav.showsAI = false } else { nav.openAI() } } label: { BarLabel(text: "AI", icon: "sparkles") }.buttonStyle(BarStyle(on: asking)).help("Ask AI\(keys(.ask))").accessibilityLabel("Ask AI").accessibilityAddTraits(asking ? .isSelected : [])
                 }
             }.fixedSize().frame(height: 48)
         }.animation(.glide(0.38), value: store.running != nil)
@@ -42,7 +42,6 @@ struct TopBar: View {
         Menu("More", systemImage: "ellipsis") {
             Button(store.settings.showsStandup ? "Hide Standup" : "Show Standup") { store.updateSettings { $0.showsStandup.toggle() } }
             Button("Copy standup") { AppAction.copyStandup.run(store, nav) }
-            if store.ai?.isOn == true { Divider(); Button("Brain dump…") { nav.sheet = .brainDump } } // until the AI panel has it
         }.menuStyle(.button).menuIndicator(.hidden).labelStyle(.iconOnly).buttonStyle(GroupIconStyle()).help("More")
     }
 

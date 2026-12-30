@@ -16,7 +16,7 @@ struct HintLine: View {
             if let when { Detail(text: when.text, icon: when.icon) }
             if let f = input.frequency { Detail(text: RuleEngine.title(f), icon: "repeat") }
             if input.blocker { Detail(text: "Blocked", icon: "nosign") }
-            if input.labels.isEmpty, let l = store.label(KeywordStep().lane(for: input.text, labelIDs: [], labels: store.labels)) { LabelTag(label: l) }
+            if input.labels.isEmpty, let l = KeywordStep.label(for: input.text, in: store.labels) { LabelTag(label: l) }
             ForEach(input.labels, id: \.self) { name in
                 if let known = store.labels.first(where: { $0.name == name }) { LabelTag(label: known) } else { Detail(text: "New label “\(name)”", icon: "plus") }
             }

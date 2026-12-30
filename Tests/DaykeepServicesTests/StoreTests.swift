@@ -30,6 +30,29 @@ final class FixedClock: Clock, @unchecked Sendable {
         #expect(s.today.count == 1 && s.upcoming.count == 1)
     }
 
+    @Test func lateTasks() async throws {
+        await add("early at 8am"); await add("call at 4pm"); await add("standup every day at 8am"); let early = try await find("early"), day = store.today
+        store.setReminder(early.id, at: day.at(TimeOfDay(0, 1)!, calendar: cal)); await store.settled()
+        let t = try await find("early"), call = try await find("call"); #expect(store.isLate(t, on: day) && !store.isLate(call, on: day) && !store.isLate(t, on: day.adding(days: -1)))
+        store.snooze(t.id, until: day.at(TimeOfDay(23, 30)!, calendar: cal)); await store.settled(); let later = try await find("early"), sameDay = try await dayOf(later); #expect(!store.isLate(later, on: day) && sameDay == day)
+        store.snooze(t.id, until: day.adding(days: 1).at(TimeOfDay(9, 30)!, calendar: cal)); await store.settled(); let moved = try await find("early"), next = try await dayOf(moved)
+        #expect(next == day.adding(days: 1) && moved.remindAt == day.adding(days: 1).at(TimeOfDay(9, 30)!, calendar: cal))
+        store.undo(); await store.settled(); let back = try await dayOf(try await find("early")); #expect(back == day)
+    }
+
+    @Test func skippingTodayKeepsTheRepeat() async throws {
+        await add("standup every day at 11:55pm"); let t = try await find("standup"); store.skipToday(t.id); await store.settled(); #expect(store.board.isEmpty && store.rules.count == 1)
+        store.start(); await store.settled(); #expect(store.board.isEmpty) // not made again today
+        clock.advance(days: 1); store.start(); await store.settled(); #expect(store.board.flatMap(\.tasks).map(\.text) == ["standup"])
+    }
+
+    @Test func theBoardIsDaysNotesAndEarlier() async throws {
+        await add("a"); await add("b", on: today.adding(days: 2)); await add("c", on: today.adding(days: 1)); store.toggle(try await find("a").id); let n = store.newNote(); store.setText(n, title: "N", body: ""); await store.settled()
+        store.setPinned(store.board.first { $0.card.day == today }!.id, true); await store.settled()
+        var s = BoardSections(store.board, today: today); #expect(s.today.count == 1 && s.pinned.isEmpty && s.upcoming.map(\.card.day) == [today.adding(days: 1), today.adding(days: 2)] && s.others.map(\.id) == [n] && s.earlier.isEmpty)
+        store.setPinned(s.today[0].id, false); await store.settled(); s = BoardSections(store.board, today: today.adding(days: 1)); #expect(s.earlier.count == 1 && s.today.count == 1 && s.upcoming.count == 1)
+    }
+
     @Test func quickAddsKeepTheirOrder() async throws {
         for i in 0..<20 { store.add("task \(i)") }
         await store.settled()

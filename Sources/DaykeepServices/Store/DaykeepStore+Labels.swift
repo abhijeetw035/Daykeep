@@ -25,8 +25,39 @@ extension DaykeepStore {
             let all = try await repository.labels()
             guard !label.name.isEmpty, !all.contains(label) else { return [] }
             guard !all.contains(where: { $0.id != label.id && $0.name == label.name }) else { notice = Notice(text: "There’s already a label called \(label.name)", canUndo: false); return [] }
-            return [.saveLabel(label)]
+            // Without a card of its own, what is on it from today on goes back to the day's card.
+            let had = all.first { $0.id == label.id }?.hasLane == true
+            return [.saveLabel(label)] + (had && !label.hasLane ? try await joining([label.id]) : [])
         }
+    }
+
+    /// Since 4.0 a day is one card. Once only: labels that had a card each day stop, and what is on those cards from today on joins the day's card.
+    func oneCardADay() async throws -> [Change] {
+        guard try await repository.value("oneCardADay") == nil else { return [] }
+        let own = try await repository.labels().filter(\.hasLane), done = Change.setValue("oneCardADay", Data("done".utf8))
+        return try await own.map { var l = $0; l.hasLane = false; return .saveLabel(l) } + joining(Set(own.map(\.id))) + [done]
+    }
+
+    /// Puts these labels' cards, from today on, together with the day's own card. Tasks keep their label.
+    private func joining(_ lanes: Set<UUID>) async throws -> [Change] {
+        guard !lanes.isEmpty else { return [] }
+        let all = try await repository.cards(in: today...LocalDate("9999-12-31")!).filter { $0.card.kind == .day && $0.card.trashedAt == nil }
+        var changes: [Change] = []
+        for (_, cards) in Dictionary(grouping: all, by: { $0.card.day! }).sorted(by: { $0.key < $1.key }) {
+            let moving = cards.filter { c in c.card.laneLabelID.map(lanes.contains) ?? false }
+            guard var day = cards.first(where: { $0.card.laneLabelID == nil })?.card ?? moving.first?.card else { continue }
+            day.laneLabelID = nil
+            for c in moving {
+                for var t in c.tasks { if let l = c.card.laneLabelID, !t.labelIDs.contains(l) { t.setLabels(t.labelIDs + [l]) }; t.changeCard(day.id); changes.append(.saveTask(t)) }
+                guard c.id != day.id else { continue }
+                day.body = [day.body, c.card.body].filter { !$0.isEmpty }.joined(separator: "\n"); if day.title.isEmpty { day.title = c.card.title }
+                day.labelIDs += c.card.labelIDs.filter { !day.labelIDs.contains($0) }; day.color = day.color ?? c.card.color
+                day.pinned = day.pinned || c.card.pinned; day.archived = day.archived && c.card.archived
+                changes.append(.deleteCard(c.id))
+            }
+            if !moving.isEmpty { changes.insert(.saveCard(day), at: 0) }
+        }
+        return changes
     }
 
     /// Takes the label off everything that uses it. Undo puts it back everywhere.

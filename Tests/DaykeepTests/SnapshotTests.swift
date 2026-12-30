@@ -20,6 +20,9 @@ import Testing
     if let dir = ProcessInfo.processInfo.environment["DAYKEEP_SNAPSHOTS"] { try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: dir).appending(path: "\(name).png")) }
 }
 
+/// Waits for the stand-in's answer, however busy the Mac is.
+@MainActor func answered(_ chat: AIChat) async throws { for _ in 0..<400 where chat.waiting { try await Task.sleep(for: .milliseconds(10)) } }
+
 /// Real time, so "today" on screen is today.
 @MainActor func sampleStore() async throws -> DaykeepStore {
     let store = DaykeepStore(repository: try SQLiteRepository(url: nil)); store.start(); await store.settled()
@@ -41,6 +44,17 @@ import Testing
         try await render("board-small", size: CGSize(width: 760, height: 900), RootView().environment(store))
         try await render("focus", size: CGSize(width: 380, height: 300), FocusPanel { _ in }.environment(store))
         try await render("left-over", size: CGSize(width: 900, height: 600), LeftOverSheet {}.environment(store))
+    }
+
+    @Test func lateAndEarlier() async throws {
+        let store = try await sampleStore(), t = store.today
+        for (s, d) in [("Set up the new laptop @work", -1), ("Pay the gas bill !h @home", -1), ("Update the help page @work", -2)] { store.add(s, on: t.adding(days: d)) }; await store.settled()
+        for x in store.backlog.flatMap(\.tasks) where !x.labelIDs.isEmpty { store.toggle(x.id) }
+        store.add("Send the standup notes every day at 11:58pm @work"); store.add("Call the bank"); await store.settled()
+        for x in store.board.flatMap(\.open) where ["Send the standup notes", "Call the bank"].contains(x.text) { store.setReminder(x.id, at: t.at(TimeOfDay(0, 1)!)) }; await store.settled(); store.notice = nil
+        #expect(store.board.flatMap(\.open).filter { store.isLate($0, on: t) }.count == 2)
+        for dark in [false, true] { let nav = Navigator(); nav.showsEarlier = true; try await render("late" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 1280, height: 1000), nav: nav, RootView().environment(store)) }
+        try await render("late-small", size: CGSize(width: 700, height: 900), RootView().environment(store))
     }
 
     @Test func emptyPages() async throws {
@@ -109,7 +123,10 @@ import Testing
     }
 
     @Test func aiScreens() async throws {
-        struct Fake: AIProvider { func models() async throws -> [String] { ["example-model"] }; func answer(system: String, user: String) async throws -> Data { Data() } }
+        struct Fake: AIProvider { func models() async throws -> [String] { ["example-model"] }; func answer(system: String, user: String) async throws -> Data {
+            if user.hasSuffix("fail") { throw AIError.offline }; if user.hasSuffix("wait") { try await Task.sleep(for: .seconds(60)) }
+            return Data((user.hasPrefix("call about") ? #"{"tasks":[{"text":"Call about Sunday"},{"text":"Fix the export button","priority":"high","label":"work"},{"text":"Ask for the slides","date":"2099-01-01","label":"work"}]}"# : #"{"reply":"I’d move two tasks to Friday and drop the third.","actions":[{"action":"priority","tasks":[1,2],"priority":"high"},{"action":"delete","tasks":[3]}]}"#).utf8)
+        } }
         final class Secrets: SecretStoring, @unchecked Sendable { func read() -> String? { nil }; func save(_: String?) throws {} }
         let store = try await sampleStore(), ai = AIController(store: store, secrets: Secrets()) { _ in Fake() }; store.ai = ai
         try await render("settings-ai-off", size: CGSize(width: 660, height: 500), AISettings().environment(store))
@@ -118,15 +135,17 @@ import Testing
         store.updateSettings { $0.theme = .light }; await store.settled()
         try await render("settings-general-light", size: CGSize(width: 660, height: 500), GeneralSettings().environment(store).environment(\.inSettings, true))
         store.updateLabel(TaskLabel(name: "work", color: .fog)); await store.settled()
-        func d(_ t: String, _ p: Priority? = nil, _ time: TimeOfDay? = nil, keep: Bool = true) -> BrainDumpView.Draft { var i = ParsedInput(); i.text = t; i.priority = p; i.time = time; i.labels = ["work"]; if time != nil { i.due = store.today.adding(days: 1) }; return .init(input: i, keep: keep) }
-        let open = store.board.flatMap(\.open), plan = AIPlan(reply: "I’d move two tasks to Monday and add the demo.", steps: [AIStep(.move(open[0].id, store.today.adding(days: 3))), AIStep(.move(open[1].id, store.today.adding(days: 3))), AIStep(.add(d("Demo for the client", .high, TimeOfDay(10)).input)), AIStep(.delete(open[2].id))])
-        for dark in [false, true] { try await render("ask" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 560, height: 380), AskView(request: "Move the first two to Monday and add the demo at 10", plan: plan) {}.environment(store)) }
-        let found = [d("Call about Sunday"), d("Fix the export button", .high), d("Ask for the slides", nil, TimeOfDay(15)), d("Start running", .low, keep: false)]
+        // The panel: empty, with answers, waiting, failed, and in every width.
         for dark in [false, true] {
-            let end = dark ? "-dark" : ""
-            try await render("braindump" + end, dark: dark, size: CGSize(width: 600, height: 400), BrainDumpView {}.environment(store))
-            try await render("braindump-found" + end, dark: dark, size: CGSize(width: 600, height: 400), BrainDumpView(found: found) {}.environment(store))
+            let end = dark ? "-dark" : "", nav = Navigator(); nav.openAI(); try await render("ai-empty" + end, dark: dark, size: CGSize(width: 1360, height: 860), nav: nav, RootView().environment(store))
+            nav.chat.ask("call about sunday\nexport button is broken again, urgent\nask for the slides by friday 3pm", .brainDump, in: store); try await answered(nav.chat)
+            #expect(nav.chat.messages.last?.rows.count == 3)
+            nav.chat.ask("Move the first two to Friday and drop the docs task", in: store); try await answered(nav.chat); #expect(nav.chat.messages.last?.rows.count == 3)
+            try await render("ai-chat" + end, dark: dark, size: CGSize(width: 1360, height: 860), nav: nav, RootView().environment(store))
+            nav.chat.ask("fail", in: store); try await answered(nav.chat); #expect(nav.chat.messages.last?.from == .problem)
+            if !dark { try await render("ai-failed", size: CGSize(width: 1000, height: 700), nav: nav, RootView().environment(store)) }
         }
+        let nav = Navigator(); nav.openAI(); nav.chat.ask("wait", in: store); try await render("ai-waiting", size: CGSize(width: 700, height: 700), nav: nav, RootView().environment(store)); #expect(nav.chat.waiting); nav.chat.stop(); #expect(nav.chat.draft == "wait")
     }
 
     @Test func cardColours() async throws {

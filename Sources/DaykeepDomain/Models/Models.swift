@@ -137,11 +137,11 @@ public struct TaskLabel: Identifiable, Equatable, Codable, Sendable {
     public var countsAsWork: Bool
     /// Words that send a task to this label's lane.
     public var keywords: [String]
-    /// Its tasks get a card of their own each day.
+    /// Its tasks get a card of their own each day. Off unless you turn it on, so a day is one card.
     public var hasLane: Bool
     public var order: Double
 
-    public init(id: UUID = UUID(), name: String, color: CardColor, countsAsWork: Bool = true, keywords: [String] = [], hasLane: Bool = true, order: Double = 0) {
+    public init(id: UUID = UUID(), name: String, color: CardColor, countsAsWork: Bool = true, keywords: [String] = [], hasLane: Bool = false, order: Double = 0) {
         self.id = id; self.name = name; self.color = color; self.countsAsWork = countsAsWork; self.keywords = keywords; self.hasLane = hasLane; self.order = order
     }
 

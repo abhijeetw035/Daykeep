@@ -57,8 +57,8 @@ enum AppAction: String, CaseIterable, Identifiable {
         case .find: nav.find()
         case .focus: nav.show(.board); nav.showsFocus = true
         case .timer: if store.running != nil { store.stopTimer() } else if let t = store.focus.first { store.startTimer(t.id); store.notice = Notice(text: "Timer started on “\(t.text.prefix(40))”", canUndo: false) }
-        case .ask: nav.editing = nil; nav.sheet = .ask("")
-        case .brainDump: nav.editing = nil; nav.sheet = .brainDump
+        case .ask: nav.openAI()
+        case .brainDump: nav.openAI(dumping: true)
         case .copyStandup: Task { let live = await store.standup().text; StandupCard.copy(store.standupEdit ?? live); store.notice = Notice(text: "Standup copied", canUndo: false) }
         case .weeklyReview: nav.editing = nil; nav.sheet = .weekly
         case .board: nav.show(.board); case .week: nav.show(.week); case .scheduled: nav.show(.scheduled); case .review: nav.show(.review); case .archive: nav.show(.archive)

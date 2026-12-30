@@ -19,9 +19,9 @@ struct LabelEditor: View {
                 HStack(alignment: .top) { Text("Colour"); Spacer(); ColorSwatches(selected: label.color, dots: true, size: 24, gap: 12) { label.color = $0 } }.padding(.vertical, 11).modifier(RowLine())
                 HStack(alignment: .top, spacing: 14) { Text("Words").padding(.top, 3); WordChips(words: $label.keywords).frame(maxWidth: .infinity, alignment: .trailing) }.padding(.vertical, 9).modifier(RowLine())
             }
-            Text(label.hasLane ? "New tasks with one of these words get this label." : "Words only work when the label has its own card.").font(.system(size: 13)).foregroundStyle(Palette.soft).padding(.horizontal, 2)
+            Text("New tasks with one of these words get this label.").font(.system(size: 13)).foregroundStyle(Palette.soft).padding(.horizontal, 2)
             RowGroup {
-                GroupSwitch("Its own card each day", isOn: $label.hasLane)
+                GroupSwitch("Its own card each day", "Off: its tasks are on the day’s card, with the label under them", isOn: $label.hasLane)
                 GroupSwitch("Counts as work, so it goes in Standup", isOn: $label.countsAsWork)
             }
             HStack(spacing: 8) {

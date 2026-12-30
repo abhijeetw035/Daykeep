@@ -63,6 +63,13 @@ public struct Notice: Equatable, Sendable {
     public var ai: AIController?
     @ObservationIgnored private var didStart = false
     @ObservationIgnored var aiTask: Task<Void, Never>?
+    @ObservationIgnored var lateTask: Task<Void, Never>?
+    /// Goes up when a task becomes late.
+    public internal(set) var lateTick = 0
+    /// The standup as it is now. `nil` until it has been worked out for the first time.
+    public internal(set) var standupNow: Standup?
+    /// The last change added a task, which takes a little longer to open up than one leaving.
+    @ObservationIgnored public internal(set) var addedLast = false
     @ObservationIgnored var didReload: (@MainActor () -> Void)?
     @ObservationIgnored let parser = QuickParser()
 
@@ -171,18 +178,24 @@ public struct Notice: Equatable, Sendable {
     /// Past cards stay on the board until they are archived.
     func reload() async throws {
         let days = settings.archiveAfterDays
-        let loaded = try await repository.board(from: today.adding(days: days == 0 ? -30 : -days))
-        let late = try await repository.openTasks(before: today)
+        // Loaded first and assigned together, so the page changes once and nothing follows a moment later.
+        let loaded = try await repository.board(from: today.adding(days: days == 0 ? -30 : -days)), late = try await repository.openTasks(before: today)
+        let r = try await repository.rules(), l = try await repository.labels(), hidden = Set(try await saved("standupHidden") as [String])
+        let made: [Template] = try await saved("templates"), t: [TimeEntry] = try await saved("times")
+        let finished = isReady && settings.showsStandup ? try await repository.completed(from: standupStart, to: .distantFuture) : nil
         // Only assign what changed, so SwiftUI only redraws that.
+        addedLast = loaded.reduce(0) { $0 + $1.tasks.count } > board.reduce(0) { $0 + $1.tasks.count }
         if loaded != board { board = loaded }
-        let r = try await repository.rules(); if r != rules { rules = r }
+        if r != rules { rules = r }
         let groups = BacklogBuilder.groups(late.map { ($0.day, $0.task) }, today: today, waiting: waiting)
         if groups != backlog { backlog = groups }
-        let l = try await repository.labels(); if l != labels { labels = l }
-        let hidden = Set(try await saved("standupHidden") as [String]); if hidden != standupHidden { standupHidden = hidden }
-        let made: [Template] = try await saved("templates"); if made != templates { templates = made }
-        let t: [TimeEntry] = try await saved("times"); if t != times { times = t }
+        if l != labels { labels = l }
+        if hidden != standupHidden { standupHidden = hidden }
+        if made != templates { templates = made }
+        if t != times { times = t }
+        if let finished { let s = standup(finished: finished); if s != standupNow { standupNow = s } }
         revision += 1
+        watchLate()
         didReload?()
     }
 
@@ -192,9 +205,12 @@ public struct Notice: Equatable, Sendable {
             today = LocalDate(clock.now, calendar: clock.calendar)
             if let data = try await repository.value("settings"), let s = try? JSONDecoder().decode(AppSettings.self, from: data) { settings = s }
             standupEdit = try await repository.value("standup").flatMap { try? JSONDecoder().decode(StandupEdit.self, from: $0) }.flatMap { $0.day == today ? $0.text : nil }
+            try await repository.apply(try await oneCardADay())
             try await repository.apply(try await morningChanges())
             try await reload()
             isReady = true
+            // The Board doesn't wait for the first one.
+            if standupNow == nil { Task { [weak self] in if let s = await self?.standup(), self?.standupNow == nil { self?.standupNow = s } } }
             // Quitting stops the timer, so one still running means Daykeep or the Mac went down.
             if !didStart, let r = running, timerGap == nil { timerGap = TimerGap(entry: r.id, from: r.start, closed: true) }
             didStart = true

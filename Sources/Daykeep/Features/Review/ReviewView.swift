@@ -6,13 +6,36 @@ struct ReviewView: View {
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
     @State private var start: LocalDate?
-    @State private var review: WeekReview?
-    @State private var older: [(week: WeekReview, cards: [CardWithTasks])] = []
-    @State private var insights: Insights?
-    @State private var loaded = false
+    /// Loaded together, so the page fills once.
+    struct Shown {
+        var start: LocalDate?
+        var review: WeekReview
+        var older: [(week: WeekReview, cards: [CardWithTasks])] = []
+        var insights: Insights?
+        /// - Parameter start: the week you chose. Without one, the last full week.
+        @MainActor static func load(_ store: DaykeepStore, start chosen: LocalDate?) async -> Shown {
+            let thisWeek = store.today.startOfWeek(firstDay: store.settings.weekStart), saved = await store.reviewedWeeks()
+            var start = chosen, r = await store.review(of: chosen ?? thisWeek.adding(days: -7))
+            // Nothing last week, for example on the first day: this week is more useful.
+            if chosen == nil, r.isEmpty { let now = await store.review(of: thisWeek); if saved.isEmpty || !now.isEmpty { start = thisWeek; r = now } }
+            var out = Shown(start: start, review: r, insights: nil)
+            for w in saved.prefix(26) { out.older.append((await store.review(of: w.start), w.cards)) }
+            out.insights = await store.insights(); return out
+        }
+    }
+    @State private var data: Shown?
+    private var review: WeekReview? { data?.review }
+    private var older: [(week: WeekReview, cards: [CardWithTasks])] { data?.older ?? [] }
+    private var insights: Insights? { data?.insights }
+    private var loaded: Bool { data != nil }
     @State private var copied = false
     @Environment(Navigator.self) private var nav
     private struct Key: Equatable { let start: LocalDate?, revision: Int }
+
+    init(open: @escaping (UUID) -> Void) {
+        self.open = open; let first: Shown? = PageData.shared.first(.review)
+        _data = State(initialValue: first); _start = State(initialValue: first?.start)
+    }
 
     /// The last full week, until you choose another.
     private var shown: LocalDate { start ?? thisWeek.adding(days: -7) }
@@ -36,17 +59,9 @@ struct ReviewView: View {
                 }
             }.page()
         }
-        .task(id: Key(start: shown, revision: store.revision)) {
-            let r = await store.review(of: shown)
-            // Nothing last week, for example on the first day: this week is more useful.
-            if start == nil, r.isEmpty {
-                let saved = await store.reviewedWeeks(), now = await store.review(of: thisWeek)
-                if saved.isEmpty || !now.isEmpty { start = thisWeek; return }
-            }
-            var list: [(WeekReview, [CardWithTasks])] = []
-            for w in await store.reviewedWeeks().prefix(26) { list.append((await store.review(of: w.start), w.cards)) }
-            if !Task.isCancelled { review = r; older = list; copied = false }
-            let i = await store.insights(); if !Task.isCancelled { insights = i; loaded = true }
+        .task(id: Key(start: start, revision: store.revision)) {
+            let new = await Shown.load(store, start: start)
+            if !Task.isCancelled { data = new; copied = false; if start != new.start { start = new.start } }
         }
     }
 

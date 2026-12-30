@@ -77,7 +77,7 @@ extension DaykeepStore {
 
     func task(from rule: Rule, on card: Card, offset: Double = 0) -> TaskItem {
         let day = card.day ?? today
-        return TaskItem(cardID: card.id, text: rule.text, priority: rule.priority ?? settings.priorityEngine.priority(for: rule.text), priorityIsManual: rule.priority != nil, blocker: rule.blocker, labelIDs: rule.labelIDs + [card.laneLabelID].compactMap { $0 }.filter { !rule.labelIDs.contains($0) },
+        return TaskItem(cardID: card.id, text: rule.text, priority: rule.priority ?? settings.priorityEngine.priority(for: rule.text), priorityIsManual: rule.priority != nil, blocker: rule.blocker, labelIDs: rule.labelIDs + [card.laneLabelID ?? (rule.labelIDs.isEmpty ? KeywordStep.label(for: rule.text, in: labels)?.id : nil)].compactMap { $0 }.filter { !rule.labelIDs.contains($0) },
                         remindAt: rule.time.map { day.at($0, calendar: clock.calendar) }, ruleID: rule.id, originDay: day, createdAt: now, order: now.timeIntervalSince1970 + offset)
     }
 

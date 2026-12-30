@@ -5,6 +5,7 @@ import SwiftUI
 
 /// Pages, labels, then Archive, Trash and three small icons. Only icons in a narrow window.
 struct Sidebar: View {
+    static func width(narrow: Bool) -> CGFloat { narrow ? 60 : 204 }
     let narrow: Bool
     @Environment(DaykeepStore.self) private var store
     @Environment(Navigator.self) private var nav
@@ -36,7 +37,7 @@ struct Sidebar: View {
             }
         }
         // Window buttons sit in the space above the name.
-        .padding(EdgeInsets(top: narrow ? 36 : 42, leading: narrow ? 8 : 12, bottom: 16, trailing: narrow ? 8 : 12)).frame(width: narrow ? 60 : 204).frame(maxHeight: .infinity, alignment: .top)
+        .padding(EdgeInsets(top: narrow ? 36 : 42, leading: narrow ? 8 : 12, bottom: 16, trailing: narrow ? 8 : 12)).frame(width: Self.width(narrow: narrow)).frame(maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .topTrailing) { if !narrow { SidebarToggle().padding(.top, 2).padding(.trailing, 8) } }
         .background(SidebarGlass()).accessibilityElement(children: .contain).accessibilityLabel("Sidebar")
     }
