@@ -20,21 +20,21 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     let clock = FixedClock(), repo: SQLiteRepository, store: DaykeepStore, fake = FakeAI(), secrets = FakeSecrets(), ai: AIController
     init() async throws {
         repo = try SQLiteRepository(url: nil); store = DaykeepStore(repository: repo, clock: clock); store.start(); await store.settled()
-        let f = fake; ai = AIController(store: store, secrets: secrets) { _, _ in f }; store.ai = ai
-        try await ai.connect(" key "); await store.settled()
+        let f = fake; ai = AIController(store: store, secrets: secrets) { _ in f }; store.ai = ai
+        try await ai.connect(" gsk_key "); await store.settled()
     }
 
     func add(_ s: String, _ answer: String? = nil) async { if let answer { fake.answers = [.success(answer)] }; store.add(s); await store.settled(); await store.aiTask?.value; await store.settled() }
     func only(_ s: String) async throws -> (TaskItem, Card) { let t = try #require(try await repo.everything().tasks.first { $0.text == s }); return (t, try #require(try await repo.card(t.cardID)?.card)) }
 
     @Test func aKeyIsOnlySavedWhenItWorks() async throws {
-        #expect(ai.isOn && secrets.secret == "key" && store.settings.aiModel == "model-b")
+        #expect(ai.isOn && secrets.secret == "gsk_key" && store.settings.aiService == .groq && store.settings.aiModel == "model-b")
         try ai.disconnect(); #expect(!ai.isOn && secrets.secret == nil)
-        fake.keyWorks = false; await #expect(throws: AIError.badKey) { try await ai.connect("bad") }
+        fake.keyWorks = false; await #expect(throws: AIError.badKey) { try await ai.connect("gsk_bad") }
         #expect(secrets.secret == nil && !ai.isOn)
     }
 
-    @Test func theKeyIsNeverInAnExport() async throws { try await ai.connect("very-secret"); let file = String(decoding: try await store.exportData(), as: UTF8.self); #expect(!file.contains("very-secret")) }
+    @Test func theKeyIsNeverInAnExport() async throws { try await ai.connect("very-secret", service: .mistral); let file = String(decoding: try await store.exportData(), as: UTF8.self); #expect(!file.contains("very-secret")) }
 
     @Test func fillsOnlyWhatIsMissing() async throws {
         await add("dinner once we land, two days from now", #"{"date":"2026-12-19","time":"19:00","label":null}"#)
@@ -121,7 +121,7 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
 
     @Test func aQuestionGetsAnAnswer() async throws {
         fake.answers = [.success(#"{"reply":"Nothing is due today.","actions":[]}"#)]; let plan = await store.plan("what's due?"); #expect(plan == AIPlan(reply: "Nothing is due today.", steps: []))
-        fake.answers = [.success("{}"), .success("{}")]; let none = await store.plan("hm"); #expect(none == nil && store.notice?.text == AIError.badAnswer.message)
+        fake.answers = [.success("{}"), .success("{}")]; let none = await store.plan("hm"); #expect(none == nil && store.notice?.text == AIError.badAnswer.message("Groq"))
     }
 
     @Test func theWordsStayWhenTheDayIsNotUsed() async throws {
@@ -167,7 +167,7 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     @Test func aFailureSaysWhyAndChangesNothing() async throws {
         store.updateSettings { $0.aiTimes = false }; await add("Launch"); fake.answers = [.failure(.busy)]
         await store.breakIntoSteps(store.board[0].tasks[0].id); await store.settled()
-        #expect(store.board[0].tasks.count == 1 && store.notice?.text == AIError.busy.message && ai.busy == nil)
+        #expect(store.board[0].tasks.count == 1 && store.notice?.text == AIError.busy.message("Groq") && ai.busy == nil)
     }
 }
 
@@ -177,49 +177,102 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     let k = KeyFile(folder: folder); #expect(k.read() == nil); try k.save(nil)
     try k.save("one"); try k.save("two"); #expect(KeyFile(folder: folder).read() == "two")
     #expect(try FileManager.default.attributesOfItem(atPath: k.url.path)[.posixPermissions] as? Int == 0o600)
-    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["groq-key"])
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["ai-key"])
     try k.save(nil); #expect(k.read() == nil)
+    try Data("gsk_old\n".utf8).write(to: folder.appending(path: "groq-key")); #expect(k.read() == "gsk_old") // from before 4.0
+    try k.save("new"); #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["ai-key"] && k.read() == "new")
 }
 
-/// Stands in for Groq's server.
+/// Stands in for a service on the internet. Answers in turn; the last one stays.
 final class StubServer: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var reply: (Int, String) = (200, "{}"), failure: URLError?, last: URLRequest?, body = Data()
+    nonisolated(unsafe) static var replies: [(Int, String)] = [], failure: URLError?, asked: [(request: URLRequest, body: [String: Any])] = []
     override class func canInit(with _: URLRequest) -> Bool { true }
     override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
     override func startLoading() {
-        Self.last = request; Self.body = Data()
-        if let s = request.httpBodyStream { s.open(); var b = [UInt8](repeating: 0, count: 4096); while case let n = s.read(&b, maxLength: 4096), n > 0 { Self.body.append(contentsOf: b[..<n]) } }
+        var body = Data()
+        if let s = request.httpBodyStream { s.open(); var b = [UInt8](repeating: 0, count: 4096); while case let n = s.read(&b, maxLength: 4096), n > 0 { body.append(contentsOf: b[..<n]) } }
+        Self.asked.append((request, (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]))
         if let f = Self.failure { client?.urlProtocol(self, didFailWithError: f); return }
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: Self.reply.0, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.reply.1.utf8)); client?.urlProtocolDidFinishLoading(self)
+        let (code, text) = Self.replies.count > 1 ? Self.replies.removeFirst() : Self.replies[0]
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(text.utf8)); client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
 }
 
-@Suite(.serialized) struct GroqTests {
-    let groq: GroqProvider
-    init() { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [StubServer.self]; groq = GroqProvider(key: "k", model: "m", session: URLSession(configuration: c)); StubServer.failure = nil }
+@Suite(.serialized) struct ServiceTests {
+    let session: URLSession
+    init() { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [StubServer.self]; session = URLSession(configuration: c); StubServer.failure = nil; StubServer.asked = []; StubServer.replies = [(200, "{}")] }
+    func open(_ s: AIService, _ address: String = "") -> OpenAIProvider { OpenAIProvider(AISetup(service: s, address: address, key: "k", model: "m"), session: session) }
+    var claude: ClaudeProvider { ClaudeProvider(AISetup(service: .claude, key: "k", model: "m"), session: session) }
+    var last: (request: URLRequest, body: [String: Any]) { StubServer.asked.last! }
 
-    @Test func requestAndAnswer() async throws {
-        StubServer.reply = (200, #"{"choices":[{"message":{"content":"{\"steps\":[\"a\"]}"}}]}"#)
-        #expect(try await groq.answer(system: "s", user: "u") == Data(#"{"steps":["a"]}"#.utf8))
-        #expect(StubServer.last?.url?.absoluteString == "https://api.groq.com/openai/v1/chat/completions" && StubServer.last?.value(forHTTPHeaderField: "Authorization") == "Bearer k")
-        let body = try #require(JSONSerialization.jsonObject(with: StubServer.body) as? [String: Any])
-        #expect(body["model"] as? String == "m" && (body["response_format"] as? [String: String]) == ["type": "json_object"] && (body["messages"] as? [[String: String]])?.map { $0["role"] } == ["system", "user"])
+    @Test(arguments: [(AIService.openAI, "https://api.openai.com/v1/chat/completions"), (.gemini, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"), (.groq, "https://api.groq.com/openai/v1/chat/completions"), (.openRouter, "https://openrouter.ai/api/v1/chat/completions"), (.xAI, "https://api.x.ai/v1/chat/completions"), (.mistral, "https://api.mistral.ai/v1/chat/completions"), (.deepSeek, "https://api.deepseek.com/chat/completions"), (.other, "http://localhost:11434/v1/chat/completions")])
+    func servicesLikeOpenAI(_ s: AIService, _ url: String) async throws {
+        StubServer.replies = [(200, #"{"choices":[{"message":{"content":"{\"steps\":[\"a\"]}"}}]}"#)]
+        #expect(try await open(s, "http://localhost:11434/v1").answer(system: "s", user: "u") == Data(#"{"steps":["a"]}"#.utf8))
+        #expect(last.request.url?.absoluteString == url && last.request.value(forHTTPHeaderField: "Authorization") == "Bearer k" && last.body["model"] as? String == "m")
+        #expect((last.body["response_format"] as? [String: String]) == ["type": "json_object"] && (last.body["temperature"] != nil) == (s == .groq))
+    }
+
+    @Test func claudeHasItsOwnWay() async throws {
+        StubServer.replies = [(200, #"{"content":[{"type":"thinking","thinking":"{no}"},{"type":"text","text":"Here you are:\n```json\n{\"a\":1}\n```"}]}"#)]
+        #expect(try await claude.answer(system: "s", user: "u") == Data(#"{"a":1}"#.utf8))
+        #expect(last.request.url?.absoluteString == "https://api.anthropic.com/v1/messages" && last.request.value(forHTTPHeaderField: "x-api-key") == "k" && last.request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21" && last.request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(last.body["temperature"] == nil && last.body["max_tokens"] as? Int == 8000 && (last.body["system"] as? String)?.hasPrefix("s") == true && (last.body["messages"] as? [[String: String]])?.map { $0["role"] } == ["user"])
+        StubServer.replies = [(200, #"{"data":[{"id":"claude-opus-5-6"},{"id":"claude-haiku-5-5"}]}"#)]; #expect(try await claude.models() == ["claude-opus-5-6", "claude-haiku-5-5"])
+    }
+
+    @Test func aModelWithoutJSONModeIsAskedPlainly() async throws {
+        StubServer.replies = [(400, #"{"error":"response_format is not supported"}"#), (200, #"{"choices":[{"message":{"content":"Sure! {\"a\":1}"}}]}"#)]
+        #expect(try await open(.other, "https://x.test/v1").answer(system: "", user: "") == Data(#"{"a":1}"#.utf8) && StubServer.asked.count == 2 && last.body["response_format"] == nil)
     }
 
     @Test func onlyChatModels() async throws {
-        StubServer.reply = (200, #"{"data":[{"id":"openai/gpt-oss-20b","active":true,"context_window":131072},{"id":"whisper-large-v3","active":true,"context_window":448},{"id":"meta-llama/llama-prompt-guard-2-86m","context_window":512},{"id":"canopylabs/orpheus-v1-english","context_window":4000},{"id":"old","active":false,"context_window":131072}]}"#)
-        #expect(try await groq.models() == ["openai/gpt-oss-20b"])
+        StubServer.replies = [(200, #"{"data":[{"id":"openai/gpt-oss-20b","active":true,"context_window":131072},{"id":"whisper-large-v3","active":true,"context_window":448},{"id":"meta-llama/llama-prompt-guard-2-86m","context_window":512},{"id":"old","active":false,"context_window":131072}]}"#)]
+        #expect(try await open(.groq).models() == ["openai/gpt-oss-20b"])
+        StubServer.replies = [(200, #"{"data":[{"id":"models/gemini-3-flash"},{"id":"models/gemini-embedding-001"},{"id":"models/imagen-4"},{"id":"models/gemini-3-pro-image-preview"}]}"#)]; #expect(try await open(.gemini).models() == ["gemini-3-flash"])
+        StubServer.replies = [(200, #"{"data":[{"id":"gpt-6.1-mini"},{"id":"gpt-realtime-2"},{"id":"text-embedding-3-small"},{"id":"o5"},{"id":"omni-moderation-latest"},{"id":"gpt-4o-transcribe"}]}"#)]; #expect(try await open(.openAI).models() == ["gpt-6.1-mini", "o5"])
+        StubServer.asked = []; StubServer.replies = [(401, "{}")]; await #expect(throws: AIError.badKey) { try await open(.openRouter).models() }; #expect(last.request.url?.path == "/api/v1/key") // its list is public, so the key is checked first
     }
 
-    @Test(arguments: [(401, AIError.badKey), (429, .busy), (400, .badAnswer), (503, .server(503)), (200, .badAnswer)]) func errors(_ code: Int, _ e: AIError) async {
-        StubServer.reply = (code, "{}"); await #expect(throws: e) { try await groq.answer(system: "", user: "") }
-    }
+    @Test(arguments: [(401, "{}", AIError.badKey), (400, #"[{"error":{"message":"Please pass a valid API key"}}]"#, .badKey), (400, #"{"error":"Incorrect API key provided."}"#, .badKey), (429, "{}", .busy), (529, "{}", .busy), (402, "{}", .noCredit), (404, "{}", .badModel), (400, "{}", .badAnswer), (503, "{}", .server(503)), (200, "{}", .badAnswer)])
+    func whatGoesWrong(_ code: Int, _ text: String, _ e: AIError) async { StubServer.replies = [(code, text)]; await #expect(throws: e) { try await open(.gemini).answer(system: "", user: "") }; await #expect(throws: e) { try await claude.answer(system: "", user: "") } }
 
     @Test func networkProblems() async {
-        StubServer.failure = URLError(.timedOut); await #expect(throws: AIError.tooSlow) { try await groq.models() }
-        StubServer.failure = URLError(.notConnectedToInternet); await #expect(throws: AIError.offline) { try await groq.models() }
-        #expect(GroqProvider.session.configuration.timeoutIntervalForResource == 10 && GroqProvider.session.configuration.urlCache?.diskCapacity ?? 0 == 0)
+        StubServer.failure = URLError(.timedOut); await #expect(throws: AIError.tooSlow) { try await open(.groq).models() }
+        StubServer.failure = URLError(.notConnectedToInternet); await #expect(throws: AIError.offline) { try await claude.models() }
+        #expect(AIClient.session.configuration.timeoutIntervalForResource == 45 && AIClient.session.configuration.urlCache?.diskCapacity ?? 0 == 0)
+    }
+
+    @Test func keysSayWhoseTheyAre() {
+        for (k, s) in [("sk-ant-api03-x", AIService.claude), ("sk-or-v1-x", .openRouter), ("sk-proj-x", .openAI), ("gsk_x", .groq), ("AIzaSyx", .gemini), ("xai-x", .xAI)] { #expect(AIService.of(key: k) == s) }
+        #expect(AIService.of(key: "sk-12345") == nil && AIService.of(key: "") == nil) // could be DeepSeek or an old OpenAI key
+        #expect(AIService.checked(address: " https://ai.example.com/v1/ ") == "https://ai.example.com/v1" && AIService.checked(address: "http://localhost:11434/v1") != nil)
+        for bad in ["http://ai.example.com/v1", "ftp://x", "", "ai.example.com", "https://me:pw@x.com/v1", "http://localhost.evil.com/v1"] { #expect(AIService.checked(address: bad) == nil, "\(bad)") }
+    }
+
+    @MainActor @Test func theFirstModelIsASmallNewOne() {
+        #expect(AIController.usual(["claude-opus-5-6", "claude-haiku-4-5-20251001", "claude-haiku-5-5"]) == "claude-haiku-5-5" && AIController.usual(["gemini-2.5-flash", "gemini-3-flash", "gemini-3-flash-lite", "gemini-3-pro"]) == "gemini-3-flash")
+        #expect(AIController.usual(["llama-x", "openai/gpt-oss-20b"]) == "openai/gpt-oss-20b" && AIController.usual(["a", "b"]) == "a" && AIController.usual([]) == nil)
+    }
+}
+
+@MainActor struct ServiceChoiceTests {
+    final class Seen: @unchecked Sendable { var setups: [AISetup] = [] }
+    @Test func theServiceIsRemembered() async throws {
+        let repo = try SQLiteRepository(url: nil), store = DaykeepStore(repository: repo, clock: FixedClock()), secrets = FakeSecrets(), seen = Seen(), f = FakeAI(); store.start(); await store.settled()
+        let ai = AIController(store: store, secrets: secrets) { seen.setups.append($0); return f }; store.ai = ai
+        await #expect(throws: AIError.unknownKey) { try await ai.connect("mystery") }; await #expect(throws: AIError.badAddress) { try await ai.connect("k", service: .other, address: "http://far.away") }; #expect(!ai.isOn && seen.setups.isEmpty)
+        try await ai.connect("sk-ant-1"); await store.settled(); #expect(store.settings.aiService == .claude && ai.name == "Claude")
+        try await ai.connect("", service: .other, address: "http://localhost:11434/v1/"); await store.settled(); #expect(ai.isOn && ai.name == "localhost" && store.settings.aiAddress == "http://localhost:11434/v1" && seen.setups.last?.address == "http://localhost:11434/v1")
+        let again = DaykeepStore(repository: repo, clock: FixedClock()); again.start(); await again.settled(); let later = AIController(store: again, secrets: secrets) { _ in f }; #expect(later.isOn && again.settings.aiService == .other)
+        try ai.disconnect(); await store.settled(); #expect(!ai.isOn && store.settings.aiService == nil && secrets.secret == nil)
+    }
+
+    @Test func aGroqKeyFromBefore4KeepsWorking() throws {
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"aiModel":"openai/gpt-oss-20b"}"#.utf8)); #expect(s.aiService == .groq && s.aiModel == "openai/gpt-oss-20b")
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).aiService == nil)
+        var t = s; t.aiService = .gemini; #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(t)) == t)
     }
 }

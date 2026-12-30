@@ -21,7 +21,7 @@ struct StandupCard: View {
                     // The hidden text gives the field its height, so it grows with what you write.
                     Text((draft ?? "") + "\n ").font(.system(size: 15)).padding(12).frame(maxWidth: .infinity, minHeight: 160, maxHeight: 420, alignment: .topLeading).hidden().accessibilityHidden(true)
                         .overlay { TextEditor(text: Binding { draft ?? "" } set: { draft = $0 }).font(.system(size: 15)).foregroundStyle(Palette.ink).scrollContentBackground(.hidden).scrollIndicators(.never).focused($focused).padding(.vertical, 12).padding(.horizontal, 8) }
-                        .background(Palette.background, in: .rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? Palette.accent : Palette.outline) }
+                        .background(Palette.background, in: .rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.outline)) }
                         .environment(\.cardColor, .white)
                 } else { Button(action: begin) { words.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).accessibilityHint("Edits the standup") }
             }
@@ -88,7 +88,7 @@ struct FocusPanel: View {
             ForEach(store.focus) { t in
                 HStack(alignment: .top, spacing: 12) {
                     Checkbox(task: t).padding(.top, 1)
-                    VStack(alignment: .leading, spacing: 1) { Text(IssueNumber.split(t.text).text).font(.system(size: 16)); Text(FocusRanker.reason(t, today: store.today, now: store.clock.now, calendar: store.clock.calendar)).font(.system(size: 14)).foregroundStyle(Palette.soft) }
+                    VStack(alignment: .leading, spacing: 1) { Text(t.text).font(.system(size: 16)); Text(FocusRanker.reason(t, today: store.today, now: store.clock.now, calendar: store.clock.calendar)).font(.system(size: 14)).foregroundStyle(Palette.soft) }
                     Spacer(minLength: 0)
                     TimerButton(task: t.id)
                 }.padding(.vertical, 6).contentShape(.rect).onTapGesture { open(t.cardID) }

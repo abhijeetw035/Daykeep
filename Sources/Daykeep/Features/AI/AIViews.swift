@@ -6,6 +6,8 @@ import SwiftUI
 struct AISettings: View {
     @Environment(DaykeepStore.self) private var store
     @State private var key = ""
+    @State private var service: AIService?
+    @State private var address = ""
     @State private var problem: String?
     @State private var testing = false
     @FocusState private var focused: Bool
@@ -13,19 +15,23 @@ struct AISettings: View {
     var body: some View {
         if let ai = store.ai {
             SettingsPage(title: "AI") {
+                let found = service ?? AIService.of(key: key)
                 RowGroup {
                     if ai.hasKey {
-                        GroupRow("Groq key", "Kept only on this Mac") { Button("Remove") { do { try ai.disconnect() } catch { problem = error.localizedDescription } }.buttonStyle(PanelButton()) }
-                        GroupRow("Model") { PopUp(title: "Model", selection: store.setting(\.aiModel), options: (ai.models.contains(store.settings.aiModel) ? ai.models : [store.settings.aiModel] + ai.models).map { ($0, $0) }) }
+                        GroupRow("Service", store.settings.aiService == .other ? store.settings.aiAddress : "") { Text(store.settings.aiService?.name ?? "").foregroundStyle(Palette.soft) }
+                        GroupRow("Key", "Kept only on this Mac") { Button("Remove") { do { try ai.disconnect(); problem = nil; service = nil } catch { problem = error.localizedDescription } }.buttonStyle(PanelButton()) }
+                        GroupRow("Model", "A smaller one is faster and costs less") { PopUp(title: "Model", selection: store.setting(\.aiModel), options: (ai.models.contains(store.settings.aiModel) ? ai.models : [store.settings.aiModel] + ai.models).map { ($0, $0) }) }
                     } else {
-                        GroupRow("Groq key", "Kept only on this Mac. AI is off until you add one.") { SecureField("Groq key", text: $key, prompt: Text("")).textFieldStyle(.plain).placeholder("gsk_…", when: key.isEmpty).focused($focused).softField(220).onSubmit { connect(ai) } }
+                        GroupRow("Your key", "From Claude, OpenAI, Gemini, Groq or another service. Kept only on this Mac.") { SecureField("Your key", text: $key, prompt: Text("")).textFieldStyle(.plain).placeholder("Paste it here", when: key.isEmpty).focused($focused).softField(220).onSubmit { connect(ai) } }
+                        GroupRow("Service") { PopUp(title: "Service", selection: Binding { found } set: { service = $0 }, options: [(nil, key.isEmpty ? "Found from your key" : "Choose…")] + AIService.allCases.map { ($0, $0 == .other ? "Other…" : $0.name) }) }
+                        if found == .other { GroupRow("Address", "Any service that works like OpenAI’s. A model on this Mac needs no key.") { TextField("Address", text: $address, prompt: Text("")).textFieldStyle(.plain).placeholder("http://localhost:11434/v1", when: address.isEmpty).softField(260).onSubmit { connect(ai) } } }
                     }
-                }
+                }.onChange(of: key) { if let s = AIService.of(key: key) { service = s } }
                 if let problem { GroupNote(problem, danger: true) }
                 if !ai.hasKey {
                     HStack(spacing: 8) {
-                        Button("Get a key") { NSWorkspace.shared.open(URL(string: "https://console.groq.com/keys")!) }.buttonStyle(PanelButton())
-                        Button("Test and save") { connect(ai) }.buttonStyle(PanelButton(kind: .main)).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || testing)
+                        if let page = found?.keyPage, let url = URL(string: page) { Button("Get a \(found?.name ?? "") key") { NSWorkspace.shared.open(url) }.buttonStyle(PanelButton()) }
+                        Button("Test and save") { connect(ai) }.buttonStyle(PanelButton(kind: .main)).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty && found != .other || testing)
                         if testing { ProgressView().controlSize(.small) }
                     }
                 }
@@ -35,16 +41,16 @@ struct AISettings: View {
                     GroupSwitch("Choose a label", "Work and personal stay apart. Makes a Work label if you have none.", isOn: store.setting(\.aiLabels))
                     GroupSwitch("Improve the wording", "Changes your text: corrects spelling and makes it clearer. ⌘Z brings your words back.", isOn: store.setting(\.aiWording))
                 }.disabled(!ai.isOn)
-                GroupNote("When AI is on, the text of the tasks and notes it works on is sent to Groq, along with your labels, their words and today’s date. When you use Ask AI, your open tasks are sent too. Nothing else is.")
+                GroupNote("When AI is on, the text of the tasks and notes it works on is sent to \(ai.hasKey ? ai.name : "the service you choose"), along with your labels, their words and today’s date. When you use Ask AI, your open tasks are sent too. Nothing else is.")
             }.task { await ai.loadModels() }
         }
     }
 
     private func connect(_ ai: AIController) {
-        guard !testing, !key.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard !testing, service == .other || !key.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         testing = true; problem = nil
         Task {
-            do { try await ai.connect(key); key = "" } catch { problem = (error as? AIError)?.message ?? error.localizedDescription }
+            do { try await ai.connect(key, service: service, address: address); key = "" } catch { problem = (error as? AIError)?.message((service ?? AIService.of(key: key))?.name ?? "The service") ?? error.localizedDescription }
             testing = false
         }
     }
@@ -144,7 +150,7 @@ struct AskView: View {
                         }
                     }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: 320).fixedSize(horizontal: false, vertical: true)
                 }
-            } else if !busy { Text("Your open tasks are sent to Groq with this. Nothing changes until you agree.").font(.system(size: 13)).foregroundStyle(Palette.soft) }
+            } else if !busy { Text("Your open tasks are sent to \(store.ai?.name ?? "the AI") with this. Nothing changes until you agree.").font(.system(size: 13)).foregroundStyle(Palette.soft) }
             HStack(spacing: 8) {
                 if busy { ProgressView().controlSize(.small); Text("Thinking…").foregroundStyle(Palette.soft) }
                 Spacer()

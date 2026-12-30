@@ -38,7 +38,7 @@ DaykeepDomain      Models, typing parser, priority, repeats, left over, standup,
 
 ## AI
 
-`GroqProvider` implements `AIProvider`, which has two methods, so another service can take its place. `AIAssistant` writes the questions and checks every answer: dates must be within a year, times must exist, labels must be ones you have. `AIController` holds the key, which `KeyFile` keeps in a private file, and is the only thing that knows whether AI is on.
+`AIProvider` has two methods. `ClaudeProvider` speaks Anthropic's API, and `OpenAIProvider` the one nearly every other service understands. `AIService` lists the services with their addresses and recognises keys. An address you type must be https, or this Mac. `AIAssistant` writes the questions and checks every answer: dates must be within a year, times must exist, labels must be ones you have. `AIController` holds the key, which `KeyFile` keeps in a private file, and is the only thing that knows whether AI is on.
 
 A new task is always saved first. AI then fills gaps as a separate, undoable action, and only if the task hasn't changed in the meantime.
 
@@ -58,6 +58,7 @@ At launch `DataStore` checks the file. A damaged one is moved aside and the late
 - `Palette` holds every colour. `PaletteTests` fails if text on any card would drop below WCAG AA.
 - `Heading` holds the heading sizes. The font is in `Resources/Fonts`, and the system font takes its place if the file is missing.
 - `KeepCard` is the card every page uses, `TaskLine` the task on it, and `TaskMenu` everything you can do with a task.
+- `DarkValues` has the ten colours that differ between dark themes. To add a theme, add a case to `AppSettings.DarkTheme` and a set of values; no screen needs to change.
 - `Tone` is a colour that follows the theme and the card it is on. In dark, violet and green cards are solid and need lighter text; `CardSurface` tells everything on a card which one it is.
 - `Panels` has the parts of popovers, windows and Settings: groups of rows, pop-ups, soft fields and buttons.
 - Animate with `.motion(value)`, which does nothing when Reduce Motion is on.
@@ -70,7 +71,7 @@ At launch `DataStore` checks the file. A damaged one is moved aside and the late
 
 `scripts/measure.sh` checks a built app on three years of data (1,100 cards, 11,000 tasks).
 
-| | Budget | 3.1.0 on an Apple Silicon Mac |
+| | Budget | 3.2.0 on an Apple Silicon Mac |
 |---|---|---|
 | Memory, window open | 60 MB | 60 to 62 MB |
 | Idle CPU | 0.5% | 0% |

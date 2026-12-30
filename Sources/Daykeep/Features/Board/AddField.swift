@@ -20,7 +20,6 @@ struct HintLine: View {
             ForEach(input.labels, id: \.self) { name in
                 if let known = store.labels.first(where: { $0.name == name }) { LabelTag(label: known) } else { Detail(text: "New label “\(name)”", icon: "plus") }
             }
-            if let n = IssueNumber.split(input.text).number { Detail(text: "Issue #\(n)", icon: "link") }
         }.note()
     }
 

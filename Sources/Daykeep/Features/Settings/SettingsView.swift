@@ -95,21 +95,21 @@ struct GeneralSettings: View {
     @Environment(DaykeepStore.self) private var store
     @State private var atLogin = SMAppService.mainApp.status == .enabled
     @State private var problem: String?
-    @FocusState private var focused: Bool
 
     var body: some View {
         SettingsPage(title: "General") {
             RowGroup {
                 GroupRow("Theme") { PopUp(title: "Theme", selection: store.setting(\.theme), options: AppSettings.Theme.allCases.map { ($0, $0.title) }) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Dark theme"); Text("Used whenever Daykeep is dark").font(.system(size: 13)).foregroundStyle(Palette.soft)
+                    DarkThemePicker(selection: store.setting(\.darkTheme)).padding(.top, 12)
+                }.padding(.vertical, 10).modifier(RowLine(height: 44))
                 GroupRow("Start the week on") { PopUp(title: "Start the week on", selection: store.setting(\.weekStart), options: [.monday, .sunday, .saturday].map { ($0, $0.long) }) }
                 GroupSwitch("Open Daykeep at login", problem ?? "", isOn: Binding { atLogin } set: { on in
                     do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; problem = nil } catch { problem = error.localizedDescription }
                     atLogin = SMAppService.mainApp.status == .enabled
                 })
                 GroupSwitch("Colour cards by priority", "Pink for high, yellow for mid, blue for low. Cards you coloured yourself stay as they are.", isOn: store.setting(\.colorsByPriority))
-                GroupRow("Issue link", "Turns #482 in a task into a link to this address") {
-                    TextField("Issue link", text: store.setting(\.issueBase), prompt: Text("")).textFieldStyle(.plain).placeholder("https://github.com/you/repo/issues/", when: store.settings.issueBase.isEmpty).focused($focused).softField(280)
-                }
             }
             RowGroup {
                 GroupSwitch("Show Standup on the Board", isOn: store.setting(\.showsStandup))

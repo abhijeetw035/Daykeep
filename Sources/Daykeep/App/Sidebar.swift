@@ -29,7 +29,7 @@ struct Sidebar: View {
                 row("Archive", "archivebox", .archive, soft: true); row("Trash", "trash", .trash, soft: true)
                 let tools = narrow ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
                 tools {
-                    AppearanceMenu().menuStyle(.button).buttonStyle(SpotStyle()).menuIndicator(.hidden).labelStyle(.iconOnly).foregroundStyle(Palette.soft).help("Theme")
+                    AppearanceButton()
                     HelpMenu().menuStyle(.button).buttonStyle(SpotStyle()).menuIndicator(.hidden).labelStyle(.iconOnly).foregroundStyle(Palette.soft).help("Help")
                     SettingsLink { Label("Settings", systemImage: "slider.horizontal.3") }.labelStyle(.iconOnly).buttonStyle(SpotStyle()).foregroundStyle(Palette.soft).help("Settings (⌘,)")
                 }.font(.system(size: 15)).padding(.horizontal, narrow ? 0 : 6).padding(.top, 4).frame(maxWidth: .infinity, alignment: narrow ? .center : .leading)
@@ -64,6 +64,14 @@ private struct SidebarRow<Icon: View>: View {
     }
 }
 
+/// One click between light and dark. Dark is the theme chosen in Settings.
+struct AppearanceButton: View {
+    @Environment(DaykeepStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    var body: some View { IconButton(title: scheme == .dark ? "Switch to light" : "Switch to dark", icon: "circle.lefthalf.filled") { store.updateSettings { [scheme] in $0.theme = scheme == .dark ? .light : .dark } } }
+}
+
+/// In the View menu at the top of the screen.
 struct AppearanceMenu: View {
     @Environment(DaykeepStore.self) private var store
     var body: some View {

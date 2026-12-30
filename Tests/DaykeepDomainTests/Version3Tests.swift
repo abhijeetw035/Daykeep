@@ -72,7 +72,8 @@ import Testing
     @Test func settingsFromBefore3KeepWorking() throws {
         let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"theme":"dark"}"#.utf8)); #expect(s.theme == .dark && !s.ringAgain && s.reviewDay == nil && s.shortcuts.isEmpty && s.sound == .standard && s.trashDays == 30 && s.archiveDays == 0)
         #expect(try JSONDecoder().decode(AppSettings.self, from: Data(#"{"deleteAfterYears":2}"#.utf8)).archiveDays == 730)
-        var t = s; t.reviewDay = .sunday; t.sound = .bell; t.shortcuts = ["focus": .quickAdd]; #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(t)) == t)
+        let strange = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"darkTheme":"neon","theme":"dark"}"#.utf8)); #expect(s.darkTheme == .night && strange.darkTheme == .night && strange.theme == .dark) // a name it doesn't know
+        var t = s; t.darkTheme = .plum; t.reviewDay = .sunday; t.sound = .bell; t.shortcuts = ["focus": .quickAdd]; #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(t)) == t)
     }
 
     @Test func howFarBackLeftOverGoes() {

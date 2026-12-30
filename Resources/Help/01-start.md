@@ -7,7 +7,7 @@ A red dot means high priority and a blue ring means low. Tasks without a dot are
 - **Week** shows seven days side by side.
 - **Scheduled** lists reminders and repeating tasks.
 - **Review** looks back at a week.
-- **Theme**, **Help** and **Settings** are the three icons at the bottom of the sidebar.
+- The half circle at the bottom of the sidebar switches between light and dark. **Help** and **Settings** are next to it.
 - The **menu bar icon** opens today's tasks from any app. You can tick them and add new ones there. Right-click it for the menu.
 ## Changing a task
 Point at a task for the arrow (move to tomorrow), the bell (add a reminder) and **More**. Right-clicking gives the same choices.

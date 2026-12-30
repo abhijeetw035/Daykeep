@@ -164,17 +164,17 @@ struct TaskRow: View {
     @State private var hovering = false
     @State private var popover: TaskPopover?
 
-    /// The field holds the whole text only while it is being edited. Otherwise the issue number is on the line below.
+    /// While true, what is typed wins over changes from elsewhere.
     @State private var editing = false
 
     var body: some View {
-        let active = hovering || focused || popover != nil, fresh = Ticking.shared.held[task.id] != nil, issue = IssueNumber.split(task.text).number, size: CGFloat = task.parentID == nil ? 16 : 15
+        let active = hovering || focused || popover != nil, fresh = Ticking.shared.held[task.id] != nil, size: CGFloat = task.parentID == nil ? 16 : 15
         HStack(alignment: .top, spacing: 12) {
             Checkbox(task: task).padding(.top, 1)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .top, spacing: 12) {
                     Group {
-                        if task.done || fresh { StruckText(text: AttributedString(shown), done: true, fresh: fresh).fixedSize(horizontal: false, vertical: true) } // a field can't cross out its text
+                        if task.done || fresh { StruckText(text: AttributedString(task.text), done: true, fresh: fresh).fixedSize(horizontal: false, vertical: true) } // a field can't cross out its text
                         else {
                             TextField("Task", text: $text, axis: .vertical).textFieldStyle(.plain).focused($focused)
                                 .onKeyPress(.return) { save(); next(); return .handled }
@@ -191,13 +191,13 @@ struct TaskRow: View {
                             .help("Priority: \(task.priority.name)\(task.priorityIsManual ? "" : " (automatic)"). Click to change")
                     }
                 }
-                if !task.done || fresh, !TaskDetails.isEmpty(task, lane: lane, steps: 0, issue: issue) { TaskDetails(task: task, day: day, lane: lane, issue: issue) }
+                if !task.done || fresh, !TaskDetails.isEmpty(task, lane: lane, steps: 0) { TaskDetails(task: task, day: day, lane: lane) }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 8).frame(minHeight: 40, alignment: .top).padding(.leading, task.parentID == nil ? 0 : 30)
         .background { if active { RoundedRectangle(cornerRadius: 8).fill(Palette.hover).padding(.horizontal, -8) } }
         .contentShape(.rect).onHover { hovering = $0 }.contextMenu { menu }
-        .onChange(of: task.text, initial: true) { if !editing { text = shown } }
+        .onChange(of: task.text, initial: true) { if !editing { text = task.text } }
     }
 
     private var actions: some View {
@@ -211,7 +211,6 @@ struct TaskRow: View {
     }
 
     private var menu: some View { TaskMenu(task: task, day: day, lane: lane, edit: { focused = true }) { popover = $0 } }
-    private var shown: String { IssueNumber.split(task.text).text }
     private func save() { if editing, text != task.text { store.rename(task.id, text) } }
-    private func finish() { save(); if editing { editing = false; text = IssueNumber.split(text).text } }
+    private func finish() { save(); if editing { editing = false } }
 }

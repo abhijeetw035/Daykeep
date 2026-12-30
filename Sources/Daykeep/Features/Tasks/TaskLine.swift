@@ -2,16 +2,15 @@ import DaykeepDomain
 import DaykeepServices
 import SwiftUI
 
-/// The small line under a task: reminder, repeat, blocked, steps, issue, label. Only what is set.
+/// The small line under a task: reminder, repeat, blocked, steps, label. Only what is set.
 struct TaskDetails: View {
     let task: TaskItem, day: LocalDate?
     /// The card's own label, which its tasks don't repeat.
     var lane: UUID?
     var steps: (done: Int, all: Int)?
-    var issue: String?
     @Environment(DaykeepStore.self) private var store
 
-    static func isEmpty(_ t: TaskItem, lane: UUID?, steps: Int, issue: String?) -> Bool { t.remindAt == nil && t.ruleID == nil && !t.blocker && steps == 0 && issue == nil && t.labelIDs.allSatisfy { $0 == lane } }
+    static func isEmpty(_ t: TaskItem, lane: UUID?, steps: Int) -> Bool { t.remindAt == nil && t.ruleID == nil && !t.blocker && steps == 0 && t.labelIDs.allSatisfy { $0 == lane } }
 
     var body: some View {
         FlowLayout(spacing: 12) {
@@ -23,10 +22,6 @@ struct TaskDetails: View {
             if store.running?.taskID == task.id { Detail(text: "Timer on", icon: "timer") }
             if task.blocker { Detail(text: "Blocked", icon: "nosign") }
             if let steps, steps.all > 0 { Detail(text: "\(steps.done) of \(steps.all) steps", icon: "checklist") }
-            if let issue {
-                if let url = URL(string: store.settings.issueBase + issue), store.settings.issueBase.hasPrefix("https://") { Link(destination: url) { Detail(text: "#\(issue)", icon: "link").underline() }.foregroundStyle(Palette.soft).pointerLink() }
-                else { Detail(text: "#\(issue)", icon: "link") }
-            }
             ForEach(task.labelIDs.filter { $0 != lane }.compactMap(store.label)) { LabelTag(label: $0) }
         }.note()
     }
@@ -53,19 +48,19 @@ struct TaskLine: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let split = IssueNumber.split(task.text), active = hovering || focused || marked || popover != nil, fresh = Ticking.shared.held[task.id] != nil
+        let active = hovering || focused || marked || popover != nil, fresh = Ticking.shared.held[task.id] != nil
         HStack(alignment: .top, spacing: 12) {
             Checkbox(task: task, light: style == .card).padding(.top, 1)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .top, spacing: 12) {
-                    StruckText(text: TaskText.linked(split.text, base: store.settings.issueBase), done: task.done, fresh: fresh).font(.system(size: task.parentID == nil ? 16 : 15)).fixedSize(horizontal: false, vertical: true)
+                    StruckText(text: AttributedString(task.text), done: task.done, fresh: fresh).font(.system(size: task.parentID == nil ? 16 : 15)).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if active, !task.done, !fresh { actions } // made only when needed: each control costs memory
                     if style == .leftOver, !active || fresh { Text(DayFormat.age(days: task.originDay.days(until: store.today))).note().padding(.top, 1) }
                     if task.priority != .mid, !(style == .leftOver && active) { PriorityDot(priority: task.priority).padding(.top, 6) }
                 }
                 // Below the buttons, so pointing at a task never pushes these onto a second line.
-                if !task.done || fresh, store.running?.taskID == task.id || !TaskDetails.isEmpty(task, lane: lane, steps: steps?.all ?? 0, issue: split.number) { TaskDetails(task: task, day: day, lane: lane, steps: steps, issue: split.number) }
+                if !task.done || fresh, store.running?.taskID == task.id || !TaskDetails.isEmpty(task, lane: lane, steps: steps?.all ?? 0) { TaskDetails(task: task, day: day, lane: lane, steps: steps) }
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect).onTapGesture(perform: open)
         }
         .padding(.vertical, 8).frame(minHeight: style == .week ? 0 : 40, alignment: .top)

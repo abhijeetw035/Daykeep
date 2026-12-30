@@ -54,6 +54,7 @@ struct TickShape: Shape {
 struct StruckText: View {
     let text: AttributedString, done: Bool
     var fresh = false
+    @Environment(\.self) private var environment
     @State private var drawn = false
 
     var body: some View {
@@ -67,7 +68,7 @@ struct StruckText: View {
     /// Only the line: the letters are clear.
     private var struck: AttributedString {
         var s = AttributedString(String(text.characters))
-        s.foregroundColor = .clear; s.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Palette.softColor)
+        s.foregroundColor = .clear; s.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Palette.soft.resolve(in: environment))
         return s
     }
 }

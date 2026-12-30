@@ -4,6 +4,9 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public enum Theme: String, Codable, CaseIterable, Sendable { case system, light, dark }
 
     public var theme = Theme.system
+    /// Which dark theme to use whenever Daykeep is dark. An unknown name, from a newer version, reads as `night`.
+    public enum DarkTheme: String, Codable, CaseIterable, Sendable { case night, pitch, graphite, ocean, plum, forest }
+    public var darkTheme = DarkTheme.night
     public var weekStart = Weekday.monday
     public var autoPriority = true
     public var keywords = PriorityKeywords.standard
@@ -16,13 +19,17 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var eveningOn = true
     public var eveningAt = TimeOfDay(18, 30)!
     public var summaryDays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
-    /// "#1771" becomes a link to this address plus the number.
+    /// Not used since 3.3. Kept so an address you saved isn't lost.
     public var issueBase = ""
     /// Opens quick add from any app. `nil` turns it off.
     public var quickAdd: Hotkey? = .quickAdd
 
     /// Empty while AI is off. The key itself is in a file of its own.
     public var aiModel = ""
+    /// Whose AI it is. `nil` until a key has been added.
+    public var aiService: AIService?
+    /// Only for `AIService.other`.
+    public var aiAddress = ""
     public var aiTimes = true
     public var aiLabels = true
     /// An ignored reminder rings again, three times at most.
@@ -52,7 +59,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
     /// Finished days older than this move from Archive to Trash. 0 keeps them forever.
     public var archiveDays = 0
 
-    private enum CodingKeys: String, CodingKey { case ringAgain, sound, reviewDay, reviewAt, showsTime, shortcuts, showsStandup, standupAt, colorsByPriority, leftOverColor, standupColor, trashDays, archiveDays, deleteAfterYears, aiModel, aiTimes, aiLabels, aiWording, theme, weekStart, autoPriority, keywords, escalate, archiveAfterDays, notifications, morningOn, morningAt, eveningOn, eveningAt, summaryDays, issueBase, quickAdd }
+    private enum CodingKeys: String, CodingKey { case ringAgain, sound, reviewDay, reviewAt, showsTime, shortcuts, showsStandup, standupAt, colorsByPriority, leftOverColor, standupColor, trashDays, archiveDays, deleteAfterYears, aiModel, aiService, aiAddress, aiTimes, aiLabels, aiWording, theme, darkTheme, weekStart, autoPriority, keywords, escalate, archiveAfterDays, notifications, morningOn, morningAt, eveningOn, eveningAt, summaryDays, issueBase, quickAdd }
 
     public init() {}
 
@@ -60,7 +67,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let v = try? c.decode(T.self, forKey: key) { value = v } }
-        read(.theme, &theme); read(.weekStart, &weekStart); read(.autoPriority, &autoPriority); read(.keywords, &keywords); read(.escalate, &escalate)
+        read(.theme, &theme); read(.darkTheme, &darkTheme); read(.weekStart, &weekStart); read(.autoPriority, &autoPriority); read(.keywords, &keywords); read(.escalate, &escalate)
         read(.archiveAfterDays, &archiveAfterDays); read(.notifications, &notifications); read(.morningOn, &morningOn); read(.morningAt, &morningAt)
         read(.eveningOn, &eveningOn); read(.eveningAt, &eveningAt); read(.summaryDays, &summaryDays); read(.issueBase, &issueBase)
         read(.ringAgain, &ringAgain); read(.sound, &sound); read(.reviewAt, &reviewAt); read(.showsTime, &showsTime); read(.shortcuts, &shortcuts)
@@ -68,19 +75,19 @@ public struct AppSettings: Equatable, Codable, Sendable {
         read(.showsStandup, &showsStandup); read(.standupAt, &standupAt); read(.colorsByPriority, &colorsByPriority); read(.leftOverColor, &leftOverColor); read(.standupColor, &standupColor); read(.trashDays, &trashDays)
         var years = 0; read(.deleteAfterYears, &years); archiveDays = years * 365 // before 3.0 it was set in years
         read(.archiveDays, &archiveDays)
-        read(.aiModel, &aiModel); read(.aiTimes, &aiTimes); read(.aiLabels, &aiLabels); read(.aiWording, &aiWording)
+        read(.aiModel, &aiModel); read(.aiAddress, &aiAddress); aiService = (try? c.decodeIfPresent(AIService.self, forKey: .aiService)) ?? (aiModel.isEmpty ? nil : .groq) /* the only one before 4.0 */; read(.aiTimes, &aiTimes); read(.aiLabels, &aiLabels); read(.aiWording, &aiWording)
         if c.contains(.quickAdd) { quickAdd = try? c.decode(Hotkey.self, forKey: .quickAdd) }
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(theme, forKey: .theme); try c.encode(weekStart, forKey: .weekStart); try c.encode(autoPriority, forKey: .autoPriority); try c.encode(keywords, forKey: .keywords); try c.encode(escalate, forKey: .escalate)
+        try c.encode(theme, forKey: .theme); try c.encode(darkTheme, forKey: .darkTheme); try c.encode(weekStart, forKey: .weekStart); try c.encode(autoPriority, forKey: .autoPriority); try c.encode(keywords, forKey: .keywords); try c.encode(escalate, forKey: .escalate)
         try c.encode(archiveAfterDays, forKey: .archiveAfterDays); try c.encode(notifications, forKey: .notifications); try c.encode(morningOn, forKey: .morningOn); try c.encode(morningAt, forKey: .morningAt)
         try c.encode(eveningOn, forKey: .eveningOn); try c.encode(eveningAt, forKey: .eveningAt); try c.encode(summaryDays, forKey: .summaryDays); try c.encode(issueBase, forKey: .issueBase)
         try c.encode(ringAgain, forKey: .ringAgain); try c.encode(sound, forKey: .sound); try c.encodeIfPresent(reviewDay, forKey: .reviewDay); try c.encode(reviewAt, forKey: .reviewAt); try c.encode(showsTime, forKey: .showsTime); try c.encode(shortcuts, forKey: .shortcuts)
         try c.encode(showsStandup, forKey: .showsStandup); try c.encode(standupAt, forKey: .standupAt); try c.encode(colorsByPriority, forKey: .colorsByPriority); try c.encode(leftOverColor, forKey: .leftOverColor); try c.encode(standupColor, forKey: .standupColor)
         try c.encode(trashDays, forKey: .trashDays); try c.encode(archiveDays, forKey: .archiveDays)
-        try c.encode(aiModel, forKey: .aiModel); try c.encode(aiTimes, forKey: .aiTimes); try c.encode(aiLabels, forKey: .aiLabels); try c.encode(aiWording, forKey: .aiWording)
+        try c.encode(aiModel, forKey: .aiModel); try c.encodeIfPresent(aiService, forKey: .aiService); try c.encode(aiAddress, forKey: .aiAddress); try c.encode(aiTimes, forKey: .aiTimes); try c.encode(aiLabels, forKey: .aiLabels); try c.encode(aiWording, forKey: .aiWording)
         try c.encode(quickAdd, forKey: .quickAdd) // written even when nil, so "off" isn't read as "missing"
     }
 
