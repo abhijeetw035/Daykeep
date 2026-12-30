@@ -145,7 +145,7 @@ struct FieldBox: ViewModifier {
     var height: CGFloat = 48, radius: CGFloat = 12
     func body(content: Content) -> some View {
         content.textFieldStyle(.plain).padding(.horizontal, height > 40 ? 18 : 11).frame(minHeight: height).background(Palette.background, in: .rect(cornerRadius: radius))
-            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(focused ? Palette.accent : Palette.outline, lineWidth: focused ? 2 : 1) }
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(focused ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.outline), lineWidth: focused ? 2 : 1) }
     }
 }
 
@@ -162,21 +162,6 @@ struct EmptyPage: View {
     var body: some View {
         VStack(spacing: 8) { Text(title).font(Heading.card); Text(text).foregroundStyle(Palette.soft).multilineTextAlignment(.center).frame(maxWidth: 340) }
             .frame(maxWidth: .infinity, minHeight: 380).accessibilityElement(children: .combine)
-    }
-}
-
-/// Task text with `#1771` turned into a link when an issue address is set.
-struct TaskText: View {
-    let text: String, issueBase: String
-    var body: some View { Text(Self.linked(text, base: issueBase)) }
-
-    static func linked(_ text: String, base: String) -> AttributedString {
-        var out = AttributedString(text)
-        guard base.hasPrefix("https://") else { return out }
-        for m in text.matches(of: /#(\d+)/) {
-            if let r = Range(m.range, in: out), let url = URL(string: base + m.1) { out[r].link = url; out[r].underlineStyle = .single }
-        }
-        return out
     }
 }
 

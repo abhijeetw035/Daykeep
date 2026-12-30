@@ -116,6 +116,11 @@ import Testing
         store.updateSettings { $0.archiveDays = 90 }; await store.settled(); await nextDay(); kept = await store.archive(offset: 0); let t = await store.trashed(); #expect(kept.isEmpty && t.count == 1)
     }
 
+    @Test func theDarkThemeIsKeptAfterARestart() async throws {
+        store.updateSettings { $0.darkTheme = .ocean; $0.theme = .light }; await store.settled()
+        let again = DaykeepStore(repository: repo, clock: clock); again.start(); await again.settled(); #expect(again.settings.darkTheme == .ocean && again.settings.theme == .light)
+    }
+
     // MARK: Many at once
 
     @Test func bulkCommands() async throws {

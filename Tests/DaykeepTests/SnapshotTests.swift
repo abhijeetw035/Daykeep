@@ -111,10 +111,12 @@ import Testing
     @Test func aiScreens() async throws {
         struct Fake: AIProvider { func models() async throws -> [String] { ["example-model"] }; func answer(system: String, user: String) async throws -> Data { Data() } }
         final class Secrets: SecretStoring, @unchecked Sendable { func read() -> String? { nil }; func save(_: String?) throws {} }
-        let store = try await sampleStore(), ai = AIController(store: store, secrets: Secrets()) { _, _ in Fake() }; store.ai = ai
+        let store = try await sampleStore(), ai = AIController(store: store, secrets: Secrets()) { _ in Fake() }; store.ai = ai
         try await render("settings-ai-off", size: CGSize(width: 660, height: 500), AISettings().environment(store))
-        try await ai.connect("k"); await store.settled()
+        try await ai.connect("sk-ant-k"); await store.settled()
         try await render("settings-ai-on", size: CGSize(width: 660, height: 500), AISettings().environment(store))
+        store.updateSettings { $0.theme = .light }; await store.settled()
+        try await render("settings-general-light", size: CGSize(width: 660, height: 500), GeneralSettings().environment(store).environment(\.inSettings, true))
         store.updateLabel(TaskLabel(name: "work", color: .fog)); await store.settled()
         func d(_ t: String, _ p: Priority? = nil, _ time: TimeOfDay? = nil, keep: Bool = true) -> BrainDumpView.Draft { var i = ParsedInput(); i.text = t; i.priority = p; i.time = time; i.labels = ["work"]; if time != nil { i.due = store.today.adding(days: 1) }; return .init(input: i, keep: keep) }
         let open = store.board.flatMap(\.open), plan = AIPlan(reply: "I’d move two tasks to Monday and add the demo.", steps: [AIStep(.move(open[0].id, store.today.adding(days: 3))), AIStep(.move(open[1].id, store.today.adding(days: 3))), AIStep(.add(d("Demo for the client", .high, TimeOfDay(10)).input)), AIStep(.delete(open[2].id))])
@@ -153,7 +155,7 @@ import Testing
         store.startTimer(t.id); await store.settled(); store.stopTimer(); await store.settled()
         for dark in [false, true] {
             let all = HStack(alignment: .top, spacing: 16) {
-                VStack(spacing: 16) { ForEach([TaskPopover.reminder, .issue, .step]) { TaskPopoverView(kind: $0, task: t, day: store.today) {} } }
+                VStack(spacing: 16) { ForEach([TaskPopover.reminder, .step]) { TaskPopoverView(kind: $0, task: t, day: store.today) {} } }
                 VStack(spacing: 16) { TaskPopoverView(kind: .time, task: t, day: store.today) {}; ColorSwatches(selected: .mint, dots: false) { _ in }.popoverSurface(padding: 18); FocusPanel { _ in } }
             }
             try await render("popovers" + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 760, height: 620), all.environment(store))
@@ -163,12 +165,8 @@ import Testing
     @Test func words() { #expect(WordsField.split("Prod, urgent,, prod\n p0 ") == ["prod", "urgent", "p0"]) }
 
     @Test func searchMarksEveryWord() {
-        let a = SearchMatch.mark("Plan the sprint plan", "plan spr")
+        let a = SearchMatch.mark("Plan the sprint plan", "plan spr", in: EnvironmentValues())
         #expect(a.runs.filter { $0.backgroundColor != nil }.count == 3 && String(a.characters) == "Plan the sprint plan")
     }
 
-    @Test func issueLinks() {
-        #expect(TaskText.linked("See #42, don't", base: "https://x.test/").runs.compactMap(\.link) == [URL(string: "https://x.test/42")!])
-        #expect(TaskText.linked("See #42", base: "").runs.allSatisfy { $0.link == nil })
-    }
 }

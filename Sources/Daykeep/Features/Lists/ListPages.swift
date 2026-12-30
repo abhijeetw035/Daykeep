@@ -145,11 +145,11 @@ struct CardPreview<Footer: View>: View {
         KeepCard(fill: item.card.color ?? .white, hasFooter: hasFooter) {
             VStack(alignment: .leading, spacing: 0) {
                 CardHead(title: title.isEmpty ? "Untitled" : title, label: store.label(item.card.laneLabelID)) { Text(note) }
-                if !item.card.body.isEmpty { Text(SearchMatch.mark(item.card.body, match)).lineLimit(10).lineSpacing(3).padding(.bottom, 8) }
+                if !item.card.body.isEmpty { MarkedText(item.card.body, match).lineLimit(10).lineSpacing(3).padding(.bottom, 8) }
                 ForEach(tasks.prefix(Self.limit)) { t in
                     HStack(alignment: .top, spacing: 12) {
                         CheckMark(on: t.done).accessibilityLabel(t.done ? "Done" : "Not done")
-                        Text(SearchMatch.mark(t.text, match)).strikethrough(t.done).foregroundStyle(t.done ? Palette.soft : Palette.ink).font(.system(size: 16)).fixedSize(horizontal: false, vertical: true)
+                        MarkedText(t.text, match).strikethrough(t.done).foregroundStyle(t.done ? Palette.soft : Palette.ink).font(.system(size: 16)).fixedSize(horizontal: false, vertical: true)
                     }.padding(.vertical, 7).padding(.leading, t.parentID == nil ? 0 : 30).accessibilityElement(children: .combine)
                 }
                 if tasks.count > Self.limit { Text("\(tasks.count - Self.limit) more").note().padding(.vertical, 5) }
@@ -163,14 +163,23 @@ enum SearchMatch {
     static func hits(_ text: String, _ q: String) -> Bool { words(q).contains { text.localizedCaseInsensitiveContains($0) } }
 
     /// The text with every searched word marked.
-    static func mark(_ text: String, _ q: String) -> AttributedString {
+    static func mark(_ text: String, _ q: String, in e: EnvironmentValues) -> AttributedString {
         var out = AttributedString(text)
+        let back = Palette.selected.resolve(in: e), ink = Palette.onSelected.resolve(in: e)
         for w in words(q) {
             var from = out.startIndex
-            while let r = out[from...].range(of: w, options: [.caseInsensitive, .diacriticInsensitive]) { out[r].backgroundColor = Palette.match; out[r].foregroundColor = Palette.onMatch; from = r.upperBound }
+            while let r = out[from...].range(of: w, options: [.caseInsensitive, .diacriticInsensitive]) { out[r].backgroundColor = back; out[r].foregroundColor = ink; from = r.upperBound }
         }
         return out
     }
+}
+
+/// Text with the searched words marked, in the colours of the theme.
+struct MarkedText: View {
+    let text: String, query: String
+    @Environment(\.self) private var environment
+    init(_ text: String, _ query: String) { self.text = text; self.query = query }
+    var body: some View { Text(SearchMatch.mark(text, query, in: environment)) }
 }
 
 /// Replaces the page while searching. Archive is included.
@@ -213,7 +222,7 @@ struct SearchPage: View {
                     if !archived.isEmpty || !archivedCards.isEmpty {
                         section("Archive") {
                             ForEach(archived) { row($0) }
-                            ForEach(archivedCards) { c in Button { open(c.id) } label: { HStack { Text(SearchMatch.mark(CardTitle.text(c.card, today: store.today), searched)); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(.plain) }
+                            ForEach(archivedCards) { c in Button { open(c.id) } label: { HStack { MarkedText(CardTitle.text(c.card, today: store.today), searched); Spacer() }.frame(minHeight: 40).contentShape(.rect) }.buttonStyle(.plain) }
                         }
                     }
                 }.padding(EdgeInsets(top: 12, leading: 28, bottom: 48, trailing: 40)).frame(maxWidth: .infinity, alignment: .topLeading)
@@ -237,7 +246,7 @@ struct SearchPage: View {
             Checkbox(task: h.task).padding(.top, 1)
             Button { open(h.card.id) } label: {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(SearchMatch.mark(h.task.text, searched)).font(.system(size: 16)).strikethrough(h.task.done).foregroundStyle(h.task.done ? Palette.soft : Palette.ink).multilineTextAlignment(.leading)
+                    MarkedText(h.task.text, searched).font(.system(size: 16)).strikethrough(h.task.done).foregroundStyle(h.task.done ? Palette.soft : Palette.ink).multilineTextAlignment(.leading)
                     Spacer(minLength: 12)
                     Text([CardTitle.text(h.card, today: store.today), store.label(h.card.laneLabelID ?? h.task.labelIDs.first)?.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")).note().lineLimit(1)
                 }.contentShape(.rect)

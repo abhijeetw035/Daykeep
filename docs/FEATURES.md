@@ -1,6 +1,6 @@
 # Daykeep: complete guide
 
-This describes version 3.1.0.
+This describes version 4.0.0, which isn't released yet.
 
 **Contents:** [What it is](#what-it-is) · [Install](#install) · [The window](#the-window) · [Adding tasks](#adding-tasks) · [Priorities](#priorities) · [Cards](#cards) · [Left over](#left-over) · [Labels](#labels) · [Reminders and repeats](#reminders-and-repeating-tasks) · [Week](#week) · [Focus, Standup, Review](#focus-standup-and-review) · [Commands, templates, timer](#commands-templates-and-timer) · [Search, Archive, Trash](#search-archive-and-trash) · [Menu bar and quick add](#menu-bar-and-quick-add) · [AI](#ai-optional) · [Settings](#settings) · [Data and backups](#data-backups-and-privacy) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Limits](#known-limits) · [How it's built](#how-its-built)
 
@@ -29,8 +29,8 @@ Needs macOS 14 or later on an Apple Silicon Mac.
 | Place | What is there |
 |---|---|
 | Sidebar | Board, Week, Scheduled, Review, your labels, Archive, Trash |
-| Bottom of the sidebar | Theme, Help, Settings |
-| Above the Board | The add field, Search, Focus, Ask AI and Brain dump (when AI is on), Standup, New card |
+| Bottom of the sidebar | Light or dark, Help, Settings |
+| Above the Board | The add field, Search, Focus, More (show or hide Standup, copy it), New card, and AI when it is on. The timer shows here while it runs |
 | Mac menu bar | Every command, including Settings (⌘,) and Help; the Daykeep icon opens today's tasks |
 
 The **Board** shows, in this order: today, pinned cards, Left over, Standup, upcoming days, notes, and recently finished days. In a narrow window the sidebar shrinks to icons and the less used buttons move behind **More**. The button at the top of the sidebar, or ⌃⌘S, hides it.
@@ -96,7 +96,7 @@ Click a card to open it over the board. Changes save by themselves. Esc, **Close
 - Edit, priority, reminder, repeat, label
 - Move to today, tomorrow, next week, any day, another card or a new card
 - Start or stop the timer, correct the time
-- Mark as blocked, link to an issue
+- Mark as blocked
 - Add a step, make it a step or a task, break into steps (with AI)
 - **Info**: when it was finished and added, and the day it was first planned for
 - Delete
@@ -108,7 +108,6 @@ Click a card to open it over the board. Changes save by themselves. Esc, **Close
 - With the keyboard: Tab to a card, ↑ and ↓ between its tasks, Space to tick, Delete to remove, Return to open. Turn on **Keyboard navigation** in System Settings → Keyboard first.
 - Drag cards to rearrange them. Drop a task on a card, a day or a label to move it.
 - ⇧⌘N makes a card without a date, for notes and lists.
-- An issue number at the end of a task, such as `#1771`, is shown under it. Set the address in Settings → General to make it a link.
 - **Colour cards by priority** in Settings → General gives cards the colour of their most important open task.
 - ⌘Z undoes your last actions, up to 100, until you quit. ⇧⌘Z brings them back. Settings are not part of undo.
 
@@ -175,7 +174,7 @@ Seven equal days, always opening on the current week, with Left over as the eigh
 ## Focus, Standup and Review
 
 - **Focus (⇧⌘F)** suggests three tasks to do now and says why. It weighs priority first, then how long a task has waited and whether a reminder is due within 2 hours. Blocked tasks are left out.
-- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. It follows your tasks until you edit it: click the text, and it saves by itself. Your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. New labels such as home, others or misc don't count as work. **Leave out of Standup** in a task's menu keeps out one task, or a repeat for good. The Standup button above the Board hides the card.
+- **Standup** is a card on the Board: what you finished since the last working day, what's next, and blockers. Monday covers Friday and the weekend. It follows your tasks until you edit it: click the text, and it saves by itself. Your version stays until the end of the day. ⇧⌘C copies it. Only work labels and tasks without a label are included. New labels such as home, others or misc don't count as work. **Leave out of Standup** in a task's menu keeps out one task, or a repeat for good. **Hide Standup** under More above the Board hides the card.
 - **Review** shows a week: tasks done, left over, highlights and the busiest priority, counted from your tasks each time. Copy it as text, or open an older week from the list below.
 - **Weekly review** goes through what's left over: **T** today, **N** next week, **D** drop, **S** skip. Then it shows your week and opens the next one to plan. Stop anywhere; what you decided is done. It can be offered on a day and time you choose.
 - **Insights** in Review cover the last 12 weeks: which labels finish late, the average wait, your best days, and time by label. They need about four weeks and 20 finished tasks.
@@ -202,7 +201,7 @@ Seven equal days, always opening on the current week, with Left over as the eigh
 
 ## AI (optional)
 
-AI is off until you add your own [Groq](https://console.groq.com/keys) key in Settings → AI and choose a model. Everything else works without it.
+AI is off until you add your own key in Settings → AI. It can be from Claude, OpenAI, Gemini, Groq, OpenRouter, xAI, Mistral or DeepSeek, or from any other service that works like OpenAI's, including a model on your own Mac. Daykeep recognises most keys, starts with a small, quick model, and lets you choose another. Everything else works without it.
 
 | Feature | What it does |
 |---|---|
@@ -216,7 +215,7 @@ AI is off until you add your own [Groq](https://console.groq.com/keys) key in Se
 
 Finding the day, choosing a label and improving the wording are switches in Settings → AI. Each time, Daykeep tells you what changed, and ⌘Z takes it back.
 
-**What is sent to Groq:** the text being worked on, your label names with their words, and today's date. Ask AI also sends your open tasks. Your key is kept in a file only your Mac account can read, never in backups or exports. If Groq is slow, busy or gives a bad answer, nothing changes.
+**What is sent to the service you chose:** the text being worked on, your label names with their words, and today's date. Ask AI also sends your open tasks. Your key is kept in a file only your Mac account can read, never in backups or exports. If it is slow, busy or gives a bad answer, nothing changes.
 
 ## Settings
 
@@ -224,12 +223,12 @@ Open with ⌘, or from the bottom of the sidebar.
 
 | Tab | Options |
 |---|---|
-| General | System, light or dark theme; first day of the week; open at login; the Standup card and its time; say how long things took; colour cards by priority; issue link |
+| General | Light, dark or the same as your Mac; one of six dark themes (Night, Pitch black, Graphite, Ocean, Plum, Forest); first day of the week; open at login; the Standup card and its time; say how long things took; colour cards by priority |
 | Notifications | Reminders on or off; sound; ring again; morning and evening summaries, their times and days; when to offer the weekly review |
 | Templates | Create, edit and delete templates |
 | Labels | Create, edit and delete labels |
 | Automation | Priority from words, and the words; raise waiting tasks; when to archive; when to delete old archived cards (off by default) |
-| AI | Groq key, model, and what AI may do when you add a task |
+| AI | Service, key, model, and what AI may do when you add a task |
 | Shortcuts | Change or remove any shortcut; quick add on or off |
 | Data | Back up now, show or restore backups, import, export, spreadsheet, import version 1 again |
 | About | Version, help, what's new, source code, font licence |
@@ -240,7 +239,7 @@ Open with ⌘, or from the bottom of the sidebar.
 |---|---|
 | Your data | `~/Library/Application Support/Daykeep/daykeep.sqlite` |
 | Backups | `~/Documents/Daykeep Backups` |
-| Groq key | `~/Library/Application Support/Daykeep/groq-key`, readable only by you |
+| AI key | `~/Library/Application Support/Daykeep/ai-key`, readable only by you |
 
 - There is a backup for each of the last 7 days and the last 8 weeks, updated each day and when you quit.
 - **Restore a backup** in Settings → Data puts everything back as it was. ⌘Z undoes it, and what you had is saved in the Backups folder first.
@@ -281,7 +280,7 @@ All but ⌘Z, ⌘,, ⌘? and ⌘Q can be changed in Settings → Shortcuts.
 | macOS won't open the app | System Settings → Privacy & Security → Open Anyway |
 | Reminders make no sound or banner | Check that a Focus such as Do Not Disturb isn't on |
 | A task disappeared | It may be on another day's card or in Left over. Search for it, or press ⌘Z |
-| AI is off after updating to 3.1 | Paste your Groq key once more in Settings → AI. It has a new place, so macOS no longer asks for a password |
+| AI is off after updating to 3.1 | Paste your key once more in Settings → AI. It has a new place, so macOS no longer asks for a password |
 | Quick add doesn't open | Another app may use the same keys. Change them in Settings → Shortcuts |
 
 ## Known limits
@@ -290,7 +289,7 @@ All but ⌘Z, ⌘,, ⌘? and ⌘Q can be changed in Settings → Shortcuts.
 - The app isn't notarized by Apple, so the first launch needs an extra step.
 - No widgets: macOS didn't run them without a paid developer certificate.
 - With the window closed it still uses about 54 MB of memory; the goal was 30 MB.
-- AI has been tested against a stand-in server, not yet with a real Groq key.
+- AI has been tested against a stand-in for each service, not with real keys.
 
 ## How it's built
 
@@ -324,3 +323,4 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](../CHANGELOG.m
 | 2.4 | New design for every screen |
 | 3.0 | Command palette, templates, timer, weekly review, more repeats, restore |
 | 3.1 | New dark theme, animations, menu bar panel, Settings and icon |
+| 3.2 | Six dark themes |

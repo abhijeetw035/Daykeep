@@ -68,8 +68,9 @@ import UniformTypeIdentifiers
     /// Applies the settings that reach outside the views, now and whenever they change.
     private func applySettings() {
         guard let store else { return }
-        let (theme, key) = withObservationTracking { (store.settings.theme, store.settings.quickAdd) } onChange: { [weak self] in Task { @MainActor in self?.applySettings() } }
+        let (theme, dark, key) = withObservationTracking { (store.settings.theme, store.settings.darkTheme, store.settings.quickAdd) } onChange: { [weak self] in Task { @MainActor in self?.applySettings() } }
         NSApp.appearance = theme == .system ? nil : NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
+        if DarkChoice.shared.theme != dark { DarkChoice.shared.theme = dark }
         hotkeyTaken = !hotkey.register(key)
     }
 

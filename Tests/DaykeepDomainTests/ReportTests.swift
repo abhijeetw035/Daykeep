@@ -25,11 +25,6 @@ import Testing
 
     @Test func tally() { #expect(Tally.lines(["a", "b", "a", "c", "a", "c"]) == ["a (3 times)", "b", "c (twice)"]) }
 
-    @Test func issueNumbers() {
-        #expect(IssueNumber.split("Fix login #482") == ("Fix login", "482") && IssueNumber.split("Fix #482 today").number == nil && IssueNumber.split("Start on issue #12").text == "Start on issue #12" && IssueNumber.split("#12").number == nil)
-        #expect(IssueNumber.set("9", in: "Fix login #482") == "Fix login #9" && IssueNumber.set(nil, in: "Fix login #482") == "Fix login" && IssueNumber.set("9", in: "Fix login") == "Fix login #9")
-    }
-
     @Test func labelsWithAHash() {
         let p = QuickParser()
         #expect(p.parse("mow #home", now: at(thu), calendar: cal, labels: ["home"]).labels == ["home"])

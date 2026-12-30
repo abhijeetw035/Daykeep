@@ -3,7 +3,7 @@ import DaykeepServices
 import SwiftUI
 
 /// Small windows a task's menu can open next to the task.
-enum TaskPopover: String, Identifiable { case reminder, day, rule, issue, step, time; var id: Self { self } }
+enum TaskPopover: String, Identifiable { case reminder, day, rule, step, time; var id: Self { self } }
 
 /// Everything you can do with a task. The same on right-click, behind More, and for VoiceOver.
 struct TaskMenu: View {
@@ -33,7 +33,6 @@ struct TaskMenu: View {
             Menu("Move to") { moves }
             Divider()
             Button(task.blocker ? "Mark as not blocked" : "Mark as blocked") { store.setBlocker(task.id, !task.blocker) }
-            Button("Link to an issue…") { show(.issue) }
             if task.parentID == nil {
                 Button("Add a step…") { show(.step) }
                 if store.ai?.isOn == true { Button("Break into steps with AI") { Task { await store.breakIntoSteps(task.id) } } }
@@ -96,11 +95,6 @@ struct TaskPopoverView: View {
                 form("Remind me", ok: "Set", { store.setReminder(task.id, at: date) }) { RowGroup { GroupRow("When") { DateField(title: "At", date: $date) } } }
             case .day:
                 form("Move to", ok: "Move", { store.move([task.id], to: LocalDate(date, calendar: store.clock.calendar)) }) { DatePicker("Move to", selection: $date, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden() }
-            case .issue:
-                form("Issue number", ok: "Link", { store.rename(task.id, IssueNumber.set(text.filter(\.isNumber).isEmpty ? nil : text.filter(\.isNumber), in: task.text)) }) {
-                    RowGroup { GroupRow("Issue") { TextField("Issue number", text: $text, prompt: Text("")).textFieldStyle(.plain).placeholder("482", when: text.isEmpty).focused($focused).softField(120) } }
-                    if store.settings.issueBase.isEmpty { Text("Set the address in Settings › General to make it a link.").font(.system(size: 13)).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true) }
-                }
             case .step:
                 form("New step", ok: "Add", { store.insert(text, after: task.id, asStep: true) }) { RowGroup { TextField("Step", text: $text, prompt: Text(""), axis: .vertical).textFieldStyle(.plain).placeholder("What’s the step?", when: text.isEmpty).focused($focused).padding(.vertical, 8).modifier(RowLine()) } }
             case .time: TimeEditor(task: task, close: close)
@@ -111,7 +105,7 @@ struct TaskPopoverView: View {
             }
         }
         .onAppear {
-            date = task.remindAt ?? store.clock.now.addingTimeInterval(3600); text = kind == .issue ? IssueNumber.split(task.text).number ?? "" : ""; focused = true
+            date = task.remindAt ?? store.clock.now.addingTimeInterval(3600); text = ""; focused = true
         }
     }
 

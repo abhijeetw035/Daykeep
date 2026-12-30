@@ -17,7 +17,5 @@ Daykeep reads the day, time, priority and label from what you type. What it unde
 | `waiting on Priya` | Marks the task as blocked |
 ## Times without am or pm
 `at 8` means the next 8 o'clock. Typed at 10 in the morning, that is 8 in the evening.
-## Issue numbers
-A number at the end, such as `#482`, is shown under the task. Set the address in Settings → General to make it a link.
 ## Priority
 Without `!h`, `!m` or `!l`, words such as "urgent" or "docs" decide. You can change the words in Settings → Automation.

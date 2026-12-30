@@ -121,7 +121,7 @@ struct DayCard: View {
             ForEach(left + (!isToday || unfolded(done.map(\.0)) ? done : []), id: \.0.id) { line($0.0, $0.1) }
             ForEach(day > store.today ? store.rules.filter { RuleEngine.isDue($0, on: day) } : []) { r in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(IssueNumber.split(r.text).text).font(.system(size: 16))
+                    Text(r.text).font(.system(size: 16))
                     FlowLayout(spacing: 12) { if let t = r.time { Detail(text: t.clock, icon: "bell") }; Detail(text: RuleEngine.title(r.frequency), icon: "repeat") }.note()
                 }.padding(.vertical, 8).help("Added by itself on the day")
             }

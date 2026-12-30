@@ -11,7 +11,7 @@ import Testing
     }
     static func over(_ back: Int, _ ink: Int, _ alpha: Double) -> [Double] { zip(parts(back), parts(ink)).map { $1 * alpha + $0 * (1 - alpha) } }
     static func check(_ p: Palette.Pair, on back: Palette.Pair, _ least: Double, _ note: String = "") {
-        #expect(contrast(parts(p.light), parts(back.light)) >= least, "light \(note) \(String(back.light, radix: 16))"); #expect(contrast(parts(p.dark), parts(back.dark)) >= least, "dark \(note) \(String(back.dark, radix: 16))")
+        #expect(contrast(parts(p.light), parts(back.light)) >= least, "light \(note) \(String(back.light, radix: 16))"); for t in AppSettings.DarkTheme.allCases { #expect(contrast(parts(p.dark(in: t)), parts(back.dark(in: t))) >= least, "\(t) \(note) \(String(back.dark(in: t), radix: 16))") }
     }
     /// Everything text sits on, apart from the two solid cards in dark.
     static let backs = CardColor.allCases.filter { !Palette.isFilled($0) }.map(Palette.pair) + [Palette.backgroundPair, Palette.sidebarPair, Palette.popoverPair, Palette.windowPair, Palette.groupPair]
@@ -22,7 +22,7 @@ import Testing
         for b in Self.backs {
             Self.check(Palette.inkPair, on: b, 7, "ink"); Self.check(Palette.softPair, on: b, 4.5, "soft"); Self.check(Palette.dangerPair, on: b, 4.5, "danger")
             #expect(Self.contrast(Self.parts(Palette.softPair.light), Self.over(b.light, 0x2A1F3D, Palette.hoverLight)) >= 4.5, "hovered \(String(b.light, radix: 16))")
-            #expect(Self.contrast(Self.parts(Palette.softPair.dark), Self.over(b.dark, 0xFFFFFF, Palette.hoverDark)) >= 4.5, "hovered \(String(b.dark, radix: 16))")
+            for t in AppSettings.DarkTheme.allCases { #expect(Self.contrast(Self.parts(Palette.softPair.dark(in: t)), Self.over(b.dark(in: t), 0xFFFFFF, Palette.hoverDark)) >= 4.5, "\(t) hovered \(String(b.dark(in: t), radix: 16))") }
         }
     }
 
@@ -43,7 +43,13 @@ import Testing
         for b in Self.backs { for p in [Palette.highPair, Palette.midPair, Palette.lowPair] { Self.check(p, on: b, 3, "priority") } }
         for c in CardColor.allCases { Self.check(Palette.labelPair(c), on: Palette.sidebarPair, 3, "\(c)"); Self.check(Palette.labelPair(c), on: Palette.backgroundPair, 3, "\(c)") }
         // Titles take these in dark.
-        for c in CardColor.choices where c != .white && !Palette.isFilled(c) { #expect(Self.contrast(Self.parts(Palette.bright(c)), Self.parts(Palette.pair(c).dark)) >= 4.5, "title \(c)") }
+        for c in CardColor.choices where c != .white && !Palette.isFilled(c) { for t in AppSettings.DarkTheme.allCases { #expect(Self.contrast(Self.parts(Palette.bright(c)), Self.parts(Palette.pair(c).dark(in: t))) >= 4.5, "\(t) title \(c)") } }
+    }
+
+    @Test func themesDifferOnlyWhereTheyShould() {
+        #expect(Palette.backgroundPair.dark == 0x0E1116 && Palette.pair(.sand).dark == 0x1A1F28 && Palette.selectedPair.dark == 0xFFDC5E && Palette.softPair.dark == 0xB9C2CF) // night stays as it was
+        #expect(Set(AppSettings.DarkTheme.allCases.map { Palette.backgroundPair.dark(in: $0) }).count == 6 && Palette.selectedPair.dark(in: .ocean) == 0x74CBFF && Palette.pair(.white).dark(in: .plum) == 0x2C1A49)
+        for t in AppSettings.DarkTheme.allCases { #expect(Palette.inkPair.dark(in: t) == 0xF4F7FB && Palette.pair(.dusk).dark(in: t) == 0x46359F && Palette.pair(.mint).dark(in: t) == 0x0B6149 && Palette.accentPair.dark(in: t) == 0x8FB8FF) }
     }
 
     @Test func headingFontLoads() { #expect(Heading.folder.map { FileManager.default.fileExists(atPath: $0.appending(path: "BricolageGrotesque.ttf").path) } == true) }

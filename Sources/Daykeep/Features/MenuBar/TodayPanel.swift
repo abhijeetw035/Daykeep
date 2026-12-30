@@ -118,7 +118,7 @@ struct TodayPanelView: View {
             Checkbox(task: t, wait: 0.75).padding(.top, 1)
             Button { close(); container.showWindow(); container.navigator.editing = t.cardID } label: {
                 HStack(alignment: .top, spacing: 10) {
-                    StruckText(text: AttributedString(IssueNumber.split(t.text).text), done: t.done, fresh: Ticking.shared.held[t.id] != nil).font(.system(size: 15)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    StruckText(text: AttributedString(t.text), done: t.done, fresh: Ticking.shared.held[t.id] != nil).font(.system(size: 15)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     if let r = t.remindAt { Text(TimeOfDay(r, calendar: store.clock.calendar).clock).font(.system(size: 13)).foregroundStyle(Palette.soft).padding(.top, 1) }
                     if t.priority != .mid { PriorityDot(priority: t.priority).padding(.top, 5) }
                 }.contentShape(.rect)
