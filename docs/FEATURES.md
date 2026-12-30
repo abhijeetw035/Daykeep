@@ -1,6 +1,6 @@
 # Daykeep: complete guide
 
-This describes version 4.0.0, which isn't released yet.
+This describes version 1.5.0.
 
 **Contents:** [What it is](#what-it-is) · [Install](#install) · [The window](#the-window) · [Adding tasks](#adding-tasks) · [Priorities](#priorities) · [Cards](#cards) · [Left over](#left-over) · [Labels](#labels) · [Reminders and repeats](#reminders-and-repeating-tasks) · [Week](#week) · [Focus, Standup, Review](#focus-standup-and-review) · [Commands, templates, timer](#commands-templates-and-timer) · [Search, Archive, Trash](#search-archive-and-trash) · [Menu bar and quick add](#menu-bar-and-quick-add) · [AI](#ai-optional) · [Settings](#settings) · [Data and backups](#data-backups-and-privacy) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Limits](#known-limits) · [How it's built](#how-its-built)
 
@@ -22,7 +22,7 @@ Needs macOS 14 or later on an Apple Silicon Mac.
 3. Open it. macOS stops it the first time because it isn't notarized. Click **Done**, then choose **Open Anyway** in System Settings → Privacy & Security.
 4. Allow notifications, so reminders can ring.
 
-**From version 1:** your cards, labels, repeats and settings are imported the first time version 2 opens. The old file is kept as `data.v1.json`.
+**From the first web version:** your cards, labels, repeats and settings are imported the first time the Mac app opens. The old file is kept as `data.v1.json`.
 
 ## The window
 
@@ -39,7 +39,7 @@ On the **Board**, the left column is for days: today, tomorrow, then later days 
 
 Type in the field on the board and press Return. The line under the field shows what Daykeep understood before you save. You can also add tasks inside a card, on a day in the Week page, on a label's page, or from any app with quick add.
 
-Example: `Review PR #1771 !h tomorrow at 4pm @work` makes a high-priority task on tomorrow's work card, with a reminder at 4pm.
+Example: `Send the report !h tomorrow at 4pm @work` makes a high-priority task on tomorrow's work card, with a reminder at 4pm.
 
 ### What you can type
 
@@ -219,7 +219,7 @@ AI is off until you add your own key in Settings → AI. It can be from Claude, 
 
 Finding the day, choosing a label and improving the wording are switches in Settings → AI. Each time, Daykeep tells you what changed, and ⌘Z takes it back.
 
-**What is sent to the service you chose:** the text being worked on, your label names with their words, and today's date. A question in the AI panel also sends your open tasks and that chat. Opening the panel sends nothing. Your key is kept in a file only your Mac account can read, never in backups or exports. If it is slow, busy or gives a bad answer, nothing changes.
+**What is sent to the service you chose:** the text being worked on, your label names, and today's date. A question in the AI panel sends only what its tags show, what you type and that chat. Opening the panel sends nothing. Your key is kept in your Mac's Keychain, never in backups or exports. If it is slow, busy or gives a bad answer, nothing changes.
 
 ## Settings
 
@@ -234,7 +234,7 @@ Open with ⌘, or from the bottom of the sidebar.
 | Automation | Priority from words, and the words; raise waiting tasks; when to archive; when to delete old archived cards (off by default) |
 | AI | Service, key, model, and what AI may do when you add a task |
 | Shortcuts | Change or remove any shortcut; quick add on or off |
-| Data | Back up now, show or restore backups, import, export, spreadsheet, import version 1 again |
+| Data | Back up now, show or restore backups, import, export, spreadsheet, import the web version's data again |
 | About | Version, help, what's new, source code, font licence |
 
 ## Data, backups and privacy
@@ -284,7 +284,7 @@ All but ⌘Z, ⌘,, ⌘? and ⌘Q can be changed in Settings → Shortcuts.
 | macOS won't open the app | System Settings → Privacy & Security → Open Anyway |
 | Reminders make no sound or banner | Check that a Focus such as Do Not Disturb isn't on |
 | A task disappeared | It may be on another day's card or in Left over. Search for it, or press ⌘Z |
-| AI is off after updating to 3.1 | Paste your key once more in Settings → AI. It has a new place, so macOS no longer asks for a password |
+| AI is off after going back to an older build | Paste your key once more in Settings → AI. Newer builds keep it in your Mac's Keychain, where older ones don't look |
 | Quick add doesn't open | Another app may use the same keys. Change them in Settings → Shortcuts |
 
 ## Known limits
@@ -320,11 +320,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](../CHANGELOG.m
 | Version | Main change |
 |---|---|
 | 1.0 | First version, built with Electron |
-| 2.0 | Rewritten as a native Mac app, with unfinished tasks kept on their day |
-| 2.1 | A card per label each day |
-| 2.2 | Optional AI |
-| 2.3 | New week page, dark theme and Help |
-| 2.4 | New design for every screen |
-| 3.0 | Command palette, templates, timer, weekly review, more repeats, restore |
-| 3.1 | New dark theme, animations, menu bar panel, Settings and icon |
-| 3.2 | Six dark themes |
+| 1.1 | Rewritten as a native Mac app, with unfinished tasks kept on their day |
+| 1.2 | Labels with their own cards, optional AI, the week page and Help |
+| 1.3 | New design for every screen |
+| 1.4 | Command palette, templates, timer, weekly review, more repeats, menu bar panel |
+| 1.5 | A calmer Board, six dark themes, and AI you can see and control |

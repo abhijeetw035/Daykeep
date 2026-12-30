@@ -10,7 +10,7 @@ FLAGS=(-c release --product Daykeep --scratch-path .build/test-copy -Xswiftc -DD
 swift build "${FLAGS[@]}"
 rm -rf "$APP" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build "${FLAGS[@]}" --show-bin-path)/Daykeep" "$APP/Contents/MacOS/Daykeep Test"
-sed -e "s/@VERSION@/$(cat VERSION)/g" -e 's/com\.daykeep\.app/com.daykeep.test/' \
+sed -e "s/@VERSION@/$(cat VERSION)/g" -e "s/@BUILD@/$(awk -F. '{print $1*1000+$2*10+$3}' VERSION)/g" -e 's/com\.daykeep\.app/com.daykeep.test/' \
     -e 's/\(CFBundleName<\/key><string>\)Daykeep/\1Daykeep Test/' -e 's/\(CFBundleExecutable<\/key><string>\)Daykeep/\1Daykeep Test/' Resources/Info.plist > "$APP/Contents/Info.plist"
 cp -R Resources/Help Resources/Fonts Resources/Logo Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp Resources/MenuBar/*.png Resources/Sounds/*.caf "$APP/Contents/Resources/"

@@ -1,7 +1,11 @@
 import DaykeepDomain
 import Foundation
 
-struct StandupEdit: Codable { let day: LocalDate, text: String }
+struct StandupEdit: Codable {
+    let day: LocalDate, text: String
+    /// AI's sentences. The list with everything in it stays what the standup is about.
+    var spoken: Bool?
+}
 
 extension DaykeepStore {
     /// Open tasks for today and before, and in notes: everything you could work on now.
@@ -14,6 +18,25 @@ extension DaykeepStore {
 
     public func standup() async -> Standup {
         standup(finished: (try? await repository.completed(from: standupStart, to: .distantFuture)) ?? [])
+    }
+    /// The standup's text as facts for AI, each with the day it was done, as seen from the standup's own day.
+    public func standupNotes() async -> String { let now = await standup().text; return standupSpoken ? now : standupEdit ?? now }
+
+    /// Shows AI's words on the Standup card. The list is only behind them: one undo or "Back to list" shows it again.
+    public func putOnStandup(_ text: String) {
+        act("Put on Standup Card", notice: "On your Standup card") { [today] in [.setValue("standup", try JSONEncoder().encode(StandupEdit(day: today, text: text, spoken: true)))] }
+    }
+    public func standupBackToList() { act("Back to List", notice: "Your Standup card shows the list again") { [.setValue("standup", nil)] } }
+
+    public func standupBrief(_ text: String, wish: String? = nil, before: String? = nil) async -> StandupBrief {
+        let at = StandupBuilder.nextDay(now: TimeOfDay(now, calendar: clock.calendar), at: settings.standupAt, today: today)
+        var days: [String: LocalDate] = [:]
+        for t in (try? await repository.completed(from: standupStart, to: .distantFuture)) ?? [] { if let d = t.doneAt { days[t.text.lowercased()] = LocalDate(d, calendar: clock.calendar) } }
+        return StandupBrief(text, wish: wish, before: before) { line in
+            // "Water the plants (twice)", "Fix the login (about 2h)"
+            let task = line.lowercased().replacingOccurrences(of: #"\s*\((twice|\d+ times|about [^)]*)\)"#, with: "", options: .regularExpression)
+            return StandupBuilder.said(days[task] ?? StandupBuilder.previousWorkday(before: at), at: at)
+        }
     }
     var standupStart: Date { start(of: StandupBuilder.since(now: TimeOfDay(now, calendar: clock.calendar), at: settings.standupAt, today: today)) }
 
@@ -38,10 +61,10 @@ extension DaykeepStore {
     }
 
     /// Keeps your own version for today. `nil` goes back to the one that follows your tasks.
-    public func editStandup(_ text: String?) {
+    public func editStandup(_ text: String?, spoken: Bool = false) {
         guard standupEdit != text else { return }
-        standupEdit = text
-        enqueue { [self] in try await repository.apply([.setValue("standup", try text.map { try JSONEncoder().encode(StandupEdit(day: today, text: $0)) })]) }
+        standupEdit = text; standupSpoken = spoken && text != nil
+        enqueue { [self] in try await repository.apply([.setValue("standup", try text.map { try JSONEncoder().encode(StandupEdit(day: today, text: $0, spoken: spoken ? true : nil)) })]) }
     }
 
     public func keep(_ id: UUID) { edit(id, "Keep Task") { [now] in $0.keep(at: now) } }

@@ -41,7 +41,7 @@ import UniformTypeIdentifiers
             self.reminders = reminders
             store.start(); await store.settled()
             await reminders.catchUp()
-            store.ai = AIController(store: store, secrets: KeyFile(folder: paths.support))
+            store.ai = AIController(store: store, secrets: MovedKey(Keychain(app: Bundle.main.bundleIdentifier ?? "com.daykeep.app"), from: paths.support))
             applyLook(store) // before the first frame, in case the small copy was out of date
             self.store = store
             Self.log.notice("Ready \(Self.sinceLaunch, privacy: .public) ms after launch")
@@ -127,7 +127,7 @@ import UniformTypeIdentifiers
     func showBackups() { if let backups { try? FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true); NSWorkspace.shared.open(backups.folder) } }
 
     func importFile() {
-        let p = NSOpenPanel(); p.allowedContentTypes = [.json]; p.message = "Choose a Daykeep export or a version 1 backup"
+        let p = NSOpenPanel(); p.allowedContentTypes = [.json]; p.message = "Choose a Daykeep export or a backup from the first web version"
         guard p.runModal() == .OK, let url = p.url, let store else { return }
         do { store.importData(try Data(contentsOf: url)); showWindow() } catch { store.notice = Notice(text: DaykeepStore.explain(error), canUndo: false) }
     }
@@ -166,7 +166,7 @@ import UniformTypeIdentifiers
         case .importedV1(let cards, let tasks): "Welcome to Daykeep 2. Your \(cards) cards and \(tasks) tasks are here."
         case .restored(let file?): "Daykeep restored \(file). The file it couldn’t read was kept."
         case .restored(nil): "Daykeep started with an empty Board. The file it couldn’t read was kept."
-        case .v1Unreadable: "Daykeep couldn’t read your data from version 1. It hasn’t been changed."
+        case .v1Unreadable: "Daykeep couldn’t read your data from the first web version. It hasn’t been changed."
         }
     }
 }

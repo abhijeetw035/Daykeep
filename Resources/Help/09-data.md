@@ -9,5 +9,5 @@ To bring back only what's missing, choose File → Import and pick a backup's .j
 File → Export as Spreadsheet saves every task as a row, for Numbers, Excel or Google Sheets.
 ## Moving to another Mac
 Choose File → Export, then import that file on the other Mac.
-## From version 1
-Your cards came over the first time you opened version 2. The old file is still there as data.v1.json, and Settings → Data can import it again.
+## From the first web version
+Your cards came over the first time you opened the Mac app. The old file is still there as data.v1.json, and Settings → Data can import it again.

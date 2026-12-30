@@ -2,22 +2,28 @@ import DaykeepDomain
 import Foundation
 
 public enum AIError: Error, Equatable {
-    case badKey, unknownKey, badAddress, noModels, busy, noCredit, offline, tooSlow, badAnswer, badModel, server(Int)
+    case badKey, unknownKey, badAddress, noModels, busy, noCredit, offline, tooSlow, tooLong, badAnswer, badModel, server(Int)
+    /// The key's limit is used up for so many seconds.
+    case limit(Int)
+    /// The service doesn't know something in the request, such as a schema.
+    case unsupported
 
     /// - Parameter name: whose AI it is, such as "Claude".
     public func message(_ name: String) -> String {
         switch self {
-        case .badKey: "\(name) didn’t accept this key. Copy it again and paste it in Settings → AI."
-        case .unknownKey: "Daykeep can’t tell whose key this is. Choose the service above."
-        case .badAddress: "That address doesn’t work. It starts with https:// or http://localhost and usually ends in /v1."
+        case .badKey: "\(name) didn’t accept this key, so paste it again in Settings → AI."
+        case .unknownKey: "Daykeep can’t tell whose key this is, so choose the service above."
+        case .badAddress: "That address doesn’t work: it starts with https:// or http://localhost and usually ends in /v1."
         case .noModels: "\(name) has no model this key can use for chat."
-        case .busy: "\(name) is busy, or your key’s limit is used up for now. Try again in a minute."
+        case .busy: "\(name) is busy right now, so try again in a minute."
+        case .limit(let s): "Your \(name) key’s limit is used up for now, so try again in about \(s < 90 ? "a minute" : s < 5400 ? "\((s + 59) / 60) minutes" : "\((s + 1800) / 3600) hours") or choose another model in Settings → AI."
         case .noCredit: "\(name) says there is no credit left on your account."
-        case .offline: "Couldn’t reach \(name). Check your internet connection."
-        case .tooSlow: "\(name) took too long to answer. A smaller model is faster."
-        case .badAnswer: "The answer made no sense, so nothing was changed. Try again or choose another model."
-        case .badModel: "\(name) can’t use that model for this. Choose another one in Settings → AI."
-        case .server(let code): "\(name) had a problem (\(code))."
+        case .offline: "Couldn’t reach \(name), so check your internet connection."
+        case .tooSlow: "\(name) took too long to answer; a smaller model is faster."
+        case .tooLong: "That is too much at once for this model, so send a smaller part or choose another model in Settings → AI."
+        case .badAnswer: "The answer made no sense, so nothing was changed."
+        case .badModel, .unsupported: "\(name) can’t use that model for this, so choose another one in Settings → AI."
+        case .server(let code): "\(name) had a problem (\(code)), so nothing was changed."
         }
     }
 }
@@ -26,7 +32,21 @@ public enum AIError: Error, Equatable {
 public protocol AIProvider: Sendable {
     /// Models that can chat. Throws `badKey` when the key is wrong.
     func models() async throws -> [String]
-    func answer(system: String, user: String) async throws -> Data
+    func answer(system: String, user: String, shape: AIShape) async throws -> Data
+}
+
+/// The form an answer must have, as a JSON schema. Services that can follow one never leave out a field or invent one.
+/// Every field is always there and may be null, as strict services ask.
+public struct AIShape: Equatable, Sendable {
+    let json: String
+    static let text = AIShape(json: #"{"type":"string"}"#), maybe = AIShape(json: #"{"type":["string","null"]}"#), numbers = AIShape(json: #"{"type":"array","items":{"type":"integer"}}"#)
+    static func list(_ of: AIShape) -> AIShape { AIShape(json: "{\"type\":\"array\",\"items\":\(of.json)}") }
+    static func one(of words: [String]) -> AIShape { AIShape(json: "{\"type\":\"string\",\"enum\":[\(words.map { "\"\($0)\"" }.joined(separator: ","))]}") }
+    static func maybe(_ shape: AIShape) -> AIShape { AIShape(json: "{\"anyOf\":[\(shape.json),{\"type\":\"null\"}]}") }
+    static func object(_ fields: KeyValuePairs<String, AIShape>) -> AIShape {
+        AIShape(json: "{\"type\":\"object\",\"properties\":{\(fields.map { "\"\($0.key)\":\($0.value.json)" }.joined(separator: ","))},\"required\":[\(fields.map { "\"\($0.key)\"" }.joined(separator: ","))],\"additionalProperties\":false}")
+    }
+    var object: Any { (try? JSONSerialization.jsonObject(with: Data(json.utf8))) ?? [:] }
 }
 
 /// Which AI to use, with which key.
@@ -45,6 +65,10 @@ struct AIClient: Sendable {
         return URLSession(configuration: c)
     }()
     let setup: AISetup, headers: [String: String], session: URLSession
+    /// Waits so many seconds. Tests don't.
+    var pause: @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    /// Longer than this isn't waited for; you are told instead.
+    static let patience = 25.0
 
     func get(_ path: String) async throws -> Data { try await send(try request(path)) }
     func post(_ path: String, _ body: [String: Any]) async throws -> Data {
@@ -60,23 +84,52 @@ struct AIClient: Sendable {
         return r
     }
 
+    /// A short problem, such as a full minute limit or a lost connection, gets a second try.
     private func send(_ request: URLRequest) async throws -> Data {
+        do { return try await once(request).get() }
+        catch let again as Again { try await pause(again.after); do { return try await once(request).get() } catch let e as Again { throw e.error } }
+    }
+    private struct Again: Error { let after: Double, error: AIError }
+
+    private func once(_ request: URLRequest) async throws -> Result<Data, any Error> {
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: request) }
         catch let e as URLError {
             if e.code == .cancelled { throw CancellationError() }
-            throw e.code == .timedOut ? AIError.tooSlow : AIError.offline
+            return .failure(e.code == .networkConnectionLost ? Again(after: 1, error: .offline) : e.code == .timedOut ? AIError.tooSlow : AIError.offline)
         }
-        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
-        case 200..<300: return data
+        let http = response as? HTTPURLResponse, code = http?.statusCode ?? 0
+        if 200..<300 ~= code { return .success(data) }
+        let words = String(decoding: data.prefix(3000), as: UTF8.self).lowercased()
+        func says(_ s: String...) -> Bool { s.contains(where: words.contains) }
+        switch code {
         // Gemini and xAI say 400 for a wrong key, so the text decides.
-        case 400, 422: throw String(decoding: data.prefix(2000), as: UTF8.self).range(of: "api key", options: .caseInsensitive) != nil ? AIError.badKey : AIError.badAnswer
-        case 401, 403: throw AIError.badKey
-        case 402: throw AIError.noCredit
-        case 404: throw AIError.badModel
-        case 429, 529: throw AIError.busy
-        case let code: throw AIError.server(code)
+        case 400, 422: return .failure(says("api key") ? AIError.badKey : says("json_validate_failed", "failed to generate json", "failed_generation") ? .badAnswer : says("context length", "context_length", "too long", "maximum context") ? .tooLong : .unsupported)
+        case 401, 403: return .failure(AIError.badKey)
+        case 402: return .failure(AIError.noCredit)
+        case 404: return .failure(AIError.badModel)
+        case 413: return .failure(AIError.tooLong)
+        case 429, 529:
+            if says("insufficient_quota") { return .failure(AIError.noCredit) }
+            guard let wait = http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init), wait >= 0 else { return .failure(Again(after: 2, error: .busy)) }
+            return .failure(wait <= Self.patience ? Again(after: wait + 0.5, error: .busy) : AIError.limit(Int(wait.rounded(.up))))
+        case 500, 502, 503, 504: return .failure(Again(after: 1, error: .server(code)))
+        default: return .failure(AIError.server(code))
         }
+    }
+
+    // MARK: How to ask for JSON
+
+    /// Which way of asking a model understands, found out by trying. Kept until the app quits.
+    private final class Ways: @unchecked Sendable { private let lock = NSLock(); private var known: [String: Int] = [:]; subscript(_ k: String) -> Int { get { lock.withLock { known[k] ?? 0 } } set { lock.withLock { known[k] = newValue } } } }
+    private static let ways = Ways()
+    /// Sends the request with the best of `forms` the model takes: an exact schema, then any JSON, then plain words.
+    func post(_ path: String, _ body: [String: Any], forms: [[String: Any]]) async throws -> Data {
+        let name = "\(setup.address) \(setup.model)"
+        for i in min(Self.ways[name], forms.count - 1)..<forms.count {
+            do { let d = try await post(path, body.merging(forms[i]) { $1 }); Self.ways[name] = i; return d } catch AIError.unsupported { continue }
+        }
+        throw AIError.badAnswer
     }
 
     static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
@@ -94,7 +147,7 @@ struct AIClient: Sendable {
 public struct OpenAIProvider: AIProvider {
     let setup: AISetup, client: AIClient
     public init(_ setup: AISetup) { self.init(setup, session: AIClient.session) }
-    init(_ setup: AISetup, session: URLSession) { self.setup = setup; client = AIClient(setup: setup, headers: ["Authorization": "Bearer \(setup.key)"], session: session) }
+    init(_ setup: AISetup, session: URLSession, pause: (@Sendable (Double) async throws -> Void)? = nil) { self.setup = setup; var c = AIClient(setup: setup, headers: ["Authorization": "Bearer \(setup.key)"], session: session); if let pause { c.pause = pause }; client = c }
 
     private struct ModelList: Decodable { struct Model: Decodable { let id: String, active: Bool?, context_window: Int? }; let data: [Model] }
     private struct Reply: Decodable { struct Choice: Decodable { struct Message: Decodable { let content: String? }; let message: Message }; let choices: [Choice] }
@@ -118,13 +171,12 @@ public struct OpenAIProvider: AIProvider {
         }
     }
 
-    public func answer(system: String, user: String) async throws -> Data {
-        var body: [String: Any] = ["model": setup.model, "messages": [["role": "system", "content": system], ["role": "user", "content": user]], "response_format": ["type": "json_object"]]
+    public func answer(system: String, user: String, shape: AIShape) async throws -> Data {
+        var body: [String: Any] = ["model": setup.model, "messages": [["role": "system", "content": system], ["role": "user", "content": user]]]
         if setup.service == .groq { body["temperature"] = 0.2 } // others have models that refuse it
-        let data: Data
-        do { data = try await client.post("chat/completions", body) }
-        catch AIError.badAnswer { body["response_format"] = nil; data = try await client.post("chat/completions", body) } // not every model has a JSON mode; the question asks for JSON as well
-        guard let text = try AIClient.decode(Reply.self, from: data).choices.first?.message.content else { throw AIError.badAnswer }
+        let exact: [String: Any] = ["response_format": ["type": "json_schema", "json_schema": ["name": "answer", "strict": true, "schema": shape.object] as [String: Any]] as [String: Any]]
+        let forms = (setup.service == .deepSeek ? [] : [exact]) + [["response_format": ["type": "json_object"]], [:]] // the question asks for JSON as well
+        guard let text = try AIClient.decode(Reply.self, from: try await client.post("chat/completions", body, forms: forms)).choices.first?.message.content else { throw AIError.badAnswer }
         return try AIClient.object(in: text)
     }
 }
@@ -133,7 +185,7 @@ public struct OpenAIProvider: AIProvider {
 public struct ClaudeProvider: AIProvider {
     let setup: AISetup, client: AIClient
     public init(_ setup: AISetup) { self.init(setup, session: AIClient.session) }
-    init(_ setup: AISetup, session: URLSession) { self.setup = setup; client = AIClient(setup: setup, headers: ["x-api-key": setup.key, "anthropic-version": "2026-10-21"], session: session) }
+    init(_ setup: AISetup, session: URLSession, pause: (@Sendable (Double) async throws -> Void)? = nil) { self.setup = setup; var c = AIClient(setup: setup, headers: ["x-api-key": setup.key, "anthropic-version": "2026-10-21"], session: session); if let pause { c.pause = pause }; client = c }
 
     private struct ModelList: Decodable { struct Model: Decodable { let id: String }; let data: [Model] }
     private struct Reply: Decodable { struct Block: Decodable { let type: String, text: String? }; let content: [Block] }
@@ -141,9 +193,10 @@ public struct ClaudeProvider: AIProvider {
     /// Newest first, as Anthropic lists them.
     public func models() async throws -> [String] { try AIClient.decode(ModelList.self, from: try await client.get("models?limit=100")).data.map(\.id) }
 
-    public func answer(system: String, user: String) async throws -> Data {
+    public func answer(system: String, user: String, shape: AIShape) async throws -> Data {
         // Room for thinking as well. It only counts what is used.
-        let data = try await client.post("messages", ["model": setup.model, "max_tokens": 8000, "system": system + " Answer with the JSON object only.", "messages": [["role": "user", "content": user]]])
+        let body: [String: Any] = ["model": setup.model, "max_tokens": 8000, "system": system + " Answer with the JSON object only.", "messages": [["role": "user", "content": user]]]
+        let data = try await client.post("messages", body, forms: [["output_config": ["format": ["type": "json_schema", "schema": shape.object] as [String: Any]]], [:]])
         return try AIClient.object(in: try AIClient.decode(Reply.self, from: data).content.filter { $0.type == "text" }.compactMap(\.text).joined())
     }
 }

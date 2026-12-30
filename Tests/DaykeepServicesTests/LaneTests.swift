@@ -52,6 +52,16 @@ import Testing
         try await edit("work") { $0.hasLane = true }; store.start(); await store.settled(); #expect(store.labels.first { $0.name == "work" }?.hasLane == true) // your own choice stays
     }
 
+    /// Yesterday had two cards, and opening it showed only one of them.
+    @Test func pastDaysAreOneCardToo() async throws {
+        await own("work"); await add("a"); await add("b @work"); store.toggle(try task("a").id); store.toggle(try task("b").id); await store.settled(); #expect(lanes() == "general: a | work: b")
+        clock.advance(days: 1); try await edit("work") { $0.hasLane = false }
+        // As the first builds of 4.0 left it: split on a past day.
+        try await repo.apply([.setValue("oneCardADay", Data("done".utf8))]); store.start(); await store.settled()
+        let day = today, now = try await repo.everything(), b = try #require(now.tasks.first { $0.text == "b" })
+        #expect(lanes(day) == "general: a b" && b.done && b.labelIDs.count == 1 && now.cards.filter { $0.day == day }.count == 1)
+    }
+
     @Test func typingInsideACardStaysThere() async throws {
         await own("work", "home"); await add("a @work"); let work = store.board[0].id
         await add("b", to: work); await add("c @home", to: work); await add("d tomorrow", to: work)

@@ -10,6 +10,8 @@ public struct ParsedInput: Equatable, Sendable {
     public var delay: TimeInterval?
     public var frequency: Rule.Frequency?
     public var blocker = false
+    /// The note card it is for: "add test to the Daykeep card".
+    public var card: UUID?
     public init() {}
 
     /// When to remind. A time that has already gone today means tomorrow, unless a day was given.

@@ -13,6 +13,7 @@ struct HintLine: View {
         FlowLayout(spacing: 16, lineSpacing: 4) {
             let p = input.priority ?? store.settings.priorityEngine.priority(for: input.text)
             if input.priority != nil || (guesses && p != .mid) { HStack(spacing: 6) { PriorityDot(priority: p); Text("\(p.name.capitalized) priority") } }
+            if let card = store.cardTitle(input.card) { Detail(text: "“\(input.text)” on the \(card) card", icon: "note.text") }
             if let when { Detail(text: when.text, icon: when.icon) }
             if let f = input.frequency { Detail(text: RuleEngine.title(f), icon: "repeat") }
             if input.blocker { Detail(text: "Blocked", icon: "nosign") }

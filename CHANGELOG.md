@@ -2,7 +2,42 @@
 
 Daykeep follows [Semantic Versioning](https://semver.org).
 
-## 3.1.0 - 2026-12-29
+The versions were renumbered in 1.5.0. Early builds came out quickly, with numbers up to 3.1.0. Their old numbers are shown below, and nothing about them has changed.
+
+## 1.5.0 - 2026-12-30
+
+- **AI with any key:** Claude, OpenAI, Gemini, Groq, OpenRouter, xAI, Mistral or DeepSeek, or anything that works like OpenAI's API, including a model on your own Mac. A Groq key you already added keeps working.
+- **A calmer Board:** the left column is only days, one card each. Everything else fills the other columns, and finished days are one line at the bottom.
+- **One card per day:** a label shows under its tasks instead of having its own card. Cards of the same day are joined when you update. Turn on “Its own card each day” for a label to have it back.
+- **AI has its own panel** at the right of the window: a chat for questions and changes, Brain dump, a plan for your day and your standup in sentences. Suggestions are a list you can untick, and it remembers what you said before in the same chat.
+- **Smoother everywhere:** cards glide to their new places, light and dark fade together, and pages open already filled.
+- **A nicer opening:** the first time, the sun rises out of its pocket. After that Daykeep fades in at once, Today first, in the right theme from the first moment. You can type or click straight away.
+- If your data can't be read, Daykeep says so and leaves the file alone. You choose whether to go on with the latest backup.
+- Notifications are asked for after your first task, no longer at the first launch.
+- **AI makes fewer mistakes:** it knows the time and gets a calendar, so "on monday" and "in 2 hours" come out right. It answers in a fixed form where the service allows it, never adds what is already on your Board again, and waits by itself when a minute limit is full.
+- Dark: cards no longer have a bright coloured line around them. The colour is in the title.
+- **Name a card while adding:** "add test to the Ideas card" puts "test" on that card, in Quick add, the field on the Board, the menu bar and the AI panel. You see it under the field before you press Return.
+- While AI works, it says what it is doing, and Send turns into Stop. Errors are one sentence with Try again, and long pasted messages fold.
+- **A calmer AI panel:** a text you will use, such as a standup or a message, is in a box with Copy, and under it "Shorter" and "More casual". "Put on Standup card" shows it there; ⌘Z or "Back to list" brings the full list back. Text fades under the title, and new answers don't pull you down when you have scrolled up.
+- **You see what AI sees:** tags in the text field, with Today to start. Add a card with the plus, or take a tag away. Only what the tags show, what you type and the chat are sent, with the names of your labels, the date and a calendar. Click a tag to read exactly what goes.
+- Name a card or a task and its tag appears while you type. "How do I say this in standup?" needs nothing pasted. If AI has to see more, it says so and you decide.
+- **A standup you can say out loud:** two to four short sentences, with how many instead of every name, no PR numbers unless one is blocked, and the right day. What you only read, checked or went through is never called finished. "Write my standup", "Make it natural" and a pasted standup all sound the same.
+- AI can change, make and stop repeats: "yoga at 8 instead", "stop the yoga reminders".
+- Typing "every mon wed fri", "every mon to fri", "alternate tuesdays" or "on the 1st of every month" works, also without AI. Before, only the first day was kept or nothing repeated.
+- AI can add repeating tasks, such as a meeting every Friday. When an answer only talks and changes nothing, the panel says so.
+- Standup: once today's is over, Done starts again with today. Monday still covers Friday and the weekend.
+- Quick add can be dragged anywhere, and opens there again.
+- Thin scroll bars that show only while you scroll, also with a mouse connected.
+- **Late tasks** say so, with Done, Snooze and Skip today or Move to tomorrow right there.
+- Words you give a label now work for every label.
+- A calmer top bar: Search, Focus and More in one group, then New card and AI. The timer slides in beside them while it runs.
+- Issue numbers such as `#482` are no longer separate links. They stay in the task's text as you typed them.
+- **Six dark themes:** Night, Pitch black, Graphite, Ocean, Plum and Forest. Choose one in Settings → General. Night is the one you had, and stays unless you change it.
+- The half circle at the bottom of the sidebar now switches between light and dark with one click. "Same as Mac" is in Settings → General and in the View menu.
+
+## 1.4.0 - 2026-12-29
+
+### Build 3.1.0
 
 A finer design in every screen. Your data and features are the same.
 
@@ -33,7 +68,7 @@ A finer design in every screen. Your data and features are the same.
 - When AI finds the day in what you typed, those words now leave the task's text. Common misspellings, such as "tommorow", work without AI.
 - Changing a repeat twice in one go could count "every 2 weeks" from the wrong day.
 
-## 3.0.0 - 2026-12-25
+### Build 3.0.0
 
 **Repeats and reminders**
 
@@ -71,7 +106,9 @@ A finer design in every screen. Your data and features are the same.
 
 Widgets were planned too. In a test, macOS never ran a widget from an app without a paid Apple developer certificate, so they are left out for now.
 
-## 2.4.0 - 2026-12-25
+## 1.3.0 - 2026-12-25
+
+### Build 2.4.0
 
 A new design for every screen. Your data and features are the same.
 
@@ -107,7 +144,9 @@ A new design for every screen. Your data and features are the same.
 
 - The narrow weekends setting, because all days on the week page are now the same size.
 
-## 2.3.2 - 2026-12-25
+## 1.2.0 - 2026-12-25
+
+### Build 2.3.2
 
 - Theme, Help and Settings are at the bottom of the sidebar. Before, they were only in the menu bar.
 - Focus and Standup show their names in the toolbar, and the View menu can change the theme.
@@ -116,11 +155,11 @@ A new design for every screen. Your data and features are the same.
 - Weekend columns on the week page no longer break words, and messages on empty pages are centred.
 - New: a [complete guide](https://github.com/abhijeetw035/Daykeep/blob/main/docs/FEATURES.md) and a [roadmap](https://github.com/abhijeetw035/Daykeep/blob/main/docs/ROADMAP.md).
 
-## 2.3.1 - 2026-12-24
+### Build 2.3.1
 
 - The downloaded app keeps a valid signature when you unpack it with `unzip` in Terminal. Unpacking in Finder already worked.
 
-## 2.3.0 - 2026-12-24
+### Build 2.3.0
 
 A new look, and help inside the app.
 
@@ -130,7 +169,7 @@ A new look, and help inside the app.
 - **Help → Daykeep Help** has searchable topics and answers to common questions.
 - Settings has an About tab, can delete old archived cards after a year or more (off by default), and can import version 1 again.
 
-## 2.2.0 - 2026-12-24
+### Build 2.2.0
 
 Optional AI, using your own Groq key. It is off until you add one in Settings → AI, and Daykeep works fully without it.
 
@@ -142,7 +181,7 @@ Optional AI, using your own Groq key. It is off until you add one in Settings �
 - If Groq is slow, busy or answers nonsense, nothing changes.
 - The parser understands `day after tomorrow`.
 
-## 2.1.0 - 2026-12-24
+### Build 2.1.0
 
 A day can have more than one card.
 
@@ -153,7 +192,9 @@ A day can have more than one card.
 - The words that set a priority can be edited in Settings.
 - Settings has a Labels tab.
 
-## 2.0.0 - 2026-12-24
+## 1.1.0 - 2026-12-24
+
+### Build 2.0.0
 
 Daykeep is now a native Mac app written in Swift. It downloads as 2 MB, uses about 57 MB of memory and does nothing while idle. Your version 1 data is imported at the first launch.
 
@@ -179,7 +220,9 @@ Daykeep is now a native Mac app written in Swift. It downloads as 2 MB, uses abo
 
 - The phone board, ntfy and the local server. Daykeep no longer uses the network. Version 1 stays on the `v1.x` branch.
 
-## 1.0.1 - 2026-12-23
+## 1.0.0 - 2026-12-23
+
+### Build 1.0.1
 
 Safety and data fixes for the Electron app.
 
@@ -187,8 +230,6 @@ Safety and data fixes for the Electron app.
 - Edits made just before quitting are no longer lost.
 - A damaged `data.json` is moved aside and recovered from the window's own copy or the latest weekly backup, instead of being overwritten.
 - Apostrophes in tasks display correctly.
-
-## 1.0.0 - 2026-12-23
 
 First release: a web board and an Electron app for the Mac.
 

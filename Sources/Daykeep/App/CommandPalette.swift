@@ -85,7 +85,7 @@ struct CommandPalette: View {
             out += (c.open + c.done).filter { matches($0.text) }.prefix(4).map { t in Item(id: "k\(t.id)", title: t.text, icon: t.done ? "checkmark.square" : "square", note: title) { nav.editing = c.id } }
         }
         let asks = store.ai?.isOn == true, typed = query.trimmingCharacters(in: .whitespaces), shown = Array(out.prefix(Self.limit - (asks ? 2 : 1)))
-        let ask = asks ? [Item(id: "ask", title: "Ask AI: \(typed)", icon: "wand.and.stars") { nav.openAI(); nav.chat.ask(typed, in: store) }] : []
+        let ask = asks ? [Item(id: "ask", title: "Ask AI: \(typed)", icon: "wand.and.stars") { nav.openAI(); nav.chat.typed(typed, in: store) }] : []
         return query.hasPrefix("/") ? shown : shown + ask + [Item(id: "add", title: "Add “\(query.trimmingCharacters(in: .whitespaces))” as a task", icon: "plus") { store.add(query) }]
     }
 }

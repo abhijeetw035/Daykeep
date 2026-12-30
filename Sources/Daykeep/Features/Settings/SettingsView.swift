@@ -262,7 +262,7 @@ struct DataSettings: View {
                 GroupRow("Export as a spreadsheet", "Every task as a row, for Numbers, Excel or Google Sheets") { Button("Export…") { container.exportSpreadsheet() }.buttonStyle(PanelButton()) }
                 GroupRow("Export everything", "One file with all your cards, labels, templates and settings") { Button("Export…") { container.exportFile() }.buttonStyle(PanelButton()) }
                 GroupRow("Import", "Adds what’s missing and never replaces what you have. It also reads backups.") { Button("Import…") { container.importFile() }.buttonStyle(PanelButton()) }
-                if container.oldData != nil { GroupRow("Data from version 1") { Button("Import again") { container.importOldData() }.buttonStyle(PanelButton()) } }
+                if container.oldData != nil { GroupRow("Data from the web version") { Button("Import again") { container.importOldData() }.buttonStyle(PanelButton()) } }
             }
         }
         .alert("Go back to the backup from \(restoring.map { DayFormat.scheduled($0.saved, today: store.today, calendar: store.clock.calendar) } ?? "")?", isPresented: Binding { restoring != nil } set: { if !$0 { restoring = nil } }, presenting: restoring) { f in

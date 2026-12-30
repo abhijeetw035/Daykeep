@@ -2,7 +2,20 @@ import DaykeepDomain
 import Foundation
 
 extension DaykeepStore {
-    public func parse(_ text: String) -> ParsedInput { parser.parse(text, now: now, calendar: clock.calendar, labels: labels.map(\.name)) }
+    public func parse(_ text: String) -> ParsedInput {
+        func read(_ s: String) -> ParsedInput { parser.parse(s, now: now, calendar: clock.calendar, labels: labels.map(\.name)) }
+        guard let (task, id) = namedCard(in: text) else { return read(text) }
+        var p = read(task); guard !p.text.isEmpty else { return read(text) }
+        // A repeat makes tasks on days, and a day without a time has no other place to be kept.
+        if p.frequency == nil, p.due == nil || p.time != nil { p.card = id }
+        return p
+    }
+    /// The task and the note card, if the words name one that is on the Board.
+    func namedCard(in text: String) -> (task: String, card: UUID)? {
+        let cards = board.filter { $0.card.day == nil && !$0.card.title.trimmingCharacters(in: .whitespaces).isEmpty }
+        return CardNaming.read(text, names: cards.map(\.card.title)).map { ($0.task, cards[$0.card].id) }
+    }
+    public func cardTitle(_ id: UUID?) -> String? { id.flatMap { i in board.first { $0.id == i }?.card.title } }
 
     // MARK: Adding
 
@@ -27,9 +40,9 @@ extension DaykeepStore {
         }
         let known = try await repository.labels() + changes.compactMap { if case .saveLabel(let l) = $0 { l } else { nil } }
         if let f = p.frequency { return changes + (try await addingRepeat(p, f, labelIDs: ids, labels: known)) }
-        let given = try await cardID.asyncFlatMap { try await repository.card($0)?.card }, shown = given?.day ?? day ?? today
+        let given = try await (p.card ?? cardID).asyncFlatMap { try await repository.card($0)?.card }, shown = given?.day ?? day ?? today
         var target: Card
-        if let given, p.due == nil || p.due == given.day, p.labels.isEmpty || given.day == nil {
+        if let given, p.card != nil || p.due == nil || p.due == given.day, p.labels.isEmpty || given.day == nil {
             target = given // typed into a card, so it stays there
             if ids.isEmpty, given.day != nil, given.laneLabelID == nil, let l = KeywordStep.label(for: p.text, in: known) { ids = [l.id] }
         } else {
@@ -44,6 +57,7 @@ extension DaykeepStore {
         if target.id != given?.id, let d = target.day, d != shown {
             notice = Notice(text: d < today ? "\(DayFormat.day(d, today: today)) has passed, so it’s in Left over" : "Added to \(DayFormat.relative(d, today: today))", canUndo: true)
         }
+        if p.card != nil, target.id == p.card { notice = Notice(text: "Added to \(target.title)", canUndo: true) }
         return changes + [.saveCard(target), .saveTask(t)]
     }
 
@@ -136,14 +150,16 @@ extension DaykeepStore {
     /// Moves a task, with its open steps, onto a card without a date. `nil` makes a new card.
     public func moveToCard(_ id: UUID, _ card: UUID?) {
         justMoved = [id]
-        act("Move Task", notice: "Task moved") { [self] in
-            guard let t = try await repository.task(id) else { return [] }
-            let target = try await card.asyncFlatMap { try await repository.card($0)?.card } ?? Card(kind: .note, createdAt: now)
-            guard target.id != t.cardID, let from = try await repository.card(t.cardID)?.card else { return [] }
-            var changes: [Change] = [.saveCard(target)]
-            for i in try await [id] + openSteps(of: t) { if var s = try await repository.task(i) { s.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar); changes.append(.saveTask(s)) } }
-            return changes
-        }
+        act("Move Task", notice: "Task moved") { [self] in try await movingToCard(id, card) }
+    }
+
+    func movingToCard(_ id: UUID, _ card: UUID?) async throws -> [Change] {
+        guard let t = try await repository.task(id) else { return [] }
+        let target = try await card.asyncFlatMap { try await repository.card($0)?.card } ?? Card(kind: .note, createdAt: now)
+        guard target.id != t.cardID, let from = try await repository.card(t.cardID)?.card else { return [] }
+        var changes: [Change] = [.saveCard(target)]
+        for i in try await [id] + openSteps(of: t) { if var s = try await repository.task(i) { s.move(to: target.id, from: from.day, to: target.day, now: now, calendar: clock.calendar); changes.append(.saveTask(s)) } }
+        return changes
     }
 
     // MARK: Late

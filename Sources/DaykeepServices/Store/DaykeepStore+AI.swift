@@ -4,13 +4,13 @@ import Foundation
 extension DaykeepStore {
     /// After a task is saved, asks AI only about what the parser couldn't tell. A failure is silent: the task is already there.
     func fillGaps(_ task: TaskItem, _ parsed: ParsedInput) {
-        guard let assistant = ai?.assistant, parsed.frequency == nil, task.ruleID == nil else { return }
-        let wantsTime = settings.aiTimes && parsed.due == nil && parsed.time == nil && parsed.delay == nil
+        guard let ai, ai.isOn, parsed.frequency == nil, task.ruleID == nil else { return }
+        let wantsTime = settings.aiTimes && parsed.card == nil && parsed.due == nil && parsed.time == nil && parsed.delay == nil
         let wantsLabel = settings.aiLabels && task.labelIDs.isEmpty && !labels.isEmpty
         let wantsWording = settings.aiWording
         guard wantsTime || wantsLabel || wantsWording else { return }
         aiTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, let assistant = await ai.ready() else { return }
             // Once only: if you delete the label it made, it isn't made again.
             var makesWork = wantsLabel && !self.labels.contains(where: \.countsAsWork)
             if makesWork { makesWork = (try? await self.repository.value("aiMadeWork") == nil) ?? false }

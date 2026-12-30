@@ -42,6 +42,8 @@ public struct Notice: Equatable, Sendable {
 
     /// The standup as you edited it, until the day it was written on is over.
     public internal(set) var standupEdit: String?
+    /// That is AI's wording, not your own notes.
+    public internal(set) var standupSpoken = false
     /// The tasks moved last, so the page can show where they went.
     public internal(set) var justMoved: Set<UUID> = []
 
@@ -126,7 +128,13 @@ public struct Notice: Equatable, Sendable {
         }
     }
 
+    private func loadStandupEdit() async throws {
+        let edit = try await repository.value("standup").flatMap { try? JSONDecoder().decode(StandupEdit.self, from: $0) }.flatMap { $0.day == today ? $0 : nil }
+        standupEdit = edit?.text; standupSpoken = edit?.spoken == true
+    }
+
     private func settingsMayHaveChanged(_ changes: [Change]) async throws {
+        if changes.contains(where: { if case .setValue("standup", _) = $0 { true } else { false } }) { try await loadStandupEdit() }
         guard changes.contains(where: { if case .setValue("settings", _) = $0 { true } else { false } }) else { return }
         settings = try await repository.value("settings").flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()
     }
@@ -204,7 +212,7 @@ public struct Notice: Equatable, Sendable {
         enqueue { [self] in
             today = LocalDate(clock.now, calendar: clock.calendar)
             if let data = try await repository.value("settings"), let s = try? JSONDecoder().decode(AppSettings.self, from: data) { settings = s }
-            standupEdit = try await repository.value("standup").flatMap { try? JSONDecoder().decode(StandupEdit.self, from: $0) }.flatMap { $0.day == today ? $0.text : nil }
+            try await loadStandupEdit()
             try await repository.apply(try await oneCardADay())
             try await repository.apply(try await morningChanges())
             try await reload()
@@ -244,7 +252,7 @@ public struct Notice: Equatable, Sendable {
         }
         if settings.trashDays > 0 { for c in try await repository.trash() where now.timeIntervalSince(c.card.trashedAt!) > Double(settings.trashDays) * 86_400 { changes.append(.deleteCard(c.id)) } }
         if try await repository.value("personalLabels") == nil {
-            // "Others" and the like counted as work before 3.0, which put them in Standup. Once only, so your own choice stays.
+            // "Others" and the like counted as work before 1.4, which put them in Standup. Once only, so your own choice stays.
             for var l in try await repository.labels() where l.countsAsWork && ["others", "other", "misc", "random"].contains(l.name) { l.countsAsWork = false; changes.append(.saveLabel(l)) }
             changes.append(.setValue("personalLabels", Data("done".utf8)))
         }

@@ -14,10 +14,10 @@ Yes, for 30 days. Open Trash and choose Restore. At the top of Trash you can kee
 ## Why did it choose that priority?
 A word in the task matched your list in Settings → Automation. Add `!l` to a task to choose yourself.
 ## I pasted my AI key before. Why is it gone?
-Version 3.1 keeps the key in a private file, so your Mac no longer asks for a password after each update. Paste it once more in Settings → AI.
+Daykeep now keeps it in your Mac’s Keychain. If you go back to an older version, paste it once more in Settings → AI.
 ## Does it work offline?
 Yes. Only AI needs the internet, and only if you turn it on. A model on this Mac works offline too.
 ## Is there a phone app?
-No. Version 1 had a phone board on your Wi-Fi, but Daykeep is now only for the Mac.
+No. The first web version had a phone board on your Wi-Fi, but Daykeep is now only for the Mac.
 ## How do I quit completely?
 Closing the window leaves the menu bar item running. Press ⌘Q to quit. Reminders still ring.
