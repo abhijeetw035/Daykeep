@@ -6,12 +6,12 @@ import SwiftUI
 /// Follows your tasks until you edit it. Your version lasts until the end of the day.
 struct StandupCard: View {
     @Environment(DaykeepStore.self) private var store
-    @State private var standup = Standup()
     @State private var draft: String?
     /// The text before AI rewrote it.
     @State private var original: String?
     @State private var copied = false
     @FocusState private var focused: Bool
+    private var standup: Standup { store.standupNow ?? Standup() }
 
     var body: some View {
         KeepCard(fill: store.settings.standupColor, recolor: draft == nil ? { c in store.updateSettings { $0.standupColor = c } } : nil) {
@@ -28,7 +28,7 @@ struct StandupCard: View {
         } footer: { footer }
         // Saved a moment after typing stops, and when leaving the page.
         .task(id: draft) { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { save() } }.onDisappear(perform: save)
-        .task(id: store.revision) { standup = await store.standup(); copied = false }
+        .onChange(of: store.revision) { copied = false }
         .accessibilityElement(children: .contain).accessibilityLabel("Standup")
     }
 

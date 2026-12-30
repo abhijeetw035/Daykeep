@@ -33,7 +33,7 @@ Needs macOS 14 or later on an Apple Silicon Mac.
 | Above the Board | The add field, Search, Focus, More (show or hide Standup, copy it), New card, and AI when it is on. The timer shows here while it runs |
 | Mac menu bar | Every command, including Settings (⌘,) and Help; the Daykeep icon opens today's tasks |
 
-The **Board** shows, in this order: today, pinned cards, Left over, Standup, upcoming days, notes, and recently finished days. In a narrow window the sidebar shrinks to icons and the less used buttons move behind **More**. The button at the top of the sidebar, or ⌃⌘S, hides it.
+On the **Board**, the left column is for days: today, tomorrow, then later days that have tasks, one card each. Pinned cards, Left over, Standup and notes fill the other columns. Finished tasks from past days are one line at the bottom, such as “Earlier: 5 done”; click it to see them by day. In a narrow window the sidebar shrinks to icons and the less used buttons move behind **More**. The button at the top of the sidebar, or ⌃⌘S, hides it.
 
 ## Adding tasks
 
@@ -129,11 +129,11 @@ Create one by typing `@name`, with **New label** in the sidebar, or in Settings 
 | Option | What it does |
 |---|---|
 | Colour | The label's colour everywhere |
-| Its own card each day | The label gets a separate card per day, so work and home stay apart |
-| Words | Tasks containing one of these words go to that card by themselves |
+| Its own card each day (off at first) | The label gets a separate card per day. Without it, a day is one card and the label shows under the task |
+| Words | Tasks containing one of these words get the label by themselves |
 | Counts as work | Whether its tasks appear in your standup |
 
-A label you type always beats a word match. Tasks with neither go on the day's main card. Deleting a label removes it from its tasks and joins its cards to the day's main card; undo restores it.
+A label you type always beats a word match. Deleting a label removes it from its tasks and joins cards of its own to the day's card; undo restores it.
 
 ## Reminders and repeating tasks
 
@@ -150,6 +150,10 @@ Reminders are handed to macOS in advance, so they ring even when Daykeep is clos
 
 - **Morning, 9:30:** how much is planned, what is left over and what comes first.
 - **Evening, 18:30:** what is done and what is left, with a button to move the rest to tomorrow.
+
+### Late tasks
+
+When a task's time today has passed, it gets a **Late** tag and three buttons: **Done**, **Snooze** (in 1 hour, this evening, tomorrow) and **Skip today**, which leaves a repeat's next dates alone. A task that doesn't repeat has **Move to tomorrow** instead.
 
 ### Repeating tasks
 
@@ -207,15 +211,15 @@ AI is off until you add your own key in Settings → AI. It can be from Claude, 
 |---|---|
 | Find the day or time | When you add a task and the parser found none |
 | Choose a label | When you add a task without one. Work never goes under a personal label. If you have labels but none for work, it makes a **Work** label, once |
-| Ask AI (⇧⌘A) | Say what you want in plain words, such as `move my work tasks to monday`. It lists the changes, you untick what you don't want, and nothing happens until you agree |
+| AI panel (⇧⌘A) | A chat at the right of the window. Say what you want in plain words, such as `move my work tasks to monday`. It lists the changes, you untick what you don't want, and nothing happens until you agree. It can also plan your day and write your standup |
 | Improve the wording (off at first) | Corrects spelling and makes a new task clearer. Numbers, links, issues and @names always stay |
-| Brain dump | Turns messy notes into tasks. You choose which to add |
+| Brain dump (⇧⌘D) | In the panel: turns messy notes into tasks. You choose which to add and can change their names |
 | Break into steps | Adds 2 to 7 steps under a task |
 | Make it natural | Rewrites your standup the way you'd say it |
 
 Finding the day, choosing a label and improving the wording are switches in Settings → AI. Each time, Daykeep tells you what changed, and ⌘Z takes it back.
 
-**What is sent to the service you chose:** the text being worked on, your label names with their words, and today's date. Ask AI also sends your open tasks. Your key is kept in a file only your Mac account can read, never in backups or exports. If it is slow, busy or gives a bad answer, nothing changes.
+**What is sent to the service you chose:** the text being worked on, your label names with their words, and today's date. A question in the AI panel also sends your open tasks and that chat. Opening the panel sends nothing. Your key is kept in a file only your Mac account can read, never in backups or exports. If it is slow, busy or gives a bad answer, nothing changes.
 
 ## Settings
 

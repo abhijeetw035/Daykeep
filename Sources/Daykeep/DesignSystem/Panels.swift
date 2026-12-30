@@ -96,7 +96,7 @@ struct PanelButton: ButtonStyle {
         configuration.label.lineLimit(1).font(.system(size: 14, weight: kind == .main || kind == .delete ? .medium : .regular))
             .foregroundStyle(kind == .main ? Palette.onMain : kind == .delete ? Palette.white : kind == .danger ? Palette.danger : Palette.ink)
             .padding(.horizontal, bare ? 2 : 13).frame(minHeight: 26).background(kind == .main ? Palette.main : kind == .delete ? Palette.deleteButton : bare ? .clear : Palette.control, in: .rect(cornerRadius: 7))
-            .opacity(enabled ? configuration.isPressed ? 0.75 : 1 : 0.45).contentShape(.rect)
+            .opacity(enabled ? 1 : 0.45).contentShape(.rect).modifier(Press(down: configuration.isPressed))
     }
 }
 

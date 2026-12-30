@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
     private(set) var notifications: any Notifying = NoNotifications()
     private(set) var hotkeyTaken = false
     private(set) var lastBackup: Date?
-    let navigator = Navigator()
+    let navigator = Navigator(saved: AppPaths.isOverridden ? nil : .standard)
     @ObservationIgnored private static let log = Logger(subsystem: "com.daykeep.app", category: "launch")
     /// Brings the main window forward, opening it if it was closed.
     @ObservationIgnored var showWindow: () -> Void = {}
@@ -69,7 +69,9 @@ import UniformTypeIdentifiers
     private func applySettings() {
         guard let store else { return }
         let (theme, dark, key) = withObservationTracking { (store.settings.theme, store.settings.darkTheme, store.settings.quickAdd) } onChange: { [weak self] in Task { @MainActor in self?.applySettings() } }
-        NSApp.appearance = theme == .system ? nil : NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
+        let look: NSAppearance? = theme == .system ? nil : NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
+        if look?.name != NSApp.appearance?.name || DarkChoice.shared.theme != dark { NSWindow.fadeAll() }
+        if look?.name != NSApp.appearance?.name { NSApp.appearance = look }
         if DarkChoice.shared.theme != dark { DarkChoice.shared.theme = dark }
         hotkeyTaken = !hotkey.register(key)
     }

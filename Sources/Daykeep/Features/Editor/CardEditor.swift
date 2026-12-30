@@ -18,20 +18,8 @@ struct CardEditor: View {
     @FocusState private var focus: Bool
 
     var body: some View {
-        OpenCard(id: id, fill: item.map { Palette.cardColor($0, today: store.today, byPriority: store.settings.colorsByPriority) } ?? .white, close: close) {
-            if let item {
-                HStack(alignment: .firstTextBaseline) {
-                    TextField("Title", text: $title, prompt: Text(""), axis: .vertical).textFieldStyle(.plain).placeholder(item.card.day == nil ? "Title" : CardTitle.text(item.card, today: store.today), when: title.isEmpty, tone: item.card.day == nil ? AnyShapeStyle(Palette.soft) : AnyShapeStyle(TitleTone())).font(Heading.openCard).foregroundStyle(TitleTone()).focused($focus)
-                    if let l = store.label(item.card.laneLabelID) { LabelTag(label: l) }
-                    if let d = item.card.day, d == store.today || !item.card.title.isEmpty { Text(DayFormat.full(d, today: store.today)).note() }
-                    IconButton(title: item.card.pinned ? "Unpin" : "Pin", icon: item.card.pinned ? "pin.fill" : "pin", size: 30) { store.setPinned(id, !item.card.pinned) }
-                }
-                TextField("Note", text: $note, prompt: Text(""), axis: .vertical).placeholder("Write a note…", when: note.isEmpty).textFieldStyle(.plain).lineLimit(1...14).lineSpacing(3)
-                ScrollView { tasks(item).padding(.horizontal, 8) }.scrollBounceBehavior(.basedOnSize).padding(.horizontal, -8).frame(maxHeight: 460).fixedSize(horizontal: false, vertical: true)
-                tags(item)
-                EditorFooter(id: id, item: item).arrivesLate()
-            } else { Color.clear.frame(height: 200) }
-        }
+        // Nothing until the card is loaded, a moment for one that isn't on the Board, so it never changes size on its way.
+        ZStack { if let item { opened(item) } else { Color.clear } }
         .task(id: store.revision) {
             await store.settled()
             guard let fresh = await store.card(id) else { if item != nil { close() }; return }
@@ -41,6 +29,21 @@ struct CardEditor: View {
         // Saved a moment after typing stops, and again on closing.
         .task(id: title + "\u{0}" + note) { try? await Task.sleep(for: .milliseconds(300)); if !Task.isCancelled { save() } }
         .onDisappear { save(); store.discardIfEmpty(id) }
+    }
+
+    private func opened(_ item: CardWithTasks) -> some View {
+        OpenCard(id: id, fill: Palette.cardColor(item, today: store.today, byPriority: store.settings.colorsByPriority), close: close) {
+            HStack(alignment: .firstTextBaseline) {
+                TextField("Title", text: $title, prompt: Text(""), axis: .vertical).textFieldStyle(.plain).placeholder(item.card.day == nil ? "Title" : CardTitle.text(item.card, today: store.today), when: title.isEmpty, tone: item.card.day == nil ? AnyShapeStyle(Palette.soft) : AnyShapeStyle(TitleTone())).font(Heading.openCard).foregroundStyle(TitleTone()).focused($focus)
+                if let l = store.label(item.card.laneLabelID) { LabelTag(label: l) }
+                if let d = item.card.day, d == store.today || !item.card.title.isEmpty { Text(DayFormat.full(d, today: store.today)).note() }
+                IconButton(title: item.card.pinned ? "Unpin" : "Pin", icon: item.card.pinned ? "pin.fill" : "pin", size: 30) { store.setPinned(id, !item.card.pinned) }
+            }
+            TextField("Note", text: $note, prompt: Text(""), axis: .vertical).placeholder("Write a note…", when: note.isEmpty).textFieldStyle(.plain).lineLimit(1...14).lineSpacing(3)
+            ScrollView { tasks(item).padding(.horizontal, 8) }.scrollBounceBehavior(.basedOnSize).padding(.horizontal, -8).frame(maxHeight: 460).fixedSize(horizontal: false, vertical: true)
+            tags(item)
+            EditorFooter(id: id, item: item).arrivesLate()
+        }
     }
 
     private func show(_ fresh: CardWithTasks) {

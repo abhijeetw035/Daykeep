@@ -31,7 +31,9 @@ extension DaykeepStore {
         var target: Card
         if let given, p.due == nil || p.due == given.day, p.labels.isEmpty || given.day == nil {
             target = given // typed into a card, so it stays there
+            if ids.isEmpty, given.day != nil, given.laneLabelID == nil, let l = KeywordStep.label(for: p.text, in: known) { ids = [l.id] }
         } else {
+            if ids.isEmpty, let l = KeywordStep.label(for: p.text, in: known) { ids = [l.id] }
             let lane = Router().lane(for: p.text, labelIDs: ids, labels: known) ?? (p.labels.isEmpty ? given?.laneLabelID : nil)
             target = try await dayCard(p.due ?? shown, lane: lane)
         }
@@ -144,15 +146,52 @@ extension DaykeepStore {
         }
     }
 
+    // MARK: Late
+
+    /// Its time today has passed. Views that ask are drawn again at the moment that changes.
+    public func isLate(_ t: TaskItem, on day: LocalDate?) -> Bool {
+        _ = lateTick
+        guard !t.done, day == today, let r = t.remindAt else { return false }
+        return r < now && LocalDate(r, calendar: clock.calendar) == today
+    }
+
+    /// Wakes up when the next task becomes late.
+    func watchLate() {
+        lateTask?.cancel()
+        guard let next = board.filter({ $0.card.day == today }).flatMap(\.open).compactMap(\.remindAt).filter({ $0 > now }).min() else { return }
+        let wait = next.timeIntervalSince(now) + 0.5
+        lateTask = Task { [weak self] in try? await Task.sleep(for: .seconds(wait)); if !Task.isCancelled { self?.lateTick += 1; self?.watchLate() } }
+    }
+
+    /// A new time for a late task. On another day it moves there.
+    public func snooze(_ id: UUID, until date: Date) {
+        let day = LocalDate(date, calendar: clock.calendar)
+        justMoved = [id]
+        act("Snooze Task", notice: "Snoozed until \(DayFormat.moment(date, today: today, calendar: clock.calendar))") { [self] in
+            var changes = try await moving([id], to: day)
+            if let i = changes.firstIndex(where: { if case .saveTask(let t) = $0 { t.id == id } else { false } }), case .saveTask(var t) = changes[i] { t.remind(at: date, now: now); changes[i] = .saveTask(t); return changes }
+            guard var t = try await repository.task(id) else { return [] }
+            t.remind(at: date, now: now); return [.saveTask(t)]
+        }
+    }
+
+    /// Takes today's one away. The repeat goes on as planned.
+    public func skipToday(_ id: UUID) { act("Skip Today", notice: "Skipped for today") { [self] in try await deleting(id) } }
+
     public func forgetMoved() { justMoved = [] }
 
     /// Moves a task to another card of the same day. Its label changes with it.
     public func moveToLane(_ id: UUID, _ lane: UUID?) {
         justMoved = [id]
-        act("Move Task", notice: "Moved to \(label(lane)?.name ?? "General")") { [self] in try await movingToLane(id, lane) }
+        act("Move Task", notice: label(lane)?.hasLane == false ? "Put under \(label(lane)!.title)" : "Moved to \(label(lane)?.title ?? "the day’s card")") { [self] in try await movingToLane(id, lane) }
     }
 
+    /// A label without a card of its own is only put on the task, which stays where it is.
     func movingToLane(_ id: UUID, _ lane: UUID?) async throws -> [Change] {
+        if let lane, let l = try await repository.labels().first(where: { $0.id == lane }), !l.hasLane {
+            guard var t = try await repository.task(id), !t.labelIDs.contains(lane) else { return [] }
+            t.setLabels(t.labelIDs + [lane]); return [.saveTask(t)]
+        }
         guard let t = try await repository.task(id), let from = try await repository.card(t.cardID)?.card, from.day == nil || from.laneLabelID != lane else { return [] }
         var target = try await dayCard(from.day ?? today, lane: lane)
         target.archived = false

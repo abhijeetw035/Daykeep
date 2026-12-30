@@ -28,16 +28,17 @@ extension AIAssistant {
     }
 
     /// Turns a wish in plain words into steps to approve.
-    public func plan(_ request: String, tasks: [Listed], labels: [TaskLabel]) async throws -> AIPlan {
+    public func plan(_ request: String, tasks: [Listed], labels: [TaskLabel], earlier: String = "") async throws -> AIPlan {
         let shown = tasks.prefix(Self.mostTasks)
         let list = shown.enumerated().map { i, t in "\(i + 1). \(t.text) [\(t.day.map { "\($0.weekday.short) \($0)" } ?? "no day"), \(t.priority.name)\(t.labels.isEmpty ? "" : ", " + t.labels.joined(separator: " "))\(t.waiting ? ", blocked" : "")]" }.joined(separator: "\n")
         let raw = try await ask(Raw.self, """
         You help someone manage a daily task board. Work out what they want and answer with JSON: {"reply": string, "actions": [{"action": string, "tasks": [number], "text": string or null, "date": string or null, "time": string or null, "label": string or null, "priority": "high", "mid", "low" or null}]}.
         Actions: "add" (text; date, time, label and priority if given; one action for each new task), "move" (tasks, date), "finish" (tasks), "label" (tasks, label), "remind" (tasks, date, time), "priority" (tasks, priority), "rename" (one task, text), "delete" (tasks, only when they clearly ask to delete or drop).
         "tasks" are numbers from the list. Do everything they ask and nothing more. Go through the whole list before you answer. If they ask a question, or nothing fits, leave "actions" empty and answer in "reply".
-        "reply" is one or two short sentences in their language, about the plan and not as if it were done. \(when)
+        If they paste messy notes, add one task for each thing to do.
+        "reply" is one or two short sentences in their language, unless they ask for more, about the plan and not as if it were done. \(when)
         Labels: \(Self.describe(labels)). You may also use "work" for tasks that are work.
-        """, "Open tasks:\n\(list.isEmpty ? "(none)" : list)\n\nThey say: \(request)", limit: 24_000)
+        """, "Open tasks:\n\(list.isEmpty ? "(none)" : list)\n\n\(earlier.isEmpty ? "" : "Earlier in this chat:\n\(earlier)\n\n")They say: \(request)", limit: 24_000)
         var steps: [AIStep] = []
         for a in (raw.actions ?? []).prefix(100) {
             let ids = (a.tasks ?? []).filter { shown.indices.contains($0 - 1) }.map { shown[$0 - 1].id }, label = a.label.map(TaskLabel.clean).flatMap { n in n == "work" || labels.contains { $0.name == n } ? n : nil }
@@ -58,17 +59,19 @@ extension AIAssistant {
             }
         }
         let once = steps.reduce(into: [AIStep]()) { if !$0.contains($1) { $0.append($1) } }
-        guard let reply = Self.line(raw.reply) ?? (once.isEmpty ? nil : "Here’s what I’d change.") else { throw AIError.badAnswer }
+        guard let reply = Self.line(raw.reply, most: 1200) ?? (once.isEmpty ? nil : "Here’s what I’d change.") else { throw AIError.badAnswer }
         return AIPlan(reply: reply, steps: once)
     }
 }
 
 extension DaykeepStore {
-    /// Asks AI what to change. `nil` means it failed, and the notice says why.
-    public func plan(_ request: String) async -> AIPlan? {
+    /// Asks AI what to change.
+    /// - Parameter earlier: what was said before in the same chat.
+    public func plan(_ request: String, earlier: String = "") async throws -> AIPlan {
+        guard let ai else { throw AIError.badKey }
         let open = (backlog.flatMap(\.tasks).map { ($0.originDay, $0) } as [(LocalDate?, TaskItem)]) + board.filter { $0.card.day.map { $0 >= today } ?? true }.flatMap { c in c.open.map { (c.card.day, $0) } }
         let list = open.map { day, t in AIAssistant.Listed(id: t.id, text: t.text, day: day, priority: t.priority, labels: labels.filter { t.labelIDs.contains($0.id) }.map(\.name), waiting: t.blocker) }
-        return await ai?.run("Thinking…") { [labels] in try await $0.plan(request, tasks: list, labels: labels) }
+        return try await ai.ask { [labels] in try await $0.plan(request, tasks: list, labels: labels, earlier: earlier) }
     }
 
     /// "Move “Call Sam” to Mon 28 Dec", for the list you approve.

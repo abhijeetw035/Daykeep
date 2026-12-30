@@ -24,25 +24,32 @@ struct LabelPage: View {
     @Environment(Navigator.self) private var nav
     @State private var cards: [CardWithTasks]?
 
+    init(id: UUID, open: @escaping (UUID) -> Void) { self.id = id; self.open = open; _cards = State(initialValue: PageData.shared.first(.label(id))) }
+
     var body: some View {
         if let l = store.label(id) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     PageTitle(title: l.title, dot: Palette.labelDot(l.color)) { Button("Edit label") { nav.sheet = .label(l) }.buttonStyle(BoxButton()) }
                     AddField(prompt: "Add a task to \(l.title)…") { store.add($0, labelIDs: [id]) }
-                    if let cards {
+                    if let cards = cards.map(sorted) {
                         if cards.isEmpty { EmptyPage(title: "No tasks here yet", text: "Add one above, or type @\(l.name) in any task.") }
                         MasonryLayout { ForEach(cards) { c in CardView(item: c) { open(c.id) }.firstColumn(c.card.day == store.today) } }
                     }
                 }.page()
-            }.task(id: store.revision) { cards = sorted(await store.cards(label: id)) }
+            }.task(id: store.revision) { cards = await store.cards(label: id) }
         }
     }
 
-    /// Today, pinned, coming days, notes, then past days.
+    /// Today, pinned, coming days, notes, then past days. From a day's card only this label's tasks are shown.
     private func sorted(_ all: [CardWithTasks]) -> [CardWithTasks] {
-        let s = BoardSections(all, today: store.today, waiting: store.waiting), known = Set((s.today + s.pinned + s.upcoming + s.others).map(\.id)), rest = s.others + all.filter { !known.contains($0.id) }
-        return s.today + s.pinned + s.upcoming + rest.filter { $0.card.day == nil } + rest.filter { $0.card.day != nil }.sorted { $0.card.day! > $1.card.day! }
+        let mine = all.map { c -> CardWithTasks in
+            guard c.card.kind == .day, c.card.laneLabelID != id, !c.card.labelIDs.contains(id) else { return c }
+            let own = Set(c.tasks.filter { $0.labelIDs.contains(id) }.map(\.id)), above = Set(c.tasks.filter { own.contains($0.id) }.compactMap(\.parentID))
+            var c = c; c.tasks = c.tasks.filter { own.contains($0.id) || above.contains($0.id) || $0.parentID.map(own.contains) ?? false }; c.card.body = ""; return c
+        }
+        let s = BoardSections(mine, today: store.today, waiting: store.waiting), known = Set((s.today + s.pinned + s.upcoming + s.others + s.earlier).map(\.id)), rest = s.others + mine.filter { !known.contains($0.id) }
+        return s.today + s.pinned + s.upcoming + rest.filter { $0.card.day == nil } + (s.earlier + rest.filter { $0.card.day != nil }).sorted { $0.card.day! > $1.card.day! }
     }
 }
 
@@ -52,6 +59,8 @@ struct ArchivePage: View {
     let open: (UUID) -> Void
     @Environment(DaykeepStore.self) private var store
     @State private var cards: [CardWithTasks]?
+
+    init(open: @escaping (UUID) -> Void) { self.open = open; _cards = State(initialValue: PageData.shared.first(.archive)) }
 
     var body: some View {
         ScrollView {
@@ -105,6 +114,8 @@ struct TrashPage: View {
     @State private var cards: [CardWithTasks]?
     /// The cards waiting for "Are you sure?".
     @State private var deleting: [CardWithTasks] = []
+
+    init() { _cards = State(initialValue: PageData.shared.first(.trash)) }
 
     var body: some View {
         ScrollView {

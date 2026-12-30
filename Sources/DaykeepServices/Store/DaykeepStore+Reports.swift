@@ -13,7 +13,12 @@ extension DaykeepStore {
     private func start(of day: LocalDate) -> Date { day.at(TimeOfDay(0)!, calendar: clock.calendar) }
 
     public func standup() async -> Standup {
-        let since = start(of: StandupBuilder.previousWorkday(before: today)), done = (try? await repository.completed(from: since, to: .distantFuture)) ?? []
+        standup(finished: (try? await repository.completed(from: standupStart, to: .distantFuture)) ?? [])
+    }
+    var standupStart: Date { start(of: StandupBuilder.previousWorkday(before: today)) }
+
+    func standup(finished done: [TaskItem]) -> Standup {
+        let since = standupStart
         let work = { [labels, standupHidden] (t: TaskItem) in StandupBuilder.isWork(t, labels: labels, hidden: standupHidden) }
         let notes = board.filter { $0.card.day == nil }.flatMap(\.open).filter { $0.priority == .high }
         let spent = settings.showsTime ? TimeSpent.byTask(times, in: since..<max(now, since.addingTimeInterval(1)), now: now) : [:]

@@ -62,16 +62,18 @@ extension DaykeepStore {
 
 /// The board split into the sections it is shown in.
 public struct BoardSections: Equatable, Sendable {
-    public var pinned: [CardWithTasks] = [], today: [CardWithTasks] = [], others: [CardWithTasks] = [], upcoming: [CardWithTasks] = []
+    /// `earlier` are past days, `others` are notes.
+    public var pinned: [CardWithTasks] = [], today: [CardWithTasks] = [], others: [CardWithTasks] = [], upcoming: [CardWithTasks] = [], earlier: [CardWithTasks] = []
 
     public init(_ cards: [CardWithTasks], today day: LocalDate, waiting: Set<UUID> = []) {
         for c in cards {
-            if c.card.pinned { pinned.append(c) }
-            else if c.card.day == day { today.append(c) }
-            else if let d = c.card.day, d > day { upcoming.append(c) }
+            let isDay = c.card.kind == .day
+            if isDay, c.card.day == day { today.append(c) } // even when pinned: today has its own place
+            else if c.card.pinned { pinned.append(c) }
+            else if isDay, let d = c.card.day { if d > day { upcoming.append(c) } else { earlier.append(c) } }
             // What is unfinished on an earlier day shows in Left over instead.
-            else if c.card.day == nil || c.onlyMissedRepeatsOpen(waiting: waiting) { others.append(c) }
+            else if c.card.day.map({ $0 >= day }) ?? true || c.onlyMissedRepeatsOpen(waiting: waiting) { others.append(c) }
         }
-        upcoming.sort { $0.card.day! < $1.card.day! }
+        upcoming.sort { $0.card.day! < $1.card.day! }; earlier.sort { $0.card.day! > $1.card.day! }
     }
 }

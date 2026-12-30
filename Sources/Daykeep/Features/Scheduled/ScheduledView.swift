@@ -9,8 +9,10 @@ struct ScheduledView: View {
     @Environment(DaykeepStore.self) private var store
     @Environment(AppContainer.self) private var container: AppContainer?
     @Environment(Navigator.self) private var nav
-    @State private var tasks: [TaskItem] = []
-    @State private var loaded = false
+    @State private var tasks: [TaskItem]
+    @State private var loaded: Bool
+
+    init(open: @escaping (UUID) -> Void) { self.open = open; let first: [TaskItem]? = PageData.shared.first(.scheduled); _tasks = State(initialValue: first ?? []); _loaded = State(initialValue: first != nil) }
 
     var body: some View {
         let once = tasks.filter { $0.ruleID == nil }, rules = sorted

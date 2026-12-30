@@ -43,12 +43,12 @@ struct IconButton: View {
 /// A frame put around a button from outside only looks like one.
 struct SpotStyle: ButtonStyle {
     var size: CGFloat = 36, active = false
-    func makeBody(configuration: Configuration) -> some View { Spot(label: configuration.label, size: size, active: active || configuration.isPressed) }
+    func makeBody(configuration: Configuration) -> some View { Spot(label: configuration.label, size: size, active: active).modifier(Press(down: configuration.isPressed)) }
 
     private struct Spot<L: View>: View {
         let label: L, size: CGFloat, active: Bool
         @State private var hovering = false
-        var body: some View { label.frame(width: size, height: size).background(hovering || active ? Palette.hover : .clear, in: .rect(cornerRadius: size < 32 ? 6 : size / 2)).contentShape(.rect).onHover { hovering = $0 } }
+        var body: some View { label.frame(width: size, height: size).background { RoundedRectangle(cornerRadius: size < 32 ? 6 : size / 2).fill(Palette.hover).opacity(hovering || active ? 1 : 0) }.contentShape(.rect).onHover { h in withAnimation(.easeOut(duration: 0.16)) { hovering = h } } }
     }
 }
 
@@ -73,6 +73,22 @@ struct WordButton: View {
     }
 }
 
+/// A small filled button on a card.
+struct SmallButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(c: configuration) }
+
+    private struct Face: View {
+        let c: Configuration
+        @State private var hovering = false
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 7)
+            c.label.lineLimit(1).fixedSize().font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.ink).padding(.horizontal, 10).frame(minHeight: 28)
+                .background { shape.fill(Palette.lateButton).overlay { shape.fill(Palette.hover).opacity(hovering ? 1 : 0) } }.contentShape(shape).modifier(Press(down: c.isPressed))
+                .onHover { h in withAnimation(.easeOut(duration: 0.16)) { hovering = h } }
+        }
+    }
+}
+
 /// Buttons in windows: outlined, filled for the main one, red for deleting.
 struct BoxButton: ButtonStyle {
     enum Kind { case plain, main, delete }
@@ -83,7 +99,7 @@ struct BoxButton: ButtonStyle {
         configuration.label.lineLimit(1).font(.system(size: 15, weight: kind == .plain ? .regular : .semibold)).foregroundStyle(kind == .plain ? Palette.ink : kind == .main ? Palette.onMain : Palette.white)
             .padding(.horizontal, 16).frame(minHeight: 36).background(kind == .plain ? .clear : kind == .main ? Palette.main : Palette.deleteButton, in: .rect(cornerRadius: 8))
             .overlay { if kind == .plain { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.outline) } }
-            .opacity(enabled ? configuration.isPressed ? 0.75 : 1 : 0.45).contentShape(.rect)
+            .opacity(enabled ? 1 : 0.45).contentShape(.rect).modifier(Press(down: configuration.isPressed))
     }
 }
 
@@ -169,8 +185,9 @@ private struct FirstColumn: LayoutValueKey { static let defaultValue = false }
 extension View { func firstColumn(_ on: Bool = true) -> some View { layoutValue(key: FirstColumn.self, value: on) } }
 
 /// Keep-style columns: each card goes under the shortest one, and Today stays in the first.
+/// With `keepsFirst`, nothing else goes in the first column while there are several.
 struct MasonryLayout: Layout {
-    var minWidth: CGFloat = 250, maxWidth: CGFloat = 400, maxColumns = 3, spacing: CGFloat = 16
+    var minWidth: CGFloat = 250, maxWidth: CGFloat = 400, maxColumns = 3, spacing: CGFloat = 16, keepsFirst = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { place(proposal.width ?? 800, subviews).size }
 
@@ -183,7 +200,7 @@ struct MasonryLayout: Layout {
         let columns = min(maxColumns, max(1, Int((width + spacing) / (minWidth + spacing)))), w = min(maxWidth, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
         var heights = [CGFloat](repeating: 0, count: columns)
         let frames = views.map { view in
-            let c = view[FirstColumn.self] ? 0 : heights.indices.min { heights[$0] < heights[$1] }!, h = view.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
+            let c = view[FirstColumn.self] ? 0 : ((keepsFirst && columns > 1 ? 1 : 0)..<columns).min { heights[$0] < heights[$1] }!, h = view.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
             defer { heights[c] += h + spacing }
             return CGRect(x: CGFloat(c) * (w + spacing), y: heights[c], width: w, height: h)
         }

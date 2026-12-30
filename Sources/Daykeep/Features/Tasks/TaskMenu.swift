@@ -60,7 +60,7 @@ struct TaskMenu: View {
         Button("Pick a day…") { show(.day) }
         Divider()
         // The other cards of the same day, one for each label that has its own.
-        if lane != nil { Button("General") { store.moveToLane(task.id, nil) } }
+        if lane != nil { Button("The day’s card") { store.moveToLane(task.id, nil) } }
         ForEach(store.labels.filter { $0.hasLane && $0.id != lane }) { l in Button("\(l.title) card") { store.moveToLane(task.id, l.id) } }
         ForEach(store.board.filter { $0.card.day == nil && $0.id != task.cardID && !$0.card.title.isEmpty }.prefix(8)) { c in Button(c.card.title) { store.moveToCard(task.id, c.id) } }
         Button("New card") { store.moveToCard(task.id, nil) }

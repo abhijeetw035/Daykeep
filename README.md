@@ -39,7 +39,7 @@ Everything is explained in **Help → Daykeep Help**.
 | `every weekday at 10:25am`, `every 2 weeks`, `last friday of the month` | A repeating task |
 | `3 days after done` | Comes back three days after you tick it |
 | `/release-day` | Adds a template you saved |
-| `@work` | A label with its own card each day, created if it's new |
+| `@work` | A label, created if it's new |
 | `#work` | The same, for a label you already have |
 | `waiting on Priya` | Marks the task as blocked |
 | `#1771` | A link, once you set the address in Settings |

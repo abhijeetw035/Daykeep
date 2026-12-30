@@ -24,7 +24,7 @@ struct LabelSettings: View {
         }.sheet(item: $editing) { LabelEditor(label: $0, isNew: store.label($0.id) == nil) { editing = nil } }
     }
 
-    static func describe(_ l: TaskLabel) -> String { (l.hasLane ? "Own card" : "Shares the Today card") + (l.countsAsWork ? ", counts as work" : "") }
+    static func describe(_ l: TaskLabel) -> String { [l.hasLane ? "Own card" : nil, l.countsAsWork ? "Counts as work" : "Personal"].compactMap { $0 }.joined(separator: ", ") }
 }
 
 /// A list of words edited as text separated by commas.

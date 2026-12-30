@@ -9,6 +9,11 @@ import SwiftUI
         // macOS keeps a picture of the window, about 15 MB, to show while relaunching. Daykeep opens
         // faster than that helps, and its size and position are remembered separately.
         UserDefaults.standard.register(defaults: ["ApplePersistence": false])
+        // Thin scroll bars that show only while scrolling, in every window, also with a mouse connected.
+        // For this run of Daykeep only: nothing is saved, and other apps keep the choice made in System Settings.
+        var forThisRun = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        forThisRun["AppleShowScrollBars"] = "WhenScrolling"
+        UserDefaults.standard.setVolatileDomain(forThisRun, forName: UserDefaults.argumentDomain)
     }
 
     var body: some Scene {

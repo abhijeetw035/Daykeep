@@ -12,7 +12,7 @@ struct AppCommands: Commands {
             item("New Task", .newTask); item("New Card", .newCard)
             Button("Quick Add…") { container.quickAdd() }
             Divider()
-            item("Command Palette…", .palette); item("Focus", .focus); item(container.store?.running == nil ? "Start Timer" : "Stop Timer", .timer); item("Ask AI…", .ask); item("Brain Dump…", .brainDump); item("Copy Standup", .copyStandup); item("Weekly Review…", .weeklyReview)
+            item("Command Palette…", .palette); item("Focus", .focus); item(container.store?.running == nil ? "Start Timer" : "Stop Timer", .timer); item("Ask AI", .ask); item("Brain Dump", .brainDump); item("Copy Standup", .copyStandup); item("Weekly Review…", .weeklyReview)
         }
         CommandGroup(replacing: .importExport) {
             Button("Import…") { container.importFile() }

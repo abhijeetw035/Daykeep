@@ -45,6 +45,8 @@ enum Palette {
     static let ticked = Tone(Pair(light: 0x2A1F3D, .accent, filled: 0xFFFFFF)), tick = Tone(light: rgb(0xFFFFFF), dark: rgb(0x1C2230))
     /// The icon in the top bar whose window is open.
     static let raised = Tone(light: rgb(0xFFFFFF), dark: rgb(0xFFFFFF, 0.16))
+    /// The "Late" tag, and the small buttons under a late task.
+    static let onDanger = Tone(light: rgb(0xFFFFFF), dark: rgb(0x1C2230)), lateButton = Tone(light: rgb(0xFFFFFF), dark: rgb(0xFFFFFF, 0.11), filled: rgb(0x000000, 0.22))
     static let deleteButton = Tone(light: rgb(0xB3261E), dark: rgb(0xB3261E)), white = Tone(light: rgb(0xFFFFFF), dark: rgb(0xFFFFFF))
 
     /// For menus, which can only show pictures. It is drawn again when the theme changes.

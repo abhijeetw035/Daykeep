@@ -82,7 +82,7 @@ struct CardView: View {
     }
 
     /// Never hides tasks without saying so.
-    @ViewBuilder private func more(_ hidden: Int) -> some View { if hidden > 0 { WordButton(showsAll ? "Show fewer" : "\(hidden) more") { showsAll.toggle() } } }
+    @ViewBuilder private func more(_ hidden: Int) -> some View { if hidden > 0 { WordButton(showsAll ? "Show fewer" : "\(hidden) more") { withAnimation(.glide(0.26)) { showsAll.toggle() } } } }
 
     private func head(_ left: Int, _ done: Int) -> some View {
         let c = item.card
@@ -160,7 +160,7 @@ struct LeftOverCard: View {
                     HStack(spacing: 14) { WordButton("Go through them", strong: true, action: goThrough); WordButton("Not now") { store.snoozeStale() } }
                 }
                 ForEach(showsAll ? tasks : Array(tasks.prefix(Self.limit))) { t in TaskLine(task: t, day: nil, style: .leftOver) { open(t.cardID) }.transition(.row) }
-                if tasks.count > Self.limit { WordButton(showsAll ? "Show fewer" : "\(tasks.count - Self.limit) more") { showsAll.toggle() } }
+                if tasks.count > Self.limit { WordButton(showsAll ? "Show fewer" : "\(tasks.count - Self.limit) more") { withAnimation(.glide(0.26)) { showsAll.toggle() } } }
             }
         } footer: { WordButton("Move to today") { store.move(tasks.filter { !$0.done }.map(\.id), to: store.today) }.help("Moves all of them") }
         .opens(from: CardFrames.leftOver, hidden: nav.raised == CardFrames.leftOver)

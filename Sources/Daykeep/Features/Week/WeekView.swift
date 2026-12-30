@@ -8,11 +8,20 @@ struct WeekView: View {
     @Environment(Navigator.self) private var nav
     /// Weeks from the current one, so the page follows the date by itself.
     private var offset: Int { nav.weekOffset }
-    @State private var cards: [CardWithTasks] = []
-    @State private var summary: WeekSummary?
+    /// The week on show. The dates change together with the tasks, never before them.
+    struct Shown {
+        let start: LocalDate, cards: [CardWithTasks], summary: WeekSummary?
+        @MainActor static func start(_ store: DaykeepStore, _ offset: Int) -> LocalDate { store.today.startOfWeek(firstDay: store.settings.weekStart).adding(days: offset * 7) }
+        @MainActor static func load(_ store: DaykeepStore, offset: Int) async -> Shown { let s = start(store, offset), w = await store.week(from: s); return Shown(start: s, cards: w.cards, summary: w.summary) }
+    }
+    @State private var shown: Shown?
     private struct Key: Equatable { let start: LocalDate, revision: Int }
 
-    private var start: LocalDate { store.today.startOfWeek(firstDay: store.settings.weekStart).adding(days: offset * 7) }
+    init(open: @escaping (UUID) -> Void) { self.open = open; _shown = State(initialValue: PageData.shared.first(.week)) }
+
+    private var start: LocalDate { shown?.start ?? Shown.start(store, offset) }
+    private var cards: [CardWithTasks] { shown?.cards ?? [] }
+    private var summary: WeekSummary? { shown?.summary }
 
     var body: some View {
         let days = (0..<7).map { start.adding(days: $0) }
@@ -26,9 +35,9 @@ struct WeekView: View {
                     ForEach(days, id: \.self) { day in DayCard(day: day, cards: cards.filter { $0.card.day == day }, open: open) }
                     WeekLeftOver(open: open)
                 }.motion(cards)
-            }.padding(EdgeInsets(top: 28, leading: 28, bottom: 40, trailing: 32))
+            }.padding(EdgeInsets(top: 28, leading: 28, bottom: 40, trailing: 32)).modifier(SettledWidth())
         }
-        .task(id: Key(start: start, revision: store.revision)) { (cards, summary) = await store.week(from: start) }
+        .task(id: Key(start: Shown.start(store, offset), revision: store.revision)) { let new = await Shown.load(store, offset: offset); if !Task.isCancelled { shown = new } }
         .onChange(of: store.today) { nav.weekOffset = 0 }
     }
 

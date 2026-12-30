@@ -58,6 +58,12 @@ import Observation
         store.updateSettings { $0.aiModel = ""; $0.aiService = nil; $0.aiAddress = "" }
     }
 
+    /// Runs one request and passes on what goes wrong, for the panel, which shows it in the conversation.
+    func ask<T: Sendable>(_ body: (AIAssistant) async throws -> T) async throws -> T {
+        guard let assistant else { throw AIError.badKey }
+        return try await body(assistant)
+    }
+
     /// Runs one request the user asked for. A failure shows why, and changes nothing.
     public func run<T: Sendable>(_ what: String, _ body: (AIAssistant) async throws -> T) async -> T? {
         guard let assistant, busy == nil else { return nil }

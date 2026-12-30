@@ -47,7 +47,7 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     @Test func choosesALaneFromTheList() async throws {
         await add("x @home"); await add("buy a sofa", #"{"date":null,"time":null,"label":"Home"}"#); await add("odd", #"{"label":"invented"}"#)
         let (a, card) = try await only("buy a sofa"), (b, other) = try await only("odd")
-        #expect(card.laneLabelID == store.labels[0].id && a.labelIDs == [store.labels[0].id] && other.laneLabelID == nil && b.labelIDs.isEmpty)
+        #expect(card.laneLabelID == nil && a.labelIDs == [store.labels[0].id] && other.laneLabelID == nil && b.labelIDs.isEmpty)
     }
 
     @Test(arguments: [#"{"date":"2020-01-01","time":"99:99"}"#, "not json", #"{"date":"soon"}"#, "[]"]) func badAnswersChangeNothing(_ answer: String) async throws {
@@ -80,10 +80,10 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
         await add("x @others"); await add("make prs for some modules", #"{"kind":"work","label":"others"}"#)
         let (t, c) = try await only("make prs for some modules"), work = try #require(store.labels.first { $0.name == "work" })
         #expect(Set(store.labels.map(\.color)).count == 2) // never the same colour while another is free
-        #expect(work.countsAsWork && t.labelIDs == [work.id] && c.laneLabelID == work.id && store.notice?.text.contains("Work, a new label") == true)
-        await add("buy milk", #"{"kind":"personal","label":"others"}"#); let (_, m) = try await only("buy milk"); #expect(store.label(m.laneLabelID)?.name == "others")
-        await add("gym", #"{"kind":"personal","label":"work"}"#); let (_, g) = try await only("gym"); #expect(g.laneLabelID == nil) // checked the other way too
-        await add("review the plan", #"{"kind":"work","label":"others"}"#); let (_, p) = try await only("review the plan"); #expect(p.laneLabelID == work.id) // the only work label, though AI chose wrong
+        #expect(work.countsAsWork && t.labelIDs == [work.id] && c.laneLabelID == nil && store.notice?.text.contains("Work, a new label") == true)
+        await add("buy milk", #"{"kind":"personal","label":"others"}"#); let (m, _) = try await only("buy milk"); #expect(store.label(m.labelIDs.first)?.name == "others")
+        await add("gym", #"{"kind":"personal","label":"work"}"#); let (g, _) = try await only("gym"); #expect(g.labelIDs.isEmpty) // checked the other way too
+        await add("review the plan", #"{"kind":"work","label":"others"}"#); let (p, _) = try await only("review the plan"); #expect(p.labelIDs == [work.id]) // the only work label, though AI chose wrong
         store.deleteLabel(work.id); await store.settled(); await add("fix the tests", #"{"kind":"work","label":null}"#); #expect(store.labels.map(\.name) == ["others"]) // you deleted it, so it stays away
     }
 
@@ -94,8 +94,46 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
 
     @Test func aBadAnswerIsAskedAgainOnce() async throws {
         await add("x @home"); fake.asked = []; fake.answers = [.success("nonsense"), .success(#"{"kind":"personal","label":"home"}"#)]
-        store.add("sofa"); await store.settled(); await store.aiTask?.value; await store.settled(); let (_, c) = try await only("sofa"); #expect(c.laneLabelID == store.labels[0].id && fake.asked.count == 2)
+        store.add("sofa"); await store.settled(); await store.aiTask?.value; await store.settled(); let (c, _) = try await only("sofa"); #expect(c.labelIDs == [store.labels[0].id] && fake.asked.count == 2)
         fake.asked = []; fake.answers = [.failure(.busy)]; await add("chair"); #expect(fake.asked.count == 1) // being busy isn't a bad answer
+    }
+
+    // MARK: The panel
+
+    func say(_ chat: AIChat, _ text: String, _ kind: AIChat.Kind = .ask) async { chat.ask(text, kind, in: store); await chat.task?.value; await store.settled() }
+
+    @Test func openingThePanelSendsNothing() async throws { fake.asked = []; let chat = AIChat(); chat.dumping = true; chat.startOver(); chat.send(store); #expect(fake.asked.isEmpty && !chat.waiting && chat.messages.isEmpty) }
+
+    @Test func aBrainDumpInTheChat() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; let chat = AIChat()
+        fake.answers = [.success(#"{"tasks":[{"text":"Call Mum"},{"text":"Fix export","priority":"high"},{"text":"Slides","date":"2026-12-18","time":"15:00"}]}"#)]
+        chat.dumping = true; chat.draft = "call mum\nexport broken\nslides fri 3pm"; chat.send(store); #expect(chat.waiting && chat.draft.isEmpty); await chat.task?.value
+        let m = try #require(chat.messages.last); #expect(m.rows.count == 3 && AIChat.title(m.rows) == "Add 3 tasks" && store.board.isEmpty && !chat.dumping) // nothing yet
+        chat.change(m.id, m.rows[0].id) { $0.adding?.text = "Call Dad" }; chat.change(m.id, m.rows[1].id) { $0.keep = false }; #expect(AIChat.title(chat.messages[1].rows) == "Add 2 tasks")
+        chat.agree(m.id, store); chat.agree(m.id, store); await store.settled() // the second press does nothing
+        #expect(Set(store.board.flatMap(\.tasks).map(\.text)) == ["Call Dad", "Slides"] && chat.messages[1].outcome == "Added 2 tasks.")
+        store.undo(); await store.settled(); #expect(store.board.isEmpty)
+    }
+
+    @Test func theChatRemembersWhatWasSaid() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Fix login"); let chat = AIChat(); fake.asked = []
+        fake.answers = [.success(#"{"reply":"Moving it.","actions":[{"action":"move","tasks":[1],"date":"2026-12-18"},{"action":"delete","tasks":[1]}]}"#), .success(#"{"reply":"Okay.","actions":[]}"#)]
+        await say(chat, "move login"); #expect(AIChat.title(chat.messages[1].rows) == "Make 1 change, 1 delete" && !fake.asked[0].user.contains("Earlier"))
+        await say(chat, "make it saturday"); #expect(fake.asked[1].user.contains("Earlier in this chat:\nThey: move login\nYou: Moving it. [suggested: Move “Fix login”") && fake.asked[1].user.hasSuffix("They say: make it saturday"))
+        chat.startOver(); #expect(chat.messages.isEmpty)
+    }
+
+    @Test func aFailureKeepsWhatYouTyped() async throws {
+        let chat = AIChat(); fake.answers = [.failure(.offline), .success(#"{"reply":"Hello.","actions":[]}"#)]
+        await say(chat, "hello"); #expect(chat.messages.map(\.from) == [.you, .problem] && store.notice == nil)
+        chat.tryAgain(store); await chat.task?.value; #expect(chat.messages.map(\.text) == ["hello", "Hello."])
+        chat.ask("one more", in: store); chat.stop(); #expect(!chat.waiting && chat.draft == "one more" && chat.messages.count == 2)
+    }
+
+    @Test func standupInTheChat() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; let chat = AIChat(); fake.asked = []; await say(chat, "Write my standup", .standup); #expect(fake.asked.isEmpty && chat.messages.last?.copies == false) // empty, so nothing is sent
+        await add("Fix login"); fake.answers = [.success(#"{"text":"Today I’m fixing the login."}"#)]; await say(chat, "Write my standup", .standup)
+        #expect(chat.messages.last?.text == "Today I’m fixing the login." && chat.messages.last?.copies == true && store.standupEdit == nil)
     }
 
     // MARK: Ask AI
@@ -103,7 +141,7 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     @Test func aPlanIsOnlyASuggestion() async throws {
         store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Fix login @work"); await add("Buy milk"); await add("Old idea"); fake.asked = []
         fake.answers = [.success(#"{"reply":"I’d move two and add one.","actions":[{"action":"move","tasks":[1,2,99],"date":"2026-12-21"},{"action":"add","text":"Demo","date":"2026-12-18","time":"10:00","label":"work"},{"action":"delete","tasks":[3]},{"action":"priority","tasks":[1],"priority":"high"},{"action":"move","tasks":[1],"date":"2020-01-01"},{"action":"explode","tasks":[1]},{"action":"label","tasks":[2],"label":"invented"}]}"#)]
-        let plan = try #require(await store.plan("sort it out")); await store.settled()
+        let plan = try await store.plan("sort it out"); await store.settled()
         #expect(plan.steps.count == 5 && fake.asked[0].user.contains("1. ") && fake.asked[0].user.contains("sort it out"))
         #expect(Set(store.board.flatMap(\.tasks).map(\.text)) == ["Fix login", "Buy milk", "Old idea"] && store.board.allSatisfy { $0.card.day == today }) // nothing yet
         let before = try await repo.everything(); store.run(plan.steps); await store.settled()
@@ -115,13 +153,13 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     @Test func aPlanCanLabelFinishAndRename() async throws {
         store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("a"); let id = store.board[0].tasks[0].id
         store.run([AIStep(.label(id, "work")), AIStep(.rename(id, "b")), AIStep(.finish(id))]); await store.settled()
-        let (t, c) = try await only("b"); #expect(t.done && store.label(c.laneLabelID)?.name == "work")
+        let (t, _) = try await only("b"); #expect(t.done && store.label(t.labelIDs.first)?.name == "work")
         store.run([AIStep(.rename(id, "c")), AIStep(.finish(UUID()))]); await store.settled(); _ = try await only("b") // done or gone tasks are left alone
     }
 
     @Test func aQuestionGetsAnAnswer() async throws {
-        fake.answers = [.success(#"{"reply":"Nothing is due today.","actions":[]}"#)]; let plan = await store.plan("what's due?"); #expect(plan == AIPlan(reply: "Nothing is due today.", steps: []))
-        fake.answers = [.success("{}"), .success("{}")]; let none = await store.plan("hm"); #expect(none == nil && store.notice?.text == AIError.badAnswer.message("Groq"))
+        fake.answers = [.success(#"{"reply":"Nothing is due today.","actions":[]}"#)]; let plan = try await store.plan("what's due?"); #expect(plan == AIPlan(reply: "Nothing is due today.", steps: []))
+        fake.answers = [.success("{}"), .success("{}")]; await #expect(throws: AIError.badAnswer) { try await store.plan("hm") }
     }
 
     @Test func theWordsStayWhenTheDayIsNotUsed() async throws {

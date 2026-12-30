@@ -25,7 +25,7 @@ DaykeepDomain      Models, typing parser, priority, repeats, left over, standup,
 
 - **Tasks stay on their day.** Left over is worked out (`BacklogBuilder`) from open tasks on past days and never stored.
 - **A day card exists only while something is on it.** Adding the first task creates it; removing the last deletes it, in the same undo step.
-- **Lanes.** A day has one General card and one card for each label in use. `Router` picks the lane by asking its steps in order: a typed label, then a label's keywords, then General. To add a way of routing, add a `RouteStep`.
+- **Lanes.** A day is one card. A label can ask for a card of its own each day, its lane (`hasLane`). `Router` picks the lane by asking its steps in order: a typed label, then a label's keywords, then the day's card. Before 4.0 every label had one; `oneCardADay` joins those cards once. To add a way of routing, add a `RouteStep`.
 - **Repeats** make one task on each day they are due. `lastMade` stops a day getting two. A missed repeat is never left over, except one that comes back after it's done: its next task is made by ticking the last.
 - **Review is counted, not stored.** `WeekReview` is worked out from the tasks each time. Saved summaries only say which weeks to list, and stand in when a week's tasks are gone.
 - **Nothing polls.** Reminders are queued with macOS (the next 50). Day, clock and time zone changes and waking come from system notifications.

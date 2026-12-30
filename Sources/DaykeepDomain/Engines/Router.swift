@@ -16,6 +16,8 @@ public struct LabelStep: RouteStep {
 /// A word in the task is one of a label's keywords.
 public struct KeywordStep: RouteStep {
     public init() {}
+    /// The label for this text, whether or not it has a card of its own.
+    public static func label(for text: String, in labels: [TaskLabel]) -> TaskLabel? { labels.first { $0.keywords.contains { PriorityEngine.contains(text, phrase: $0) } } }
     public func lane(for text: String, labelIDs: [UUID], labels: [TaskLabel]) -> UUID? {
         labels.first { l in l.hasLane && l.keywords.contains { PriorityEngine.contains(text, phrase: $0) } }?.id
     }
