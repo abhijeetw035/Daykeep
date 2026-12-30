@@ -15,7 +15,7 @@ extension DaykeepStore {
     public func standup() async -> Standup {
         standup(finished: (try? await repository.completed(from: standupStart, to: .distantFuture)) ?? [])
     }
-    var standupStart: Date { start(of: StandupBuilder.previousWorkday(before: today)) }
+    var standupStart: Date { start(of: StandupBuilder.since(now: TimeOfDay(now, calendar: clock.calendar), at: settings.standupAt, today: today)) }
 
     func standup(finished done: [TaskItem]) -> Standup {
         let since = standupStart

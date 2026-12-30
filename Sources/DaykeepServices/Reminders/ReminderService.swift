@@ -56,7 +56,9 @@ public final class NoNotifications: Notifying {
         let plans = ReminderPlanner(now: now, calendar: store.clock.calendar, settings: store.settings)
             .plan(reminders: reminders, rules: store.rules, board: store.board, backlog: store.backlog.reduce(0) { $0 + $1.tasks.count })
         var allowed = await center.access()
-        if !plans.isEmpty, allowed == .unknown { await center.requestAccess(); allowed = await center.access() }
+        // macOS asks only once, so not while Daykeep opens for the first time but after the first task.
+        let used = !reminders.isEmpty || !store.rules.isEmpty || store.board.contains { !$0.tasks.isEmpty }
+        if used, !plans.isEmpty, allowed == .unknown { await center.requestAccess(); allowed = await center.access() }
         // macOS drops what it is given while notifications are off, so everything is sent again once they are on.
         let turnedOn = allowed == .allowed && access != .allowed
         if access != allowed { access = allowed }

@@ -112,11 +112,45 @@ func item(_ text: String, in card: Card, done: Date? = nil) -> TaskItem { TaskIt
         await repo.close()
         for s in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: paths.database.path + s) }
         try Data(repeating: 7, count: 8192).write(to: paths.database)
-        let (fixed, events) = try await DataStore.open(paths, calendar: cal)
+        // Left alone, with nothing new next to it, however often it is tried.
+        let before = try FileManager.default.contentsOfDirectory(atPath: paths.support.path)
+        for _ in 0..<2 { do { _ = try await DataStore.open(paths, calendar: cal); Issue.record("opened") } catch let e as DataStore.Unreadable { #expect(e.file == paths.database && e.backup?.url.lastPathComponent == "daykeep2-week-of-2026-12-14.sqlite") } }
+        #expect(try Data(contentsOf: paths.database) == Data(repeating: 7, count: 8192) && FileManager.default.contentsOfDirectory(atPath: paths.support.path) == before && !paths.isNew)
+        let (fixed, events) = try await DataStore.recover(paths, calendar: cal)
         #expect(events == [.restored(from: "daykeep2-week-of-2026-12-14.sqlite")])
         #expect(Set(try await fixed.everything().cards.map(\.title)) == ["first", "second"])
         #expect(try await fixed.search("second", limit: 5).count == 1)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: paths.support.path).contains { $0.contains("damaged") })
+        #expect(try FileManager.default.contentsOfDirectory(atPath: paths.support.path).contains("daykeep.unreadable-\(LocalDate(Date())).sqlite") && Data(contentsOf: paths.support.appending(path: "daykeep.unreadable-\(LocalDate(Date())).sqlite")) == Data(repeating: 7, count: 8192))
+    }
+
+    /// Damaged in the middle, with changes still waiting in the -wal file: not a byte may change.
+    @Test func aHalfDamagedFileIsLeftAlone() async throws {
+        let paths = tempHome(); #expect(paths.isNew)
+        do { let (repo, _) = try await DataStore.open(paths, calendar: cal); try await repo.apply((0..<400).map { .saveCard(dayCard(title: "card \($0) \(String(repeating: "x", count: 200))")) }); await repo.close() }
+        var bytes = try Data(contentsOf: paths.database); for i in stride(from: 4096 * 3, to: bytes.count, by: 4096) { bytes.replaceSubrange(i..<(i + 200), with: Data(repeating: 9, count: 200)) }; try bytes.write(to: paths.database)
+        await #expect(throws: DataStore.Unreadable.self) { try await DataStore.open(paths, calendar: cal) }
+        #expect(try Data(contentsOf: paths.database) == bytes && !paths.isNew)
+        try Data().write(to: paths.database); await #expect(throws: DataStore.Unreadable.self) { try await DataStore.open(paths, calendar: cal) }; #expect(try Data(contentsOf: paths.database).isEmpty)
+        let (_, events) = try await DataStore.recover(paths, calendar: cal); #expect(events == [.restored(from: nil)])
+    }
+
+    /// Twice on one day: both files are kept, with their -wal files.
+    @Test func unreadableFilesNeverReplaceEachOther() async throws {
+        let paths = tempHome(), day = LocalDate(Date()); try FileManager.default.createDirectory(at: paths.support, withIntermediateDirectories: true)
+        for n in [UInt8(1), 2] {
+            for s in ["", "-wal"] { try Data(repeating: n, count: 5000).write(to: URL(filePath: paths.database.path + s)) }
+            let (repo, _) = try await DataStore.recover(paths, calendar: cal); await repo.close()
+        }
+        for (name, n) in [("", UInt8(1)), ("-2", 2)] { for s in ["", "-wal"] { #expect(try Data(contentsOf: paths.support.appending(path: "daykeep.unreadable-\(day)\(name).sqlite\(s)")) == Data(repeating: n, count: 5000)) } }
+    }
+
+    @Test func anUnreadableVersion1FileIsLeftAlone() async throws {
+        let paths = tempHome(); try FileManager.default.createDirectory(at: paths.support, withIntermediateDirectories: true)
+        let old = paths.support.appending(path: "data.json"); try Data("not json".utf8).write(to: old)
+        await #expect(throws: DataStore.Unreadable.self) { try await DataStore.open(paths, calendar: cal) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: paths.support.path) == ["data.json"] && String(contentsOf: old, encoding: .utf8) == "not json" && !paths.isNew)
+        let (_, events) = try await DataStore.recover(paths, calendar: cal); #expect(events == [.restored(from: nil)])
+        #expect(try String(contentsOf: paths.support.appending(path: "data.unreadable-\(LocalDate(Date())).json"), encoding: .utf8) == "not json")
     }
 
     @Test func backupsKeepEightWeeksAndLeaveV1FilesAlone() async throws {

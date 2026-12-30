@@ -23,7 +23,7 @@ struct StandupCard: View {
                         .overlay { TextEditor(text: Binding { draft ?? "" } set: { draft = $0 }).font(.system(size: 15)).foregroundStyle(Palette.ink).scrollContentBackground(.hidden).scrollIndicators(.never).focused($focused).padding(.vertical, 12).padding(.horizontal, 8) }
                         .background(Palette.background, in: .rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.outline)) }
                         .environment(\.cardColor, .white)
-                } else { Button(action: begin) { words.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).accessibilityHint("Edits the standup") }
+                } else { Button(action: begin) { words.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if store.standupNow != nil { Saved.standupHeight = $0 } }.contentShape(.rect) }.buttonStyle(.plain).accessibilityHint("Edits the standup") }
             }
         } footer: { footer }
         // Saved a moment after typing stops, and when leaving the page.
@@ -34,6 +34,7 @@ struct StandupCard: View {
 
     @ViewBuilder private var words: some View {
         if let edit = store.standupEdit { Text(edit).lineSpacing(3).multilineTextAlignment(.leading) }
+        else if store.standupNow == nil { Color.clear.frame(height: Saved.standupHeight) } // its place is kept while it is worked out
         else if standup.isEmpty { Text("Fills in as you add and tick tasks.").foregroundStyle(Palette.soft).padding(.vertical, 4) }
         else {
             VStack(alignment: .leading, spacing: 0) {
@@ -65,6 +66,7 @@ struct StandupCard: View {
 
     /// The day and time of the next standup.
     private var when: String {
+        _ = store.lateTick // changes when today's standup is over
         let at = store.settings.standupAt, day = StandupBuilder.nextDay(now: TimeOfDay(store.clock.now, calendar: store.clock.calendar), at: at, today: store.today)
         return "\(day == store.today ? "Today" : day.weekday.short), \(at.clock)"
     }

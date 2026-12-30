@@ -19,7 +19,7 @@ public enum StandupBuilder {
     }
 
     /// - Parameters:
-    ///   - completed: tasks finished since the previous working day.
+    ///   - completed: tasks finished since `since`.
     ///   - planned: open tasks for today. Steps are left out, their task says enough.
     ///   - blockers: every open blocked task.
     ///   - spent: seconds tracked for each task, if that should be said.
@@ -31,6 +31,9 @@ public enum StandupBuilder {
     public static func nextDay(now: TimeOfDay, at: TimeOfDay, today: LocalDate) -> LocalDate {
         (0...7).lazy.map { today.adding(days: $0) }.first { !$0.weekday.isWeekend && ($0 != today || now <= at) } ?? today
     }
+
+    /// The first day whose finished tasks belong in the next standup. On Monday morning that is Friday, so the weekend is in it too. Once today's standup is over, it is today.
+    public static func since(now: TimeOfDay, at: TimeOfDay, today: LocalDate) -> LocalDate { previousWorkday(before: nextDay(now: now, at: at, today: today)) }
 
     /// Work tasks, and tasks without a label. One work label is enough. `hidden` are texts you left out, in small letters.
     public static func isWork(_ task: TaskItem, labels: [TaskLabel], hidden: Set<String> = []) -> Bool {

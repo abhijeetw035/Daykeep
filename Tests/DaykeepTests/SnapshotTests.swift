@@ -64,6 +64,11 @@ import Testing
         }
     }
 
+    @Test func unreadable() async throws {
+        let file = URL(filePath: "/tmp/daykeep.sqlite"), backup = BackupFile(url: file, day: LocalDate("2026-12-28")!, isWeekly: false, saved: Date(timeIntervalSinceNow: -86400))
+        for (name, b) in [("", backup), ("-no-backup", nil)] { for dark in [false, true] { try await render("unreadable" + name + (dark ? "-dark" : ""), dark: dark, size: CGSize(width: 700, height: 500), UnreadableData(problem: .init(file: file, reason: "The file is damaged.", backup: b)).environment(AppContainer())) } }
+    }
+
     @Test func openCard() async throws {
         let store = try await sampleStore(), today = try #require(store.board.first { $0.card.day == store.today && $0.card.laneLabelID == nil }), nav = Navigator()
         store.insert("Ask about the totals", after: today.tasks[0].id, asStep: true); await store.settled()

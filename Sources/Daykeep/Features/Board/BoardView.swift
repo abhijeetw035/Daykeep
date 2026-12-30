@@ -12,6 +12,8 @@ struct BoardView: View {
         var id: String { switch self { case .card(let c): c.id.uuidString; case .empty: "empty"; case .leftOver: "left"; case .standup: "standup" } }
     }
 
+    private func isDay(_ i: Item) -> Bool { switch i { case .card(let c): c.card.kind == .day && !(c.card.pinned && c.card.day != store.today); case .empty: true; default: false } }
+
     /// Days go in the first column, in order. Everything else fills the others.
     private func items(_ s: BoardSections) -> [Item] {
         (s.today.isEmpty ? store.isReady ? [.empty] : [] : s.today.map(Item.card)) + s.pinned.map(Item.card) + (store.backlog.isEmpty && Ticking.shared.late.isEmpty ? [] : [.leftOver]) + (store.settings.showsStandup ? [.standup] : [])
@@ -22,21 +24,21 @@ struct BoardView: View {
         let s = BoardSections(store.board.filter { c in !(c.id == nav.editing && c.card.hasNoText && c.tasks.isEmpty) }, today: store.today, waiting: store.waiting), items = items(s) // a new card shows once it says something
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                TopBar(open: open)
+                TopBar(open: open).enters()
                 MasonryLayout(keepsFirst: true) {
-                    ForEach(items) { item in
-                        switch item {
-                        case .card(let c): card(c).firstColumn(c.card.kind == .day && !(c.card.pinned && c.card.day != store.today))
-                        case .empty: EmptyToday().firstColumn()
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                        Group { switch item {
+                        case .card(let c): card(c)
+                        case .empty: EmptyToday()
                         case .leftOver: LeftOverCard(groups: store.backlog, stale: store.suggestion == nil ? store.stale.count : 0, open: open) { nav.sheet = .leftOver }.geometryGroup().transition(.card)
                         case .standup: StandupCard().geometryGroup().transition(.card)
-                        }
+                        } }.enters(i).firstColumn(isDay(item))
                     }
                 }
-                EarlierLine(cards: s.earlier, open: open)
+                EarlierLine(cards: s.earlier, open: open).enters(4)
             }.page(top: 24)
                 .animation(.glide(store.addedLast ? 0.3 : 0.26), value: [store.revision, store.lateTick]) // every change to the tasks, as one movement
-                .motion(items.map(\.id))
+                .motion(items.map(\.id)).motion(store.standupNow == nil)
         }
     }
 

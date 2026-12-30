@@ -2,7 +2,7 @@
 Everything is on your Mac, in Library/Application Support/Daykeep in your home folder.
 Backups are written to Documents/Daykeep Backups: one for each of the last 7 days and the last 8 weeks.
 ## Restoring
-If the data file is damaged, Daykeep restores the latest backup when it opens and keeps the damaged file.
+If the data file can't be read, Daykeep says so and leaves it alone. You can try again or go on with the latest backup. The old file is kept.
 To go back to an earlier day, open Settings → Data and choose **Restore a backup**. Everything becomes as it was then. ⌘Z undoes it, and what you had is saved in the Backups folder first.
 To bring back only what's missing, choose File → Import and pick a backup's .json file. Import never replaces what you have.
 ## In a spreadsheet

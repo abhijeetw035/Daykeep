@@ -22,6 +22,8 @@ final class Database {
     }
 
     deinit { close() }
+    /// Lets go without closing. Closing would write what is waiting in the -wal file into a file that should stay as it is.
+    func abandon() { handle = nil }
 
     func close() {
         statements.values.forEach { sqlite3_finalize($0) }

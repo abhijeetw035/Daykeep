@@ -155,12 +155,19 @@ extension DaykeepStore {
         return r < now && LocalDate(r, calendar: clock.calendar) == today
     }
 
-    /// Wakes up when the next task becomes late.
+    /// Wakes up when the next task becomes late, and when today's standup is over: from then on it is about the next one.
     func watchLate() {
         lateTask?.cancel()
-        guard let next = board.filter({ $0.card.day == today }).flatMap(\.open).compactMap(\.remindAt).filter({ $0 > now }).min() else { return }
+        let over = today.at(settings.standupAt, calendar: clock.calendar).addingTimeInterval(60)
+        guard let next = (board.filter({ $0.card.day == today }).flatMap(\.open).compactMap(\.remindAt) + [over]).filter({ $0 > now }).min() else { return }
         let wait = next.timeIntervalSince(now) + 0.5
-        lateTask = Task { [weak self] in try? await Task.sleep(for: .seconds(wait)); if !Task.isCancelled { self?.lateTick += 1; self?.watchLate() } }
+        lateTask = Task { [weak self] in try? await Task.sleep(for: .seconds(wait)); if !Task.isCancelled { await self?.timePassed() } }
+    }
+
+    func timePassed() async {
+        let s = settings.showsStandup ? await standup() : nil
+        if let s, s != standupNow { standupNow = s }
+        lateTick += 1; watchLate()
     }
 
     /// A new time for a late task. On another day it moves there.

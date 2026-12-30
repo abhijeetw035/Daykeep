@@ -6,7 +6,7 @@ import SwiftUI
 final class QuickAddPanel: NSPanel {
     init(store: DaykeepStore) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 620, height: 110), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: true)
-        isMovableByWindowBackground = true; isReleasedWhenClosed = false; isOpaque = false; backgroundColor = .clear; hasShadow = true
+        isReleasedWhenClosed = false; isOpaque = false; backgroundColor = .clear; hasShadow = true
         level = .floating; hidesOnDeactivate = false
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary] // opens on the desktop you're on and stays there
         let host = NSHostingController(rootView: QuickAddView { [weak self] in self?.orderOut(nil) }.environment(store))
@@ -20,8 +20,51 @@ final class QuickAddPanel: NSPanel {
 
     func toggle() {
         if isVisible { return orderOut(nil) }
-        if let screen = NSScreen.main?.visibleFrame { setFrameTopLeftPoint(NSPoint(x: screen.midX - frame.width / 2, y: screen.maxY - screen.height * 0.22)) }
+        if let screen = NSScreen.main?.visibleFrame { setFrameTopLeftPoint(Self.place(on: screen, size: frame.size, moved: moved)) }
         makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Moving it
+
+    /// How far it was dragged from its usual place. It opens there again, on whichever screen you're on.
+    private var moved = CGSize(width: Saved.defaults?.double(forKey: "quickAddX") ?? 0, height: Saved.defaults?.double(forKey: "quickAddY") ?? 0)
+    private var grabbed: NSPoint?
+    private var dragging = false
+
+    private static func usual(_ screen: NSRect, _ size: NSSize) -> NSPoint { NSPoint(x: screen.midX - size.width / 2, y: screen.maxY - screen.height * 0.22) }
+
+    /// The top left corner, always completely on the screen.
+    static func place(on screen: NSRect, size: NSSize, moved: CGSize) -> NSPoint {
+        let p = usual(screen, size)
+        return NSPoint(x: max(screen.minX, min(p.x + moved.width, screen.maxX - size.width)), y: min(screen.maxY, max(p.y + moved.height, screen.minY + size.height)))
+    }
+
+    /// Drag it anywhere but the text. SwiftUI keeps the mouse to itself, so macOS can't do this for us. A click without moving still does its job.
+    override func sendEvent(_ e: NSEvent) {
+        switch e.type {
+        case .leftMouseDown:
+            let hit = contentView.flatMap { $0.hitTest($0.superview?.convert(e.locationInWindow, from: nil) ?? e.locationInWindow) }
+            grabbed = hit is NSText || hit is NSTextField ? nil : e.locationInWindow; dragging = false
+        case .leftMouseDragged:
+            guard let from = grabbed else { break }
+            let by = CGSize(width: e.locationInWindow.x - from.x, height: e.locationInWindow.y - from.y)
+            if !dragging, hypot(by.width, by.height) < 3 { return }
+            dragging = true
+            setFrameOrigin(NSPoint(x: frame.minX + by.width, y: frame.minY + by.height))
+            return
+        case .leftMouseUp:
+            grabbed = nil
+            if dragging { dragging = false; keepPlace() }
+        default: break
+        }
+        super.sendEvent(e)
+    }
+
+    private func keepPlace() {
+        guard let s = screen?.visibleFrame else { return }
+        let p = Self.usual(s, frame.size)
+        moved = CGSize(width: frame.minX - p.x, height: frame.maxY - p.y)
+        Saved.defaults?.set(moved.width, forKey: "quickAddX"); Saved.defaults?.set(moved.height, forKey: "quickAddY")
     }
 }
 
