@@ -19,10 +19,10 @@ struct AISettings: View {
                 RowGroup {
                     if ai.hasKey {
                         GroupRow("Service", store.settings.aiService == .other ? store.settings.aiAddress : "") { Text(store.settings.aiService?.name ?? "").foregroundStyle(Palette.soft) }
-                        GroupRow("Key", "Kept only on this Mac") { Button("Remove") { do { try ai.disconnect(); problem = nil; service = nil } catch { problem = error.localizedDescription } }.buttonStyle(PanelButton()) }
+                        GroupRow("Key", "In your Mac’s Keychain") { Button("Remove") { do { try ai.disconnect(); problem = nil; service = nil } catch { problem = error.localizedDescription } }.buttonStyle(PanelButton()) }
                         GroupRow("Model", "A smaller one is faster and costs less") { PopUp(title: "Model", selection: store.setting(\.aiModel), options: (ai.models.contains(store.settings.aiModel) ? ai.models : [store.settings.aiModel] + ai.models).map { ($0, $0) }) }
                     } else {
-                        GroupRow("Your key", "From Claude, OpenAI, Gemini, Groq or another service. Kept only on this Mac.") { SecureField("Your key", text: $key, prompt: Text("")).textFieldStyle(.plain).placeholder("Paste it here", when: key.isEmpty).focused($focused).softField(220).onSubmit { connect(ai) } }
+                        GroupRow("Your key", "From Claude, OpenAI, Gemini, Groq or another service. Kept in your Mac’s Keychain.") { SecureField("Your key", text: $key, prompt: Text("")).textFieldStyle(.plain).placeholder("Paste it here", when: key.isEmpty).focused($focused).softField(220).onSubmit { connect(ai) } }
                         GroupRow("Service") { PopUp(title: "Service", selection: Binding { found } set: { service = $0 }, options: [(nil, key.isEmpty ? "Found from your key" : "Choose…")] + AIService.allCases.map { ($0, $0 == .other ? "Other…" : $0.name) }) }
                         if found == .other { GroupRow("Address", "Any service that works like OpenAI’s. A model on this Mac needs no key.") { TextField("Address", text: $address, prompt: Text("")).textFieldStyle(.plain).placeholder("http://localhost:11434/v1", when: address.isEmpty).softField(260).onSubmit { connect(ai) } } }
                     }
@@ -41,7 +41,7 @@ struct AISettings: View {
                     GroupSwitch("Choose a label", "Work and personal stay apart. Makes a Work label if you have none.", isOn: store.setting(\.aiLabels))
                     GroupSwitch("Improve the wording", "Changes your text: corrects spelling and makes it clearer. ⌘Z brings your words back.", isOn: store.setting(\.aiWording))
                 }.disabled(!ai.isOn)
-                GroupNote("When AI is on, the text of the tasks and notes it works on is sent to \(ai.hasKey ? ai.name : "the service you choose"), along with your labels, their words and today’s date. When you ask something in the AI panel, your open tasks and that chat are sent too. Nothing else is.")
+                GroupNote("When AI is on, the text of the tasks and notes it works on is sent to \(ai.hasKey ? ai.name : "the service you choose"), along with the names of your labels and today’s date. In the AI panel, only what the tags show, what you type and that chat are sent. Nothing else is.")
             }.task { await ai.loadModels() }
         }
     }

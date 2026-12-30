@@ -38,7 +38,7 @@ struct Case: CustomTestStringConvertible, Sendable {
         Case("sync 2-3pm", "sync 2-3pm", time: "14:00"), Case("sync 11-1pm", "sync 11-1pm", time: "11:00"), Case("sync from 2 to 3pm", "sync from 2 to 3pm", time: "14:00"),
         Case("sync 10:30-11:30", "sync 10:30-11:30", time: "10:30"), Case("sync 9am-10am friday", "sync 9am-10am", due: "2026-12-18", time: "09:00"), Case("read pages 2-3", "read pages 2-3"),
         // Not times
-        Case("bump to 2.10", "bump to 2.10"), Case("upgrade node 22", "upgrade node 22"), Case("arrive at 3 gates", "arrive at 3 gates"), Case("Review PR #1771", "Review PR #1771"),
+        Case("bump to 2.10", "bump to 2.10"), Case("upgrade node 22", "upgrade node 22"), Case("arrive at 3 gates", "arrive at 3 gates"), Case("Review PR #204", "Review PR #204"),
         Case("pay 13pm", "pay"), Case("ratio 4:3 image", "ratio 4:3 image"), Case("at 99", "", time: nil), Case("look at 25 things", "look at 25 things"), Case("spent 3h on it", "spent 3h on it"),
         // Days
         Case("ship today", "ship", due: "2026-12-17"), Case("ship tomorrow", "ship", due: "2026-12-18"), Case("ship tmrw", "ship", due: "2026-12-18"), Case("ship tommorow", "ship", due: "2026-12-18"), Case("Tommorrow: ship it", "ship it", due: "2026-12-18"), Case("ship day after tomorow", "ship", due: "2026-12-19"), Case("ship the day after tomorrow at 5pm", "ship", due: "2026-12-19", time: "17:00"),
@@ -76,7 +76,9 @@ struct Case: CustomTestStringConvertible, Sendable {
 
     @Test(arguments: [("x every day", Rule.Frequency.daily), ("x daily", .daily), ("x every weekday", .weekdays), ("x weekly", .weekly([.thursday])), ("x monthly", .monthly(day: 17)),
                       ("x every month on the 31st", .monthly(day: 31)), ("x every monday", .weekly([.monday])), ("x every mon and wed", .weekly([.monday, .wednesday])),
-                      ("x every fri, mon & wed", .weekly([.monday, .wednesday, .friday]))])
+                      ("x every fri, mon & wed", .weekly([.monday, .wednesday, .friday])),
+                      ("x every mon wed fri 6am", .weekly([.monday, .wednesday, .friday])), ("x every mon, wed, and fri", .weekly([.monday, .wednesday, .friday])), ("x every tuesdays", .weekly([.tuesday])), ("x every mon to fri", .weekdays), ("x every mon-fri at 9", .weekdays),
+                      ("x alternate tuesdays at 4", .everyWeeks(2, [.tuesday])), ("x on the 1st of every month", .monthly(day: 1))])
     func repeats(_ s: String, _ f: Rule.Frequency) { #expect(parse(s).frequency == f && parse(s).text == "x") }
 
     @Test func repeatWithTime() {

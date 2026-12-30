@@ -54,7 +54,7 @@ public enum DataStore {
         // The same for a version 1 file, before a new empty file is made next to it.
         if size == nil, FileManager.default.fileExists(atPath: paths.v1Data.path) {
             do { _ = try V1Migrator(calendar: calendar).read(try Data(contentsOf: paths.v1Data)) }
-            catch { throw Unreadable(file: paths.v1Data, reason: "It comes from version 1, and Daykeep doesn’t understand what is in it.", backup: usable(paths)) }
+            catch { throw Unreadable(file: paths.v1Data, reason: "It comes from the first web version, and Daykeep doesn’t understand what is in it.", backup: usable(paths)) }
         }
         do { repository = try SQLiteRepository(url: paths.database) }
         catch where FileManager.default.fileExists(atPath: paths.database.path) && size != nil {

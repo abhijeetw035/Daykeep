@@ -1,6 +1,6 @@
 # Roadmap
 
-Everything planned for 2.4, 3.0, 3.1 and 3.2 is done, except widgets. See the [changelog](../CHANGELOG.md).
+Everything planned up to 1.5 is done, except widgets. See the [changelog](../CHANGELOG.md).
 
 ## Waiting for something
 

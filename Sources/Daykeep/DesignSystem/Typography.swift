@@ -22,7 +22,7 @@ enum Heading {
         return Font(CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(descriptor, [kCTFontVariationAttribute: axes] as CFDictionary), size, nil))
     }
 
-    static let page = font(30), card = font(21), day = font(20), window = font(22), openCard = font(26), settings = font(24), app = font(21, bold: true)
+    static let page = font(30), card = font(21), day = font(20), window = font(22), panel = font(17), openCard = font(26), settings = font(24), app = font(21, bold: true)
 }
 
 extension View {

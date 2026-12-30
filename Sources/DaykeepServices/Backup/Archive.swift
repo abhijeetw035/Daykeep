@@ -7,7 +7,7 @@ public struct Archive: Codable, Equatable, Sendable {
     public var version = 2
     public var cards: [Card], tasks: [TaskItem], labels: [TaskLabel], rules: [Rule]
     public var settings: Data?
-    /// Missing in files from before 3.0.
+    /// Missing in files from before 1.4.
     public var templates: Data?, times: Data?
 
     public init(cards: [Card] = [], tasks: [TaskItem] = [], labels: [TaskLabel] = [], rules: [Rule] = [], settings: Data? = nil, templates: Data? = nil, times: Data? = nil) {

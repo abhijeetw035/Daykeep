@@ -12,7 +12,9 @@ BIN="$(swift build -c release --show-bin-path)"
 cp "$BIN/Daykeep" "$APP/Contents/MacOS/"
 strip -Sx "$APP/Contents/MacOS/Daykeep"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
-sed "s/@VERSION@/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
+# macOS compares this number. It only goes up, also after the versions were renumbered: 1.5.0 is 1050.
+BUILD="$(awk -F. '{print $1*1000+$2*10+$3}' VERSION)"
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 cp -R Resources/Help Resources/Fonts Resources/Logo "$APP/Contents/Resources/"
 cp Resources/MenuBar/*.png "$APP/Contents/Resources/"
 cp Resources/Sounds/*.caf "$APP/Contents/Resources/" # macOS looks for notification sounds here, not in a folder

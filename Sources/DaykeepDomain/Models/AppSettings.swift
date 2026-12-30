@@ -19,7 +19,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var eveningOn = true
     public var eveningAt = TimeOfDay(18, 30)!
     public var summaryDays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
-    /// Not used since 3.3. Kept so an address you saved isn't lost.
+    /// Not used since 1.5. Kept so an address you saved isn't lost.
     public var issueBase = ""
     /// Opens quick add from any app. `nil` turns it off.
     public var quickAdd: Hotkey? = .quickAdd
@@ -73,7 +73,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         read(.ringAgain, &ringAgain); read(.sound, &sound); read(.reviewAt, &reviewAt); read(.showsTime, &showsTime); read(.shortcuts, &shortcuts)
         reviewDay = try? c.decodeIfPresent(Weekday.self, forKey: .reviewDay)
         read(.showsStandup, &showsStandup); read(.standupAt, &standupAt); read(.colorsByPriority, &colorsByPriority); read(.leftOverColor, &leftOverColor); read(.standupColor, &standupColor); read(.trashDays, &trashDays)
-        var years = 0; read(.deleteAfterYears, &years); archiveDays = years * 365 // before 3.0 it was set in years
+        var years = 0; read(.deleteAfterYears, &years); archiveDays = years * 365 // before 1.4 it was set in years
         read(.archiveDays, &archiveDays)
         read(.aiModel, &aiModel); read(.aiAddress, &aiAddress); aiService = (try? c.decodeIfPresent(AIService.self, forKey: .aiService)) ?? (aiModel.isEmpty ? nil : .groq) /* the only one before 4.0 */; read(.aiTimes, &aiTimes); read(.aiLabels, &aiLabels); read(.aiWording, &aiWording)
         if c.contains(.quickAdd) { quickAdd = try? c.decode(Hotkey.self, forKey: .quickAdd) }

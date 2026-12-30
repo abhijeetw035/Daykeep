@@ -64,10 +64,11 @@ enum Palette {
     // MARK: Cards
 
     static func fill(_ c: CardColor) -> Tone { Tone(pair(c)) }
+    static func dotHex(_ c: CardColor, dark: Bool) -> Int { let p = labelPair(c); return dark ? p.dark : p.light }
     static func labelDot(_ c: CardColor) -> Tone { Tone(labelPair(c)) }
     /// On the yellow selected row, which is the same in dark, so the dot is too.
     static func labelDotSelected(_ c: CardColor) -> Tone { let l = rgb(labelPair(c).light); return Tone(light: l, dark: l) }
-    /// Solid in dark. The other colours are a border and a title there.
+    /// Solid in dark. The other colours are only in the title there.
     static func isFilled(_ c: CardColor) -> Bool { c == .dusk || c == .mint }
 
     static func cardColor(_ item: CardWithTasks, today: LocalDate, byPriority: Bool) -> CardColor {
@@ -93,7 +94,7 @@ enum Palette {
         }
     }
 
-    /// The colour as it is seen in dark: on borders, titles and in the colour picker.
+    /// The colour as it is seen in dark: in titles and in the colour picker.
     static func bright(_ c: CardColor) -> Int {
         switch c {
         case .white: 0x1A1F28
@@ -183,14 +184,14 @@ struct CardSurface: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let dark = scheme == .dark, solid = dark && Palette.isFilled(color) && !outlined, bright = dark && !solid && color != .white
+        let dark = scheme == .dark, solid = dark && Palette.isFilled(color) && !outlined
         content.environment(\.cardColor, outlined ? .white : color)
             .background(dark && outlined ? Palette.fill(.white) : Palette.fill(color), in: .rect(cornerRadius: radius))
             .overlay {
                 let shape = RoundedRectangle(cornerRadius: radius)
-                if bright { shape.strokeBorder(Color(nsColor: Palette.rgb(Palette.bright(color))), lineWidth: 1.5) }
-                else if plainLine, !solid { shape.strokeBorder(Palette.line) }
-                else { shape.strokeBorder(Palette.cardLine).environment(\.cardColor, color) }
+                // In dark the colour is in the title only. A coloured card has the same quiet edge as a plain one.
+                if plainLine, !solid { shape.strokeBorder(Palette.line) }
+                else { shape.strokeBorder(Palette.cardLine).environment(\.cardColor, dark && !solid ? .white : color) }
             }
     }
 }

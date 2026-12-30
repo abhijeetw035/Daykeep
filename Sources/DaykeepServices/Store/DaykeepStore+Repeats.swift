@@ -96,14 +96,37 @@ extension DaykeepStore {
 
     /// Makes an existing task repeat, keeping everything about it.
     public func repeatTask(_ id: UUID, _ frequency: Rule.Frequency, time: TimeOfDay? = nil) {
-        act("Repeat Task", notice: "Repeats \(RuleEngine.describe(frequency, time: nil))") { [self] in
-            guard var t = try await repository.task(id) else { return [] }
-            let day = try await repository.card(t.cardID)?.card.day ?? today
-            if let r = t.ruleID, var rule = try await repository.rules().first(where: { $0.id == r }) { let old = rule; rule.frequency = frequency; if let time { rule.time = time }; return [.saveRule(recounted(rule, from: old))] }
-            let rule = Rule(text: t.text, frequency: frequency, time: time ?? t.remindAt.map { TimeOfDay($0, calendar: clock.calendar) }, priority: t.priorityIsManual ? t.priority : nil, blocker: t.blocker, labelIDs: t.labelIDs, start: RuleEngine.start(frequency, from: day), lastMade: day)
-            t.link(rule: rule.id)
-            return [.saveRule(rule), .saveTask(t)]
+        act("Repeat Task", notice: "Repeats \(RuleEngine.describe(frequency, time: nil))") { [self] in try await repeating(id, frequency, time: time) }
+    }
+
+    func repeating(_ id: UUID, _ frequency: Rule.Frequency, time: TimeOfDay?) async throws -> [Change] {
+        guard var t = try await repository.task(id) else { return [] }
+        let day = try await repository.card(t.cardID)?.card.day ?? today
+        if let r = t.ruleID, var rule = try await repository.rules().first(where: { $0.id == r }) { let old = rule; rule.frequency = frequency; if let time { rule.time = time }; return [.saveRule(recounted(rule, from: old))] }
+        let rule = Rule(text: t.text, frequency: frequency, time: time ?? t.remindAt.map { TimeOfDay($0, calendar: clock.calendar) }, priority: t.priorityIsManual ? t.priority : nil, blocker: t.blocker, labelIDs: t.labelIDs, start: RuleEngine.start(frequency, from: day), lastMade: day)
+        t.link(rule: rule.id)
+        return [.saveRule(rule), .saveTask(t)]
+    }
+
+    /// What AI suggested for a repeat. Its open tasks take the new name and time too, if that time is still to come.
+    func changingRepeat(_ id: UUID, _ frequency: Rule.Frequency?, _ time: TimeOfDay?, _ text: String?) async throws -> [Change] {
+        guard let old = try await repository.rules().first(where: { $0.id == id }) else { return [] }
+        var rule = old; rule.frequency = frequency ?? old.frequency; rule.time = time ?? old.time; rule.text = text ?? old.text
+        rule = recounted(rule, from: old)
+        guard rule != old else { return [] }
+        var changes: [Change] = [.saveRule(rule)]
+        for var t in try await repository.tasks(rule: id) where !t.done {
+            let before = t
+            if let text, t.text != text { t.rename(text, at: now) }
+            if let time, let day = try await repository.card(t.cardID)?.card.day { let at = day.at(time, calendar: clock.calendar); if at > now { t.remind(at: at, now: now) } }
+            if t != before { changes.append(.saveTask(t)) }
         }
+        return changes
+    }
+
+    func endingRepeat(_ id: UUID) async throws -> [Change] {
+        guard try await repository.rules().contains(where: { $0.id == id }) else { return [] }
+        return try await repository.tasks(rule: id).filter { !$0.done }.map { var t = $0; t.link(rule: nil); return .saveTask(t) } + [.deleteRule(id)]
     }
 
     public func saveRule(_ rule: Rule) {
@@ -126,9 +149,7 @@ extension DaykeepStore {
 
     /// Tasks already made stay, as ordinary tasks.
     public func deleteRule(_ id: UUID) {
-        act("Stop Repeating", notice: "It won’t repeat any more") { [self] in
-            try await repository.tasks(rule: id).filter { !$0.done }.map { var t = $0; t.link(rule: nil); return .saveTask(t) } + [.deleteRule(id)]
-        }
+        act("Stop Repeating", notice: "It won’t repeat any more") { [self] in try await endingRepeat(id) }
     }
 
     // MARK: "Make this repeat?"

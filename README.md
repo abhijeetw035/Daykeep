@@ -2,19 +2,25 @@
 
 A daily task board for the Mac. One card per day, in the style of paper notes.
 
-- Type tasks the way you'd say them: `Review PR #1771 !h tomorrow at 4pm @work`
+- Type tasks the way you'd say them: `Send the report !h tomorrow at 4pm @work`
 - Unfinished tasks wait in Left over instead of piling onto today
 - Reminders that ring even when Daykeep is closed, with Done and Snooze
 - ⌘K to go anywhere, run any command or move many tasks at once
 - Templates, a timer, and a guided weekly review
-- A card per label each day, so work and home stay apart
+- One card for each day, with labels that keep work and home apart
 - Repeating tasks, a week page, a standup card, focus and weekly review
 - Today's tasks in the menu bar, and quick add from any app with ⌥⇧Space
 - A light theme, six dark ones, and 12 card colours
 - ⌘Z undoes anything
-- Optional AI with your own key, from Claude, OpenAI, Gemini, Groq and others: turn notes into tasks, break a task into steps, rewrite your standup
+- Optional AI with your own key, from Claude, OpenAI, Gemini, Groq and others: ask for changes in plain words, turn notes into tasks, or get a standup you can say out loud. You see what it can read, and nothing changes until you agree
 
 Native Swift, about 4 MB, with no third-party code. Your data stays on your Mac, and Daykeep doesn't use the network unless you turn on AI.
+
+| Light | Dark |
+|---|---|
+| ![The Board in light](docs/pictures/board-light.png) | ![The Board in dark](docs/pictures/board-dark.png) |
+
+![Asking AI how to say your standup](docs/pictures/ask-ai.png)
 
 ## Install
 
@@ -24,7 +30,7 @@ Needs macOS 14 or later on Apple Silicon.
 2. Open it. The app isn't notarized, so the first time macOS stops it: go to System Settings → Privacy & Security and choose Open Anyway.
 3. Allow notifications when asked, so reminders can ring.
 
-**Coming from version 1?** Quit it first, then replace the app. Your cards, labels, repeats and settings are imported at the first launch, and the old file is kept as `data.v1.json`. The phone board and ntfy are not in version 2; version 1 stays on the [`v1.x`](https://github.com/abhijeetw035/Daykeep/tree/v1.x) branch.
+**Coming from the first web version?** Quit it first, then replace the app. Your cards, labels, repeats and settings are imported at the first launch, and the old file is kept as `data.v1.json`. The phone board and ntfy are not in the Mac app; the web version stays on the [`v1.x`](https://github.com/abhijeetw035/Daykeep/tree/v1.x) branch.
 
 Everything is explained in **Help → Daykeep Help**.
 
@@ -42,13 +48,13 @@ Everything is explained in **Help → Daykeep Help**.
 | `@work` | A label, created if it's new |
 | `#work` | The same, for a label you already have |
 | `waiting on Priya` | Marks the task as blocked |
-| `#1771` | A link, once you set the address in Settings |
+| `add milk to the Groceries card` | Adds “milk” to that card |
 
 What Daykeep understood appears under the field as you type.
 
 ## AI
 
-Off until you add a key in Settings → AI, where you also choose the model. It works with Claude, OpenAI, Gemini, Groq, OpenRouter, xAI, Mistral or DeepSeek, and with anything else that works like OpenAI's API, including a model on your own Mac. The text of the tasks and notes it works on is sent to the service you chose, along with your labels, their words and today's date. The key is kept in a file only your Mac account can read, never in backups or exports.
+Off until you add a key in Settings → AI, where you also choose the model. It works with Claude, OpenAI, Gemini, Groq, OpenRouter, xAI, Mistral or DeepSeek, and with anything else that works like OpenAI's API, including a model on your own Mac. The text of the tasks and notes it works on is sent to the service you chose, along with the names of your labels and today's date. The key is kept in your Mac's Keychain, never in backups or exports.
 
 ## Where things are
 

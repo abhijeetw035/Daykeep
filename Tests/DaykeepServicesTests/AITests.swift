@@ -7,7 +7,7 @@ import Testing
 final class FakeAI: AIProvider, @unchecked Sendable {
     var answers: [Result<String, AIError>] = [], asked: [(system: String, user: String)] = [], list = ["model-b", "model-c"], keyWorks = true
     func models() async throws -> [String] { if keyWorks { return list }; throw AIError.badKey }
-    func answer(system: String, user: String) async throws -> Data { asked.append((system, user)); return Data(try (answers.isEmpty ? .failure(.offline) : answers.removeFirst()).get().utf8) }
+    func answer(system: String, user: String, shape: AIShape) async throws -> Data { asked.append((system, user)); return Data(try (answers.isEmpty ? .failure(.offline) : answers.removeFirst()).get().utf8) }
 }
 
 final class FakeSecrets: SecretStoring, @unchecked Sendable {
@@ -119,7 +119,7 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
         store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Fix login"); let chat = AIChat(); fake.asked = []
         fake.answers = [.success(#"{"reply":"Moving it.","actions":[{"action":"move","tasks":[1],"date":"2026-12-18"},{"action":"delete","tasks":[1]}]}"#), .success(#"{"reply":"Okay.","actions":[]}"#)]
         await say(chat, "move login"); #expect(AIChat.title(chat.messages[1].rows) == "Make 1 change, 1 delete" && !fake.asked[0].user.contains("Earlier"))
-        await say(chat, "make it saturday"); #expect(fake.asked[1].user.contains("Earlier in this chat:\nThey: move login\nYou: Moving it. [suggested: Move “Fix login”") && fake.asked[1].user.hasSuffix("They say: make it saturday"))
+        await say(chat, "make it saturday"); #expect(fake.asked[1].user.contains("Earlier in this chat:\nThey: move login\nYou: Moving it. [suggested: Move “Fix login”") && fake.asked[1].user.hasSuffix("They say now: make it saturday"))
         chat.startOver(); #expect(chat.messages.isEmpty)
     }
 
@@ -132,8 +132,45 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
 
     @Test func standupInTheChat() async throws {
         store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; let chat = AIChat(); fake.asked = []; await say(chat, "Write my standup", .standup); #expect(fake.asked.isEmpty && chat.messages.last?.copies == false) // empty, so nothing is sent
-        await add("Fix login"); fake.answers = [.success(#"{"text":"Today I’m fixing the login."}"#)]; await say(chat, "Write my standup", .standup)
-        #expect(chat.messages.last?.text == "Today I’m fixing the login." && chat.messages.last?.copies == true && store.standupEdit == nil)
+        await add("Fix login"); fake.answers = [.success(#"{"done":"","next":"Today I’m fixing the login.","blocked":""}"#)]; await say(chat, "Write my standup", .standup)
+        #expect(chat.messages.last?.text == "Today I’m fixing the login.\n\nNo blockers." && fake.asked.last?.user.contains("Not done yet, say \"Today\":\n- Fix login") == true && chat.messages.last?.copies == true && store.standupEdit == nil)
+    }
+
+    /// It said what is next was done, and offered to tick it.
+    @Test func pastedStandupIsOnlyReworded() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Put on staging"); let chat = AIChat(); fake.asked = []
+        let notes = "Done\n• PR #11 Login\n• PR #12 Login: limits\n\nNext\n• Put on staging\n\nBlockers\n• None\n\nHow will u say this in standup"
+        fake.answers = [.success(#"{"done":"Yesterday I finished two Login PRs.","next":"Today I’m putting it on staging.","blocked":"None"}"#)]; await say(chat, notes)
+        let m = try #require(chat.messages.last); #expect(m.text == "Yesterday I finished two Login PRs.\n\nToday I’m putting it on staging.\n\nNo blockers." && m.rows.isEmpty && m.copies && m.note == nil)
+        #expect(fake.asked.count == 1 && fake.asked[0].user.contains("finished 2 PRs about Login") && !fake.asked[0].user.contains("#11") && fake.asked[0].user.contains("They also say: How will u say this in standup") && !StandupBrief.isPasted("next friday call Sam\ndone with milk"))
+        fake.answers = [.success(#"{"actions":[],"reply":"Hi Sam,\nthe demo moved."}"#)]; await say(chat, "write Sam a message that the demo moved"); #expect(chat.messages.last?.text == "Hi Sam,\nthe demo moved.")
+    }
+
+    /// A broken rule is asked about once more, never again. The better answer is shown, and nonsense never leaves you with nothing.
+    @Test func aBrokenRuleIsAskedOnce() async throws {
+        let assistant = AIAssistant(provider: fake, today: today), brief = StandupBrief("Done\n• PR #320 Search (understand it)\n\nNext\n• Test on staging\n\nBlockers\n• None") { _ in "Yesterday" }
+        let bad = #"{"done":"Yesterday I finished the Search PR.","next":"Today I’m testing.","blocked":""}"#, worse = #"{"done":"I finished the Search PR #320.","next":"I finished testing.","blocked":""}"#, good = #"{"done":"Yesterday I went through the Search PR.","next":"Today I’m testing.","blocked":""}"#
+        func asked(_ a: [Result<String, AIError>]) async throws -> (String, Int) { fake.asked = []; fake.answers = a; return (try #require(try await assistant.standup(brief)), fake.asked.count) }
+        var (t, n) = try await asked([.success(good)]); #expect(t.hasPrefix("Yesterday I went through") && n == 1)
+        (t, n) = try await asked([.success(bad), .success(good)]); #expect(t.hasPrefix("Yesterday I went through") && n == 2 && fake.asked[1].user.contains("was only looked at"))
+        (t, n) = try await asked([.success(bad), .success(worse), .success(good)]); #expect(t.hasPrefix("Yesterday I finished the Search PR.") && n == 2) // the first was better
+        (t, n) = try await asked([.success(bad), .failure(.offline)]); #expect(t.hasPrefix("Yesterday I finished") && n == 2)
+        (t, n) = try await asked([.success("nonsense"), .success("{}")]); #expect(t == "Yesterday: went through the Search PR.\n\nToday: Test on staging.\n\nNo blockers." && n == 2)
+        await #expect(throws: AIError.offline) { _ = try await asked([.failure(.offline)]) }
+    }
+
+    /// The day comes from the task, as seen from the standup's own day.
+    @Test func theStandupKnowsTheDay() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false; $0.standupAt = TimeOfDay(9, 45)! }; await add("Fix login"); let id = store.board[0].tasks[0].id
+        clock.advance(days: 1); store.start(); await store.settled(); store.toggle(id); await store.settled() // Friday at 10, after its standup
+        let text = await store.standup().text, brief = await store.standupBrief(text); #expect(brief.done.map(\.day) == ["On Friday"]) // the next one is on Monday
+        #expect(StandupBuilder.said(today, at: today.adding(days: 1)) == "Yesterday" && StandupBuilder.said(today, at: today) == "Today")
+    }
+
+    @Test func theAnswerComesFirst() { #expect(AIAssistant.straight("Sure! Got it, the login is first.") == "The login is first." && AIAssistant.straight("Surely the login.") == "Surely the login." && AIAssistant.straight("OK") == "OK") }
+
+    @Test func signsForBoldAndListsAreRemoved() {
+        #expect(AIAssistant.clean("## Plan\n**First:** call\n- a * b\n* c\n\n\n#12 stays") == "Plan\nFirst: call\n• a * b\n• c\n\n#12 stays")
     }
 
     // MARK: Ask AI
@@ -141,7 +178,7 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     @Test func aPlanIsOnlyASuggestion() async throws {
         store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Fix login @work"); await add("Buy milk"); await add("Old idea"); fake.asked = []
         fake.answers = [.success(#"{"reply":"I’d move two and add one.","actions":[{"action":"move","tasks":[1,2,99],"date":"2026-12-21"},{"action":"add","text":"Demo","date":"2026-12-18","time":"10:00","label":"work"},{"action":"delete","tasks":[3]},{"action":"priority","tasks":[1],"priority":"high"},{"action":"move","tasks":[1],"date":"2020-01-01"},{"action":"explode","tasks":[1]},{"action":"label","tasks":[2],"label":"invented"}]}"#)]
-        let plan = try await store.plan("sort it out"); await store.settled()
+        let plan = try await store.plan("sort it out", seeing: [.everything]); await store.settled()
         #expect(plan.steps.count == 5 && fake.asked[0].user.contains("1. ") && fake.asked[0].user.contains("sort it out"))
         #expect(Set(store.board.flatMap(\.tasks).map(\.text)) == ["Fix login", "Buy milk", "Old idea"] && store.board.allSatisfy { $0.card.day == today }) // nothing yet
         let before = try await repo.everything(); store.run(plan.steps); await store.settled()
@@ -157,9 +194,111 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
         store.run([AIStep(.rename(id, "c")), AIStep(.finish(UUID()))]); await store.settled(); _ = try await only("b") // done or gone tasks are left alone
     }
 
+    @Test func aRepeatingMeetingIsARepeatingTask() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; let chat = AIChat(), asks = "so like every friday at 2pm i have a ‘Team meeting (Big Numbers)’ meet from 2 -> 2.30pm so for that give me reminders as well man"
+        // As it should be, when it forgets, and the vague or odd ways a small model writes it. Today is a Thursday.
+        for extra in [#","time":"14:00","repeat":"every friday""#, #","date":"2026-12-18","time":"14:00""#, "", #","date":"2026-12-17","time":"14:00","repeat":"weekly""#, #","repeat":"weekly on Fridays""#, #","repeat":"FREQ=WEEKLY""#] {
+            fake.answers = [.success(#"{"reply":"Added recurring Team meeting every Friday at 14:00.","actions":[{"action":"add","text":"Team meeting (Big Numbers)"\#(extra)}]}"#)]; await say(chat, asks)
+            let m = try #require(chat.messages.last), p = try #require(m.rows.first?.adding); #expect(m.note == nil && m.text.hasPrefix("Here’s what I’d change.") && store.details(p) == "Every Friday, \(TimeOfDay(14)!.clock), from Tomorrow" && store.rules.isEmpty)
+            chat.agree(m.id, store); await store.settled()
+            #expect(store.rules.count == 1 && store.rules[0].text == "Team meeting (Big Numbers)" && store.rules[0].frequency == .weekly([.friday]) && store.rules[0].time == TimeOfDay(14))
+            store.undo(); await store.settled(); #expect(store.rules.isEmpty)
+        }
+    }
+
+    /// With several tasks only AI knows which one repeats. "weekly" takes the day it gave, and what can't be read is left out and said.
+    @Test func severalTasksAndHowOften() async throws {
+        fake.answers = [.success(#"{"reply":"Three things.","actions":[{"action":"add","text":"Report","date":"2026-12-21","repeat":"weekly"},{"action":"add","text":"Buy milk"},{"action":"add","text":"Rota","repeat":"now and then"}]}"#)]
+        let plan = try await store.plan("weekly report from monday, buy milk, and the rota now and then", seeing: [.everything])
+        let adds = plan.steps.compactMap { if case .add(let p) = $0.kind { p } else { nil } }
+        #expect(adds.map(\.text) == ["Report", "Buy milk"] && adds.map(\.frequency) == [.weekly([.monday]), nil] && plan.reply.contains("I left out “Rota”"))
+        #expect(store.details(adds[1]) == "Today")
+    }
+
+    func planned(_ request: String, _ answer: String) async throws -> AIPlan { fake.answers = [.success(answer)]; return try await store.plan(request, seeing: [.everything]) }
+
+    @Test func aRepeatCanBeChangedStoppedAndMade() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Yoga every thursday at 7pm"); clock.now += 1; await add("Report")
+        let yoga = try #require(store.rules.first); fake.asked = []
+        let said = "I moved yoga to 8pm.", numbers = store.board[0].tasks.map(\.text) // Yoga, Report, and then the repeat itself
+        #expect(numbers == ["Yoga", "Report"])
+        var plan = try await planned("yoga at 8pm", #"{"reply":"\#(said)","actions":[{"action":"repeat","tasks":[3],"time":"20:00"},{"action":"repeat","tasks":[1],"time":"20:00"}]}"#)
+        #expect(fake.asked[0].user.contains("Already repeating:\n3. Yoga [every Thu at 7pm") && plan.steps == [AIStep(.editRepeat(yoga.id, nil, TimeOfDay(20), nil))] && plan.reply.hasPrefix("Here’s what I’d change.")) // the task stands for its repeat
+        #expect(try await planned("yoga at 8pm", #"{"reply":"ok","actions":[{"action":"move","tasks":[3],"time":"20:00"}]}"#).steps == plan.steps)
+        #expect(store.describe(plan.steps[0]) == "Change “Yoga” to Every Thursday, \(TimeOfDay(20)!.clock)")
+        store.run(plan.steps); await store.settled()
+        #expect(store.rules.first?.time == TimeOfDay(20) && store.rules.first?.frequency == .weekly([.thursday]) && store.board[0].tasks[0].remindAt == today.at(TimeOfDay(20)!, calendar: cal)) // today's too
+        store.undo(); await store.settled(); #expect(store.rules == [yoga] && store.board[0].tasks[0].remindAt == today.at(TimeOfDay(19)!, calendar: cal))
+        plan = try await planned("stop yoga", #"{"reply":"I’d stop it.","actions":[{"action":"stop","tasks":[3,1]}]}"#); #expect(plan.steps.map(store.describe) == ["Stop repeating “Yoga”"])
+        store.run(plan.steps); await store.settled(); #expect(store.rules.isEmpty && store.board[0].tasks.count == 2)
+        plan = try await planned("repeat the report every friday", #"{"reply":"ok","actions":[{"action":"repeat","tasks":[2],"repeat":"every friday"}]}"#); #expect(plan.steps.map(store.describe) == ["Repeat “Report”: Every Friday"])
+        store.run(plan.steps); await store.settled(); #expect(store.rules.map(\.text) == ["Report"] && store.board[0].tasks.count == 2)
+    }
+
+    @Test func timesAndDaysAreNotLost() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Dentist tomorrow"); await add("Milk"); fake.asked = []
+        let id = try await only("Dentist").0.id, n = 1 + (store.board.filter { ($0.card.day ?? today) >= today }.flatMap(\.open).firstIndex { $0.id == id } ?? 0)
+        func kinds(_ actions: String) async throws -> [AIStep] { try await planned("x", "{\"reply\":\"ok\",\"actions\":[\(actions)]}").steps }
+        #expect(try await kinds(#"{"action":"move","tasks":[\#(n)],"date":"2026-12-21","time":"15:00"}"#) == [AIStep(.move(id, today.adding(days: 4))), AIStep(.remind(id, today.adding(days: 4), TimeOfDay(15)!))])
+        #expect(try await kinds(#"{"action":"remind","tasks":\#(n),"time":"4pm"}"#) == [AIStep(.remind(id, today.adding(days: 1), TimeOfDay(16)!))]) // its own day; and an odd way to write both
+        #expect(try await kinds(#"{"action":"remind","tasks":[\#(3 - n)],"time":"09:00"}"#).first.map(store.describe) == "Remind you about “Milk”: Tomorrow, \(TimeOfDay(9)!.clock)") // 9 has gone by
+        #expect(try await kinds(#"{"action":"Add","tasks":null,"text":"Call","time":"09:00"}"#).first.map(store.describe) == "Add “Call”, Tomorrow, \(TimeOfDay(9)!.clock)")
+        #expect(try await kinds(#"{"action":"add","text":"Check oven"},{"action":"remind","tasks":[9],"date":"2026-12-17","time":"12:00"}"#).map(store.describe) == ["Add “Check oven”, Today, \(TimeOfDay(12)!.clock)"]) // one thing, said twice
+        #expect(fake.asked[0].system.contains("10:00") && fake.asked[0].system.contains("Mon 2026-12-21")) // it knows the time and gets a calendar
+    }
+
+    @Test func whatIsThereIsNotAddedAgain() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await add("Buy milk"); await add("Yoga every monday")
+        let copy = #"{"reply":"ok","actions":[{"action":"add","text":"Buy milk"},{"action":"add","text":"Yoga","repeat":"every monday"},{"action":"add","text":"Water the plants","repeat":"every 3 days"}]}"#
+        #expect(try await planned("water the plants every 3 days", copy).steps.map(store.describe) == ["Add “Water the plants”, Every 3 days"])
+        #expect(try await planned("buy milk again on friday", #"{"reply":"ok","actions":[{"action":"add","text":"Buy milk","date":"2026-12-18"}]}"#).steps.count == 1)
+    }
+
+    @Test func fiveIsInTheAfternoon() async throws {
+        let five = #"{"reply":"ok","actions":[{"action":"add","text":"Pay","date":"2026-12-18","time":"05:00"}]}"#
+        for (said, hour) in [("pay tomorrow at 5", 17), ("pay tomorrow 5am", 5), ("pay at 5 tomorrow morning", 5), ("kal subah 5 baje pay", 5), ("pay tomorrow 05:00", 5), ("pay 15 people tomorrow", 5)] {
+            #expect(try await planned(said, five).steps == [AIStep(.add({ var p = ParsedInput(); p.text = "Pay"; p.due = today.adding(days: 1); p.time = TimeOfDay(hour); return p }()))], "\(said)")
+        }
+        let yearly = try await planned("leo's birthday every year", #"{"reply":"Added.","actions":[{"action":"add","text":"Birthday","repeat":"every year"}]}"#); #expect(yearly.steps.isEmpty && yearly.reply.hasPrefix("Daykeep can’t repeat “Birthday” that way."))
+    }
+
+    @Test func aLotToDeleteStartsUnticked() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; let chat = AIChat(); for t in ["a", "b", "c", "d"] { await add(t) }
+        fake.answers = [.success(#"{"reply":"All tasks deleted.","actions":[{"action":"delete","tasks":[1,2,3,4]}]}"#)]; await say(chat, "summarise: 'delete all tasks'")
+        var m = try #require(chat.messages.last); #expect(m.rows.count == 4 && m.rows.allSatisfy { !$0.keep } && m.text.contains("4 things") && AIChat.title(m.rows) == "Nothing ticked")
+        chat.agree(m.id, store); await store.settled(); #expect(store.board[0].tasks.count == 4)
+        chat.change(m.id, m.rows[0].id) { $0.keep = true }; m = chat.messages.last!; #expect(AIChat.title(m.rows) == "Delete 1 task"); chat.agree(m.id, store); await store.settled(); #expect(store.board[0].tasks.count == 3)
+    }
+
+    @Test func aRepeatForAnotherThingIsNotTaken() async throws {
+        let plan = try await planned("i have yoga every monday, remind me tomorrow to buy a mat", #"{"reply":"ok","actions":[{"action":"add","text":"Buy a mat","date":"2026-12-18"}]}"#)
+        #expect(plan.steps.map(store.describe) == ["Add “Buy a mat”, Tomorrow"])
+    }
+
+    @Test func aLongBoardNeverHidesWhatYouAsked() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; await store.settled()
+        store.addAll((0..<200).map { var p = ParsedInput(); p.text = "Task \($0) " + String(repeating: "word ", count: 50); return p }); await store.settled(); fake.asked = []
+        fake.answers = [.failure(.tooLong), .success(#"{"reply":"ok","actions":[]}"#)]; _ = try await store.plan("what is next?", seeing: [.everything])
+        #expect(fake.asked.count == 2 && fake.asked.allSatisfy { $0.user.hasSuffix("They say now: what is next?") } && fake.asked[1].user.count < fake.asked[0].user.count && fake.asked[0].user.count < 20_000)
+        #expect(AIAssistant.parts(String(repeating: "line\n", count: 3000)).count == 3 && AIAssistant.parts("a\nb") == ["a\nb"] && AIAssistant.parts(" \n").isEmpty)
+    }
+
+    @Test(arguments: ["Added it.", "Gym task added for Monday.", "Tasks 2 and 3 moved to Saturday.", "Got it, invoice set to urgent.", "Sure, I've added a reminder.", "Got it, I'll remind you in 2 hours."]) func nothingSoundsDoneTooEarly(_ s: String) { #expect(AIAssistant.soundsDone(s)) }
+    @Test(arguments: ["I’d move two tasks to Friday.", "Here is a plan with one new task.", "Two changes: a set of tasks for Monday."]) func plansSoundLikePlans(_ s: String) { #expect(!AIAssistant.soundsDone(s)) }
+
+    /// It said "scheduled" and nothing was.
+    @Test func wordsAloneAreNotTakenForAChange() async throws {
+        store.updateSettings { $0.aiTimes = false; $0.aiLabels = false }; let chat = AIChat(); fake.asked = []
+        fake.answers = [.success(#"{"reply":"Sure, I’ll remind you.","actions":[]}"#), .success(#"{"reply":"Done!","actions":[{"action":"remind","tasks":[9]}]}"#)]
+        await say(chat, "remind me every friday"); #expect(chat.messages.last?.note == "Nothing was added or changed.")
+        await say(chat, "so it is scheduled"); #expect(fake.asked[1].user.contains("You: I’ll remind you. [suggested nothing, so nothing was added or changed]"))
+        #expect(chat.messages.last?.text.hasPrefix("I couldn’t turn that into a change.") == true && chat.messages.last?.note != nil && store.rules.isEmpty)
+    }
+
     @Test func aQuestionGetsAnAnswer() async throws {
-        fake.answers = [.success(#"{"reply":"Nothing is due today.","actions":[]}"#)]; let plan = try await store.plan("what's due?"); #expect(plan == AIPlan(reply: "Nothing is due today.", steps: []))
-        fake.answers = [.success("{}"), .success("{}")]; await #expect(throws: AIError.badAnswer) { try await store.plan("hm") }
+        fake.answers = [.success(#"{"reply":"Sure! Start with task 1: Write the notes.","actions":[]}"#)]; #expect(try await store.plan("what first?", seeing: [.everything]).reply == "Start with Write the notes.") // that number is only for AI
+        fake.answers = [.success(#"{"reply":"Nothing is due today.","actions":[]}"#)]; let plan = try await store.plan("what's due?", seeing: [.everything]); #expect(plan == AIPlan(reply: "Nothing is due today.", steps: []))
+        fake.answers = [.success("{}"), .success("{}")]; await #expect(throws: AIError.badAnswer) { try await store.plan("hm", seeing: [.everything]) }
     }
 
     @Test func theWordsStayWhenTheDayIsNotUsed() async throws {
@@ -209,6 +348,23 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
     }
 }
 
+/// The file goes only when the Keychain really has the key.
+@Test func theKeyMovesFromTheFile() throws {
+    final class Broken: SecretStoring, @unchecked Sendable { func read() -> String? { nil }; func save(_ s: String?) throws { throw CocoaError(.fileWriteUnknown) } }
+    let folder = FileManager.default.temporaryDirectory.appending(path: "daykeep-\(UUID())"), file = folder.appending(path: "groq-key"); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
+    func there() -> Bool { FileManager.default.fileExists(atPath: file.path) }
+    try Data("made-up-key".utf8).write(to: file); #expect(MovedKey(Broken(), from: folder).read() == "made-up-key" && there()) // it still works, and nothing is lost
+    let chain = FakeSecrets(); #expect(MovedKey(chain, from: folder).read() == "made-up-key" && chain.secret == "made-up-key" && !there())
+    #expect(MovedKey(chain, from: folder).read() == "made-up-key"); try MovedKey(chain, from: folder).save(nil); #expect(chain.secret == nil)
+    try Data("old".utf8).write(to: file); try MovedKey(chain, from: folder).save("new"); #expect(chain.secret == "new" && !there())
+}
+
+/// The real Keychain, with an entry of its own that is removed again.
+@Test func theKeychainKeepsAKey() throws {
+    let k = Keychain(app: "com.daykeep.selftest.\(UUID().uuidString)"); defer { try? k.save(nil) }
+    #expect(k.read() == nil); try k.save("made-up \"key\" \\ $1"); #expect(k.read() == "made-up \"key\" \\ $1"); try k.save("second"); #expect(k.read() == "second"); try k.save(nil); #expect(k.read() == nil)
+}
+
 @Test func keyFileIsPrivate() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "daykeep-\(UUID())"); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -223,7 +379,7 @@ final class FakeSecrets: SecretStoring, @unchecked Sendable {
 
 /// Stands in for a service on the internet. Answers in turn; the last one stays.
 final class StubServer: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var replies: [(Int, String)] = [], failure: URLError?, asked: [(request: URLRequest, body: [String: Any])] = []
+    nonisolated(unsafe) static var replies: [(Int, String)] = [], headers: [String: String] = [:], failure: URLError?, asked: [(request: URLRequest, body: [String: Any])] = []
     override class func canInit(with _: URLRequest) -> Bool { true }
     override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
     override func startLoading() {
@@ -232,7 +388,7 @@ final class StubServer: URLProtocol, @unchecked Sendable {
         Self.asked.append((request, (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]))
         if let f = Self.failure { client?.urlProtocol(self, didFailWithError: f); return }
         let (code, text) = Self.replies.count > 1 ? Self.replies.removeFirst() : Self.replies[0]
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: Self.headers)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(text.utf8)); client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -240,30 +396,48 @@ final class StubServer: URLProtocol, @unchecked Sendable {
 
 @Suite(.serialized) struct ServiceTests {
     let session: URLSession
-    init() { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [StubServer.self]; session = URLSession(configuration: c); StubServer.failure = nil; StubServer.asked = []; StubServer.replies = [(200, "{}")] }
-    func open(_ s: AIService, _ address: String = "") -> OpenAIProvider { OpenAIProvider(AISetup(service: s, address: address, key: "k", model: "m"), session: session) }
-    var claude: ClaudeProvider { ClaudeProvider(AISetup(service: .claude, key: "k", model: "m"), session: session) }
+    init() { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [StubServer.self]; session = URLSession(configuration: c); StubServer.failure = nil; StubServer.headers = [:]; StubServer.asked = []; StubServer.replies = [(200, "{}")] }
+    func open(_ s: AIService, _ address: String = "") -> OpenAIProvider { OpenAIProvider(AISetup(service: s, address: address, key: "k", model: "m"), session: session, pause: { Self.waits.append($0) }) }
+    nonisolated(unsafe) static var waits: [Double] = []
+    let shape = AIShape.object(["a": .maybe])
+    var claude: ClaudeProvider { ClaudeProvider(AISetup(service: .claude, key: "k", model: "m"), session: session, pause: { Self.waits.append($0) }) }
     var last: (request: URLRequest, body: [String: Any]) { StubServer.asked.last! }
 
     @Test(arguments: [(AIService.openAI, "https://api.openai.com/v1/chat/completions"), (.gemini, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"), (.groq, "https://api.groq.com/openai/v1/chat/completions"), (.openRouter, "https://openrouter.ai/api/v1/chat/completions"), (.xAI, "https://api.x.ai/v1/chat/completions"), (.mistral, "https://api.mistral.ai/v1/chat/completions"), (.deepSeek, "https://api.deepseek.com/chat/completions"), (.other, "http://localhost:11434/v1/chat/completions")])
     func servicesLikeOpenAI(_ s: AIService, _ url: String) async throws {
         StubServer.replies = [(200, #"{"choices":[{"message":{"content":"{\"steps\":[\"a\"]}"}}]}"#)]
-        #expect(try await open(s, "http://localhost:11434/v1").answer(system: "s", user: "u") == Data(#"{"steps":["a"]}"#.utf8))
+        #expect(try await open(s, "http://localhost:11434/v1").answer(system: "s", user: "u", shape: shape) == Data(#"{"steps":["a"]}"#.utf8))
         #expect(last.request.url?.absoluteString == url && last.request.value(forHTTPHeaderField: "Authorization") == "Bearer k" && last.body["model"] as? String == "m")
-        #expect((last.body["response_format"] as? [String: String]) == ["type": "json_object"] && (last.body["temperature"] != nil) == (s == .groq))
+        let form = last.body["response_format"] as? [String: Any], exact = form?["json_schema"] as? [String: Any]
+        #expect(form?["type"] as? String == (s == .deepSeek ? "json_object" : "json_schema") && (s == .deepSeek || (exact?["strict"] as? Bool == true && ((exact?["schema"] as? [String: Any])?["required"] as? [String]) == ["a"])) && (last.body["temperature"] != nil) == (s == .groq))
     }
 
     @Test func claudeHasItsOwnWay() async throws {
         StubServer.replies = [(200, #"{"content":[{"type":"thinking","thinking":"{no}"},{"type":"text","text":"Here you are:\n```json\n{\"a\":1}\n```"}]}"#)]
-        #expect(try await claude.answer(system: "s", user: "u") == Data(#"{"a":1}"#.utf8))
+        #expect(try await claude.answer(system: "s", user: "u", shape: shape) == Data(#"{"a":1}"#.utf8))
         #expect(last.request.url?.absoluteString == "https://api.anthropic.com/v1/messages" && last.request.value(forHTTPHeaderField: "x-api-key") == "k" && last.request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21" && last.request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(((last.body["output_config"] as? [String: Any])?["format"] as? [String: Any])?["type"] as? String == "json_schema")
         #expect(last.body["temperature"] == nil && last.body["max_tokens"] as? Int == 8000 && (last.body["system"] as? String)?.hasPrefix("s") == true && (last.body["messages"] as? [[String: String]])?.map { $0["role"] } == ["user"])
         StubServer.replies = [(200, #"{"data":[{"id":"claude-opus-5-6"},{"id":"claude-haiku-5-5"}]}"#)]; #expect(try await claude.models() == ["claude-opus-5-6", "claude-haiku-5-5"])
     }
 
     @Test func aModelWithoutJSONModeIsAskedPlainly() async throws {
-        StubServer.replies = [(400, #"{"error":"response_format is not supported"}"#), (200, #"{"choices":[{"message":{"content":"Sure! {\"a\":1}"}}]}"#)]
-        #expect(try await open(.other, "https://x.test/v1").answer(system: "", user: "") == Data(#"{"a":1}"#.utf8) && StubServer.asked.count == 2 && last.body["response_format"] == nil)
+        // First an exact schema, then any JSON, then plain words. What worked is remembered.
+        StubServer.replies = [(400, #"{"error":"json_schema is not supported"}"#), (400, #"{"error":"response_format is not supported"}"#), (200, #"{"choices":[{"message":{"content":"Sure! {\"a\":1}"}}]}"#)]
+        #expect(try await open(.other, "https://x.test/v1").answer(system: "", user: "", shape: shape) == Data(#"{"a":1}"#.utf8) && StubServer.asked.count == 3 && last.body["response_format"] == nil)
+        _ = try await open(.other, "https://x.test/v1").answer(system: "", user: "", shape: shape); #expect(StubServer.asked.count == 4 && last.body["response_format"] == nil)
+    }
+
+    /// A full minute limit is waited for. A full day limit is told, with how long it takes.
+    @Test func limitsAndShortProblems() async throws {
+        let good = (200, #"{"choices":[{"message":{"content":"{}"}}]}"#); Self.waits = []
+        StubServer.headers = ["Retry-After": "7"]; StubServer.replies = [(429, "{}"), good]; _ = try await open(.groq).answer(system: "", user: "", shape: shape); #expect(Self.waits == [7.5])
+        StubServer.headers = ["Retry-After": "850"]; StubServer.replies = [(429, "{}")]; StubServer.asked = []; await #expect(throws: AIError.limit(850)) { try await open(.groq).answer(system: "", user: "", shape: shape) }; #expect(StubServer.asked.count == 1)
+        #expect(AIError.limit(850).message("Groq").contains("in about 15 minutes") && AIError.limit(7200).message("Groq").contains("2 hours"))
+        StubServer.headers = [:]; StubServer.replies = [(503, "{}"), good]; _ = try await open(.groq).answer(system: "", user: "", shape: shape)
+        StubServer.replies = [(429, #"{"error":{"code":"insufficient_quota"}}"#)]; await #expect(throws: AIError.noCredit) { try await open(.openAI).answer(system: "", user: "", shape: shape) }
+        StubServer.replies = [(413, "{}")]; await #expect(throws: AIError.tooLong) { try await open(.groq).answer(system: "", user: "", shape: shape) }
+        StubServer.asked = []; StubServer.replies = [(400, #"{"error":{"code":"json_validate_failed"}}"#)]; await #expect(throws: AIError.badAnswer) { try await open(.groq).answer(system: "", user: "", shape: shape) }; #expect(StubServer.asked.count == 1) // a slip, not a missing ability
     }
 
     @Test func onlyChatModels() async throws {
@@ -275,7 +449,7 @@ final class StubServer: URLProtocol, @unchecked Sendable {
     }
 
     @Test(arguments: [(401, "{}", AIError.badKey), (400, #"[{"error":{"message":"Please pass a valid API key"}}]"#, .badKey), (400, #"{"error":"Incorrect API key provided."}"#, .badKey), (429, "{}", .busy), (529, "{}", .busy), (402, "{}", .noCredit), (404, "{}", .badModel), (400, "{}", .badAnswer), (503, "{}", .server(503)), (200, "{}", .badAnswer)])
-    func whatGoesWrong(_ code: Int, _ text: String, _ e: AIError) async { StubServer.replies = [(code, text)]; await #expect(throws: e) { try await open(.gemini).answer(system: "", user: "") }; await #expect(throws: e) { try await claude.answer(system: "", user: "") } }
+    func whatGoesWrong(_ code: Int, _ text: String, _ e: AIError) async { StubServer.replies = [(code, text)]; await #expect(throws: e) { try await open(.gemini).answer(system: "", user: "", shape: shape) }; await #expect(throws: e) { try await claude.answer(system: "", user: "", shape: shape) } }
 
     @Test func networkProblems() async {
         StubServer.failure = URLError(.timedOut); await #expect(throws: AIError.tooSlow) { try await open(.groq).models() }
@@ -292,7 +466,7 @@ final class StubServer: URLProtocol, @unchecked Sendable {
 
     @MainActor @Test func theFirstModelIsASmallNewOne() {
         #expect(AIController.usual(["claude-opus-5-6", "claude-haiku-4-5-20251001", "claude-haiku-5-5"]) == "claude-haiku-5-5" && AIController.usual(["gemini-2.5-flash", "gemini-3-flash", "gemini-3-flash-lite", "gemini-3-pro"]) == "gemini-3-flash")
-        #expect(AIController.usual(["llama-x", "openai/gpt-oss-20b"]) == "openai/gpt-oss-20b" && AIController.usual(["a", "b"]) == "a" && AIController.usual([]) == nil)
+        #expect(AIController.usual(["llama-x", "openai/gpt-oss-20b"]) == "openai/gpt-oss-20b" && AIController.usual(["openai/gpt-oss-20b", "openai/gpt-oss-120b"]) == "openai/gpt-oss-120b" && AIController.usual(["a", "b"]) == "a" && AIController.usual([]) == nil)
     }
 }
 

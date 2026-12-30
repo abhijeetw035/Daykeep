@@ -25,23 +25,27 @@ extension DaykeepStore {
             let all = try await repository.labels()
             guard !label.name.isEmpty, !all.contains(label) else { return [] }
             guard !all.contains(where: { $0.id != label.id && $0.name == label.name }) else { notice = Notice(text: "There’s already a label called \(label.name)", canUndo: false); return [] }
-            // Without a card of its own, what is on it from today on goes back to the day's card.
+            // Without a card of its own, what is on it goes back to the day's card.
             let had = all.first { $0.id == label.id }?.hasLane == true
             return [.saveLabel(label)] + (had && !label.hasLane ? try await joining([label.id]) : [])
         }
     }
 
-    /// Since 4.0 a day is one card. Once only: labels that had a card each day stop, and what is on those cards from today on joins the day's card.
+    /// Since 1.5 a day is one card. Once only: labels that had a card each day stop, and what is on those cards joins the day's card.
     func oneCardADay() async throws -> [Change] {
-        guard try await repository.value("oneCardADay") == nil else { return [] }
-        let own = try await repository.labels().filter(\.hasLane), done = Change.setValue("oneCardADay", Data("done".utf8))
-        return try await own.map { var l = $0; l.hasLane = false; return .saveLabel(l) } + joining(Set(own.map(\.id))) + [done]
+        let before = try await repository.value("oneCardADay"), all = Data("all days".utf8)
+        guard before != all else { return [] }
+        let labels = try await repository.labels(), done = Change.setValue("oneCardADay", all)
+        // The first builds of 1.5 left past days alone. A label that was given its own card again since then keeps it.
+        guard before == nil else { return try await joining(Set(labels.filter { !$0.hasLane }.map(\.id))) + [done] }
+        let own = labels.filter(\.hasLane)
+        return try await own.map { var l = $0; l.hasLane = false; return .saveLabel(l) } + joining(Set(labels.map(\.id))) + [done]
     }
 
-    /// Puts these labels' cards, from today on, together with the day's own card. Tasks keep their label.
+    /// Puts these labels' cards together with the day's own card. Tasks keep their label. Past cards in the Archive stay as they are.
     private func joining(_ lanes: Set<UUID>) async throws -> [Change] {
         guard !lanes.isEmpty else { return [] }
-        let all = try await repository.cards(in: today...LocalDate("9999-12-31")!).filter { $0.card.kind == .day && $0.card.trashedAt == nil }
+        let all = try await repository.cards(in: LocalDate("1970-01-01")!...LocalDate("9999-12-31")!).filter { $0.card.kind == .day && $0.card.trashedAt == nil && ($0.card.day! >= today || !$0.card.archived) }
         var changes: [Change] = []
         for (_, cards) in Dictionary(grouping: all, by: { $0.card.day! }).sorted(by: { $0.key < $1.key }) {
             let moving = cards.filter { c in c.card.laneLabelID.map(lanes.contains) ?? false }

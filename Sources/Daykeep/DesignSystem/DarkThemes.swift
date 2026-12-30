@@ -68,7 +68,7 @@ struct DarkThemePicker: View {
         }
         private func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ c: Int) -> some View { Box(at: CGRect(x: x, y: y, width: w, height: h), radius: r).fill(Color(nsColor: Palette.rgb(c))) }
         private func card(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: CardColor, _ v: DarkValues) -> some View {
-            box(x, y, w, h, 2, v.card).overlay { Box(at: CGRect(x: x, y: y, width: w, height: h), radius: 2).stroke(Color(nsColor: Palette.rgb(Palette.bright(c))), lineWidth: 1) }
+            ZStack { box(x, y, w, h, 2, v.card); box(x + 2.5, y + 2.5, w * 0.45, 2, 1, Palette.bright(c)) } // the colour is in the title
         }
     }
 

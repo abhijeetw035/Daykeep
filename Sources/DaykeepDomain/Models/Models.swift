@@ -11,7 +11,7 @@ public enum Priority: Int, Codable, Comparable, CaseIterable, Sendable {
 public enum CardColor: String, Codable, CaseIterable, Sendable {
     case coral, peach, sand, mint, sage, fog, storm, dusk, blossom, clay, chalk, white, lime
 
-    /// The 12 to choose from. The stored names are from version 1, so old cards keep a matching colour. `storm` is only on cards made before 2.4 and looks like `fog`.
+    /// The 12 to choose from. The stored names are from version 1, so old cards keep a matching colour. `storm` is only on cards made before 1.3 and looks like `fog`.
     public static let choices: [CardColor] = [.white, .sand, .coral, .dusk, .mint, .fog, .peach, .lime, .sage, .blossom, .clay, .chalk]
 
     public var name: String {
@@ -145,7 +145,7 @@ public struct TaskLabel: Identifiable, Equatable, Codable, Sendable {
         self.id = id; self.name = name; self.color = color; self.countsAsWork = countsAsWork; self.keywords = keywords; self.hasLane = hasLane; self.order = order
     }
 
-    // Labels saved before 2.1 have no `hasLane`.
+    // Labels saved before 1.2 have no `hasLane`.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(UUID.self, forKey: .id), name: try c.decode(String.self, forKey: .name), color: try c.decode(CardColor.self, forKey: .color), countsAsWork: try c.decode(Bool.self, forKey: .countsAsWork),

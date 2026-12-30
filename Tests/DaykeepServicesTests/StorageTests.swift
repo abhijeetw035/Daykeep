@@ -59,13 +59,13 @@ func item(_ text: String, in card: Card, done: Date? = nil) -> TaskItem { TaskIt
 
     @Test func search() async throws {
         let repo = try SQLiteRepository(url: nil), a = dayCard(title: "Release"), b = Card(kind: .note, title: "Groceries", body: "oat milk", createdAt: now)
-        var t = item("Fix the RFQ rounding bug", in: a)
+        var t = item("Fix the QZX rounding bug", in: a)
         try await repo.apply([.saveCard(a), .saveCard(b), .saveTask(t)])
         func find(_ s: String) async throws -> [UUID] { try await repo.search(s, limit: 10).map(\.id) }
         #expect(try await find("round") == [a.id])
         #expect(try await find("bug release") == [a.id])
         #expect(try await find("MILK") == [b.id])
-        #expect(try await find("RF") == [a.id])
+        #expect(try await find("QZ") == [a.id])
         #expect(try await find("milk bug").isEmpty)
         #expect(try await find("\"quo").isEmpty)
         #expect(try await find("%").isEmpty == false)

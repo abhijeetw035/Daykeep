@@ -52,7 +52,7 @@ struct StandupCard: View {
         if draft == nil {
             WordButton(copied ? "Copied" : "Copy", strong: true) { Self.copy(store.standupEdit ?? standup.text); copied = true }
             WordButton("Edit", action: begin)
-            if store.standupEdit != nil { WordButton("Undo edits") { store.editStandup(nil) } }
+            if store.standupEdit != nil { WordButton("Back to list") { store.standupBackToList() } }
         } else {
             WordButton("Done", strong: true) { save(); draft = nil; original = nil }
             if store.ai?.isOn == true { WordButton(store.ai?.busy != nil ? "Rewriting…" : original == nil ? "Make it natural" : "Try again", action: rewrite).disabled(store.ai?.busy != nil) }
@@ -62,7 +62,7 @@ struct StandupCard: View {
     }
 
     private func begin() { draft = store.standupEdit ?? standup.text; focused = true }
-    private func save() { if let draft { store.editStandup(draft == standup.text ? nil : draft) } }
+    private func save() { if let draft { store.editStandup(draft == standup.text ? nil : draft, spoken: original != nil || store.standupSpoken) } }
 
     /// The day and time of the next standup.
     private var when: String {
@@ -72,8 +72,8 @@ struct StandupCard: View {
     }
 
     private func rewrite() {
-        let text = original ?? draft ?? ""
-        Task { if let new = await store.ai?.run("Rewriting…", { try await $0.rewrite(standup: text) }), draft != nil { original = text; draft = new } }
+        let text = original ?? (store.standupSpoken ? standup.text : draft ?? "")
+        Task { let brief = await store.standupBrief(text); if let new = await store.ai?.run("Rewriting…", { try await $0.standup(brief) }), draft != nil { original = text; draft = new } }
     }
 
     static func copy(_ text: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }
